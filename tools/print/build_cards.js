@@ -121,15 +121,17 @@ function mini(c) {
   return `<div class="card mini" style="--c:${col}"><div class="mband"><span>${c.title}</span><span>${label}</span></div>${artBox(c, 24)}<div class="mtext big">${body}</div></div>`;
 }
 function sheets(cards, kind) {
-  const cols = kind === 'poker' ? 3 : 4, rows = kind === 'poker' ? 3 : 4, W = kind === 'poker' ? 63 : 44, H = kind === 'poker' ? 88 : 63;
+  // 'rot': mini cards (44 x 63 mm) turned sideways, 3 x 6 = 18 per A4
+  const ROT = kind === 'rot';
+  const cols = kind === 'poker' || ROT ? 3 : 4, rows = kind === 'poker' ? 3 : ROT ? 6 : 4, W = kind === 'poker' ? 63 : ROT ? 63 : 44, H = kind === 'poker' ? 88 : ROT ? 44 : 63;
   const per = cols * rows, gw = cols * W, gh = rows * H, ml = (210 - gw) / 2, mt = (297 - gh) / 2, out = [];
   for (let s = 0; s < cards.length; s += per) {
-    const chunk = cards.slice(s, s + per), cells = chunk.map(c => (kind === 'poker' || !(c.rat || c.food || c.token)) ? poker(c) : mini(c)).join('');
+    const chunk = cards.slice(s, s + per), cells = chunk.map(c => { const h = (kind === 'poker' || !(c.rat || c.food || c.token)) ? poker(c) : mini(c); return ROT ? `<div class="rot">${h}</div>` : h; }).join('');
     let marks = '';
     for (let i = 0; i <= cols; i++) { const x = ml + i * W; marks += `<i class="v" style="left:${x}mm;top:${mt - 6}mm"></i><i class="v" style="left:${x}mm;top:${mt + gh + 1}mm"></i>`; }
     for (let j = 0; j <= rows; j++) { const y = mt + j * H; marks += `<i class="h" style="top:${y}mm;left:${ml - 6}mm"></i><i class="h" style="top:${y}mm;left:${ml + gw + 1}mm"></i>`; }
-    out.push(`<section class="page">${marks}<div class="grid ${kind}" style="left:${ml}mm;top:${mt}mm;grid-template-columns:repeat(${cols},${W}mm);grid-auto-rows:${H}mm">${cells}</div>
-      <div class="pnote">${kind === 'poker' ? 'Poker 63 × 88 mm' : 'All cards 44 × 63 mm'} · sheet ${s / per + 1} of ${Math.ceil(cards.length / per)} · print at 100% (no scaling)</div></section>`);
+    out.push(`<section class="page">${marks}<div class="grid ${ROT ? 'mini' : kind}" style="left:${ml}mm;top:${mt}mm;grid-template-columns:repeat(${cols},${W}mm);grid-auto-rows:${H}mm">${cells}</div>
+      <div class="pnote">${kind === 'poker' ? 'Poker 63 × 88 mm' : 'All cards 44 × 63 mm' + (ROT ? ', printed sideways' : '')} · sheet ${s / per + 1} of ${Math.ceil(cards.length / per)} · print at 100% (no scaling)</div></section>`);
   }
   return out;
 }
@@ -151,6 +153,7 @@ i.v{position:absolute;width:0;height:5mm;border-left:.2mm solid #000}i.h{positio
 .mband span:last-child{font-family:'Noto Color Emoji',Poppins;font-size:7pt}.mini .art{margin:1.2mm 0 .8mm}.mnest{font:600 6pt Poppins,sans-serif;color:var(--c);margin-bottom:.8mm}
 .stats.m .sv{font-size:9.5pt}.mtext{font-size:7.2pt;line-height:1.2}.mtext.big{font-size:7.6pt}
 .rules{padding:12mm 13mm}.rcols{columns:2;column-gap:7mm;font-size:8.1pt;line-height:1.3}.rcols h1{column-span:all;font:600 16pt Poppins,sans-serif;margin:0 0 2mm}.rcols h2{font:600 10.2pt Poppins,sans-serif;margin:2.4mm 0 .8mm;color:#b8322a;break-after:avoid}.rcols p,.rcols li{margin:0 0 1.2mm}.rcols ol,.rcols ul{margin:0 0 1.5mm;padding-left:4.5mm}.rcols ul ul{margin-top:.8mm}.tag{text-align:center;margin-top:3mm!important}
+.rot{position:relative;width:63mm;height:44mm;overflow:hidden}.rot>.card{position:absolute;width:44mm;height:63mm;left:9.5mm;top:-9.5mm;transform:rotate(-90deg)}
 .grid.mini .poker{padding:0 2.2mm 1.4mm}.grid.mini .band{margin:0 -2.2mm;font-size:5.6pt;padding:.8mm 2.2mm;letter-spacing:.05em}
 .grid.mini .title{font-size:8.2pt;margin-top:.9mm}.grid.mini .sub{font-size:5.6pt}.grid.mini .art{margin:1mm 0 .8mm}.grid.mini .emo{font-size:14pt}
 .grid.mini .text{font-size:7.4pt;line-height:1.18}.grid.mini .nests{margin-bottom:.7mm;gap:.6mm}.grid.mini .nest{font-size:5.4pt;padding:.3mm 1mm}.grid.mini .or{font-size:5pt}
@@ -219,14 +222,14 @@ const RULES = `<section class="page rules"><div class="rcols">
 </div></section>`;
 
 const ALL = [...POKER, ...MINI];
-const pages = [...sheets(ALL, 'mini'), RULES];
+const pages = [...sheets(ALL, 'rot'), RULES];
 const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rat's Kitchen long mode — print-and-play</title><style>${css}</style></head><body>${pages.join('')}</body></html>`;
 fs.writeFileSync(path.join(OUT, 'cards.html'), html);
 console.log(`poker ${POKER.length} cards (${Math.ceil(POKER.length / 9)} sheets), mini ${MINI.length} cards (${Math.ceil(MINI.length / 16)} sheets), market ${M.length}`);
 
 // ---------- web version for phones: public/art.html (served at /art) ----------
 WEB = true;
-const webPages = [...sheets(ALL, 'mini'), RULES];
+const webPages = [...sheets(ALL, 'rot'), RULES];
 const files = require('./prompts').jobs.map(j => j.file);
 const webCss = `@media screen{body{background:#ddd}#sheets{transform-origin:0 0}.page{background:#fff;margin:0 auto 8mm;box-shadow:0 1mm 4mm #0003}}
 #bar{position:sticky;top:0;z-index:9;background:#1d1b19;color:#fff;font:14px/1.35 system-ui,sans-serif;padding:10px 12px}
