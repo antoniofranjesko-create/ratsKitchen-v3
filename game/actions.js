@@ -543,7 +543,34 @@ function legalActions(g, p) {
 
 // ── apply an action ──────────────────────────────────────────────────────────
 // test lever KIND3: the first time a player holds 3 rats of one nest, they take 1 Food (once per game)
+// KCAP (test lever, 29 Nov): kitchens hold at most KCAP rats. Over the cap, the owner sends rats back into the rat deck
+// (digital auto-pick: the least useful: junk, nerfed, light). KSET: every 3 rats of one breed take only 2 places.
+function kitchenSlots(p) {
+  if (!process.env.KSET) return p.rats.length;
+  const c = {}; for (const r of p.rats) if (r.col) c[r.col] = (c[r.col] || 0) + 1;
+  return p.rats.length - Object.values(c).reduce((s, n) => s + Math.floor(n / 3), 0);
+}
+function capCheck(g) {
+  const cap = +(process.env.KCAP || 0); if (!cap) return;
+  for (const q of g.players) {
+    if (!q.alive) continue;
+    let guard = 0;
+    while (kitchenSlots(q) > cap && q.rats.length && guard++ < 20) {
+      const val = r => r.w * 10 - (r._stink ? 6 : 0) - (r._tag ? 12 : 0) - (r._dis ? 4 : 0) - (r._muzzled ? 2 : 0) - (r._chilliBy ? 12 : 0) - r.heat;
+      // prefer a drop that actually frees a place (KSET), then the least valuable rat
+      const before = kitchenSlots(q);
+      const cand = q.rats.map(r => { q.rats = q.rats.filter(x => x !== r); const freed = before - kitchenSlots(q); q.rats.push(r); return { r, freed, v: val(r) }; });
+      cand.sort((a, b) => (b.freed > 0) - (a.freed > 0) || a.v - b.v);
+      const r = cand[0].r;
+      q.rats = q.rats.filter(x => x !== r);
+      g.bins.push({ id: r.id, rat: r });
+      if (global.__v5) global.__v5.capDrop = (global.__v5.capDrop || 0) + 1;
+      E.logAdd(g, `${q.name}'s kitchen is full: the ${r.name} goes back into the rat deck.`);
+    }
+  }
+}
 function kind3Check(g) {
+  capCheck(g);
   if (!process.env.KIND3) return;
   for (const q of g.players) {
     if (!q.alive || q._kind3) continue;
