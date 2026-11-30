@@ -550,7 +550,7 @@ function legalActions(g, p) {
 // (digital auto-pick: the least useful: junk, nerfed, light). KSET: every 3 rats of one breed take only 2 places.
 function kitchenSlots(p) {
   if (!process.env.KSET) return p.rats.length;
-  const c = {}; for (const r of p.rats) if (r.col) c[r.col] = (c[r.col] || 0) + 1;
+  const c = {}; for (const r of p.rats) { const k = process.env.KSET === 'kind' ? r.kind : r.col; if (k) c[k] = (c[k] || 0) + 1; }   // KSET=kind: same species (Fat, Street...), else same breed
   return p.rats.length - Object.values(c).reduce((s, n) => s + Math.floor(n / 3), 0);
 }
 function capCheck(g) {
