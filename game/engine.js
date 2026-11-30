@@ -250,6 +250,9 @@ function assignScheduledColours(cards) {
 // no percentages. Colours are assigned to equalise BOTH count and heat per
 // colour (33 colourable rats = exactly 11 each). Sewer is colourless.
 function buildAllRats(ratMaster) {
+  // RATADJ / RATW (test levers, 30 Nov): 'fat:8,plain:2' sets copy counts; 'plain:2,grub:2' sets weights
+  for (const kv of (process.env.RATADJ || '').split(',').filter(Boolean)) { const [k, n] = kv.split(':'); ratMaster[k] = +n; }
+  for (const kv of (process.env.RATW || '').split(',').filter(Boolean)) { const [k, n] = kv.split(':'); if (RATS[k]) RATS[k].w = +n; }
   const kinds = [];
   for (const [kind, count] of Object.entries(ratMaster))
     for (let i = 0; i < count; i++) kinds.push(kind);
