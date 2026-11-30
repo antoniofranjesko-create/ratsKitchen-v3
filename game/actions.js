@@ -13,6 +13,7 @@ function startTurn(g) {
   if ((g._roundCounter || 0) <= 0) {
     flipMarketDay(g);
     g._roundCounter = g.players.filter(pp => pp.alive).length;
+    g._roundHit = {};   // KROUND: kitchens already attacked this round
     // test lever ROUNDCARD: at the start of each round everyone draws 1 market card
     if (process.env.ROUNDCARD && !g.over) for (const q of g.players) if (q.alive) { const c = E.drawCard(g); if (c) resolveDraw(g, q, c, false); if (g.over) return; }
     if (g.over) return;   // a market effect ended the game
@@ -323,6 +324,7 @@ function v5ok(p, cat) {
   if (m === 'one') return u.total < 1;
   if (m === 'two') return u.total < 2;   // 22 Nov: any 2 cards, no attack/defence split
   if (m === 'cat3') return u.total < (p._playCap || +(process.env.PLAYCAP || 2)) && !u[cat];
+  if (m === 'side' && process.env.KROUND) return cat !== 'mixed' && (cat !== 'def' || !process.env.KRDEF || !u.def);   // KROUND: no card limit (KRDEF: still 1 Defend)
   if (m === 'side') return cat !== 'mixed' && u.total < (p._playCap || +(process.env.PLAYCAP || 2)) && !u[cat];
   return !u[cat];   // ad
 }
@@ -332,7 +334,7 @@ function legalActions(g, p) {
   const acts = [];
   const opps = E.opponents(g, p).filter(o => o.boardup === 0);
   const push = (a) => acts.push(a);
-  const freeZones = list => list.filter(o => !p._hitZones[o.id]);   // zone-once
+  const freeZones = list => list.filter(o => !p._hitZones[o.id] && !(process.env.KROUND && g._roundHit && g._roundHit[o.id]));   // zone-once (+ KROUND: once per round per kitchen)
   const capped = false;   // unlimited card play (confirmed direction)
   const noArm = g.market && g.market.event === 'day_off';   // Inspector's Day Off
 
@@ -461,8 +463,9 @@ function legalActions(g, p) {
   }
   if (p.armed && p.armed.age >= 1) {
     const colsLabel = (p.armed.cols || []).join('/');
-    const blocked = E.opponents(g, p).filter(o => o.boardup > 0 || p._hitZones[o.id]);
-    const legal = E.opponents(g, p).filter(o => o.boardup === 0 && !p._hitZones[o.id]);
+    const rh = o => process.env.KROUND && g._roundHit && g._roundHit[o.id];
+    const blocked = E.opponents(g, p).filter(o => o.boardup > 0 || p._hitZones[o.id] || rh(o));
+    const legal = E.opponents(g, p).filter(o => o.boardup === 0 && !p._hitZones[o.id] && !rh(o));
     if (!legal.length && blocked.length) {
       push({ type: 'fire_blocked', disabled: true,
              label: blocked.some(o => o.boardup > 0)
@@ -601,6 +604,7 @@ function apply(g, p, act, targetId, ratId) {
   }
   const hk = global.__applyHook ? global.__applyHook.pre(g, p, act, targetId) : null;   // read-only analysis hook (tools/long-mode)
   const res = apply0(g, p, act, targetId, ratId);
+  if (process.env.KROUND && targetId && targetId !== p.id && !['feed', 'v5rat', 'v5card', 'v5food', 'end'].includes(act.type)) { g._roundHit = g._roundHit || {}; g._roundHit[targetId] = true; }
   if (hk) global.__applyHook.post(hk);
   kind3Check(g);
   return res;
