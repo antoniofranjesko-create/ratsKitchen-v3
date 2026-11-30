@@ -13,7 +13,7 @@ const SIDE = {
   react: ['Reaction · free', '#2b62a0'], snap: ['Fires when drawn', '#7d4a1e'], day: ['Market Day', '#5b5b5b'],
   ref: ['Reference', '#333'], food: ['Pile', '#4f8a2e'], token: ['Token', '#555'],
 };
-const STARS = '6 each';
+const STARS = '9 with 3 players, 8 with 4–6';
 
 // ---------- market deck (81 + 4 Hot Ratato) ----------
 const M = [];
@@ -98,10 +98,10 @@ function poker(c) {
   if (c.ref) return `<div class="card poker" style="--c:${col}"><div class="band">${label}</div><div class="title">Your turn</div>
     <ol class="ref"><li><b>Rat King check:</b> 10+ rat weight = you win.</li><li>Cards on your rats or kitchen <b>resolve</b> (Hot Chilli goes off).</li>
     <li><b>Draw 1</b> market card.</li>
-    <li><b>One choice:</b> play up to 2 cards (<span style="color:${SIDE.rival[1]}">1 Attack</span> + <span style="color:${SIDE.you[1]}">1 Defend</span>) · or take the top rat · or draw another card · or take 1 Food.</li>
+    <li><b>One choice:</b> play <b>any cards</b> (each rival kitchen can be <span style="color:${SIDE.rival[1]}">attacked</span> once per round) · or take the top rat · or draw another card · or take 1 Food.</li>
     <li><b>End:</b> a Territorial on you ends.</li></ol>
     <div class="small"><b>Free on your turn:</b> fire your armed inspection; feed rats (each once).<br>
-    <b>Three of a kind:</b> first time you hold 3 rats of one breed, take 1 Food, then turn this card over (once per game).<br><b>Stars:</b> ${STARS}.</div></div>`;
+    <b>Kitchen:</b> max 6 places; 3 rats of one breed take 2. Over 6, send rats back to the rat deck.<br><b>Three of a kind:</b> first time, take 1 Food, then turn this card over.<br><b>Stars:</b> ${STARS}.</div></div>`;
   const nests = c.nests ? `<div class="nests">${c.nests.map(nestBadge).join(c.nests.length > 1 ? '<span class="or">or</span>' : '')}</div>` : '';
   const stats = c.stats ? `<div class="stats">${stat('Weight', c.stats[0])}${stat('Heat', c.stats[1])}</div>` : '';
   return `<div class="card poker" style="--c:${col}"><div class="band">${label}</div><div class="title">${c.title}</div>${c.sub ? `<div class="sub">${c.sub}</div>` : ''}
@@ -169,7 +169,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <p><b>Rat King:</b> start your own turn with <b>10 or more rat weight</b> in your kitchen. Reaching 10 isn't enough on its own: you must still hold it when your next turn begins, so everyone gets one round to knock you down.<br>
 <b>Last stall standing:</b> every other stall has been shut down.</p>
 <h2>Components</h2>
-<p>Market deck: 97 cards + 4 Hot Ratato · Rat deck: 37 rats · Market Day: 5 cards + 1 spare Mole · Food pile: 27 Food cards · 6 reference cards. <b>Also needed:</b> star tokens (coins or beads; 6 per player) and a first-player marker.</p>
+<p>Market deck: 97 cards + 4 Hot Ratato · Rat deck: 37 rats · Market Day: 5 cards + 1 spare Mole · Food pile: 27 Food cards · 6 reference cards. <b>Also needed:</b> star tokens (coins or beads; up to 9 per player), and a few markers for kitchens attacked this round and a first-player marker.</p>
 <h2>Setup</h2>
 <ol><li>Shuffle the <b>market deck</b> and the <b>rat deck</b> separately, side by side.</li>
 <li>Each player takes stars: <b>${STARS}</b>.</li>
@@ -189,14 +189,14 @@ const RULES = `<section class="page rules"><div class="rcols">
 <li><b>Resolve</b> cards on your rats or kitchen: a Hot Chilli on your rat goes off (the rat goes back into the rat deck).</li>
 <li><b>Draw 1</b> market card. A Snap Inspection fires on you straight away.</li>
 <li><b>Make one choice:</b>
- <ul><li><b>Play cards:</b> up to 2, <b>1 Attack</b> (aimed at a rival: their kitchen, rats or hand) and <b>1 Defend</b> (on your own kitchen). Arming a Scheduled Inspection is your Attack. Special Delivery counts as whichever kitchen the rat goes to. The table can agree 1 card instead.</li>
+ <ul><li><b>Play cards:</b> as many as you like. <b>Each rival kitchen can be attacked only once per round</b>, by anyone: mark it (a token, or leave the attack card face-up beside it) until the round ends. Firing an inspection, Poach, Stink Bomb and every other card aimed at a rival count as an attack.</li>
  <li><b>Take a rat:</b> the top rat of the rat deck goes into your kitchen.</li>
  <li><b>Draw</b> another market card.</li>
  <li><b>Take 1 Food</b> from the Food pile.</li></ul></li>
 <li><b>End:</b> a Territorial on your kitchen ends; discard it.</li></ol>
 <p><b>Free at any point in your turn:</b> fire an inspection you armed last turn; feed rats (each rat once per turn). There is no healing: Last Resort is the only way to win stars back.</p>
 <p><b>Reactions</b> are played free on someone else's turn: <b>Grease the Palm</b> cancels an inspection aimed at you; <b>Wok Block</b> cancels any other attack aimed at you.</p>
-<p><b>Three of a kind:</b> the first time you hold 3 rats of the same breed, take 1 Food, then turn your reference card over. Once per game.</p>
+<p><b>Kitchen size:</b> your kitchen has <b>6 places</b>; 3 rats of the same breed take only 2. Whenever you're over, send rats of your choice back into the rat deck.<br><b>Three of a kind:</b> the first time you hold 3 rats of the same breed, take 1 Food, then turn your reference card over. Once per game.</p>
 <p><b>A round</b> is one pass round the table. At the start of each round, flip the top <b>Market Day</b> (nobody knows what's next); it lasts that round. When the pile runs out, shuffle it.</p>
 <p><b>Cards on rats</b> (Muzzle, Disease, Stink Bomb, Ear Tag, Cat, Hot Chilli) stay with the rat wherever it goes: poached, dumped, passed. When the rat goes back into the rat deck, they're discarded. Stink Bombs cost a star on <b>Stink Inspection</b>; Ear-Tagged rats go back to the rat deck on <b>Pest Control</b>. Spice Rats can't take them; Feral Rats can't be tagged. <b>Deep Clean</b> clears every one of them from your kitchen.</p>
 <h2>Rats</h2>

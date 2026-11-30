@@ -485,7 +485,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
 <body>
 <div class="topbar">
   <div class="brand">RAT'S <b>KITCHEN</b></div>
-  <div class="meta"><button id="btnLeave" class="ghost leavebtn hidden">Leave table</button><span class="build">BUILD L1.8 · LONG MODE</span></div>
+  <div class="meta"><button id="btnLeave" class="ghost leavebtn hidden">Leave table</button><span class="build">BUILD L1.9 · LONG MODE</span></div>
 </div>
 
 <div id="lobby" class="wrap">
@@ -909,7 +909,10 @@ function renderTurnGuide(meActive){
   let h='';
   if(meActive){
     const cap=STATE.playCap||2, full=(u.total||0)>=cap;
-    if(SIDE()){
+    if(STATE.kround){
+      h+=chip('✓ Drew 1','done')+`<span class="or">then ONE of: play any cards (each rival kitchen once per round) —</span>`;
+      h+=chip((u.total?'✓ ':'')+(u.total||0)+' played',u.total?'done':(drew?'off':'open'));
+    } else if(SIDE()){
       h+=chip('✓ Drew 1','done')+`<span class="or">then ONE of: play${cap>1?' 1 Attack + 1 Defend card':' 1 card'} —</span>`;
       for(const [k,lab] of [['att','Attack'],['def','Defend']]) h+=chip((u[k]?'✓ ':'')+lab,u[k]?'done':((drew||full)?'off':'open'));
     } else {
@@ -928,7 +931,7 @@ function showRulesSummary(){
   wrap.innerHTML=`<div class="box" style="max-width:460px">
     <div class="top" style="background:var(--lamp);color:var(--grease)">Long mode — your turn</div>
     <h3>Every turn you MUST</h3><p>1. Draw 1 card (a Snap Inspection fires on you).<br>2. Then make <b>ONE choice</b>:</p>
-    <p>• <b>Play cards</b> — ${SIDE()?((STATE.playCap||2)>1?'<b>1 Attack card</b> (aimed at a rival: their kitchen, rats or hand) <b>and/or 1 Defend card</b> (on your own kitchen)':'<b>1 card</b>'):`up to <b>${STATE.playCap||2}</b>, each of a different type (<b>Attack</b>, <b>Defence</b>, <b>Nerf / Buff</b>)`}<br>• or <b>Take a rat</b> from the rat deck<br>• or <b>Draw another card</b><br>• or <b>Take 1 Food</b> from the Food pile</p>
+    <p>• <b>Play cards</b> — ${STATE.kround?'<b>as many as you like</b>, but each rival kitchen can only be attacked <b>once per round</b> (by anyone)':SIDE()?((STATE.playCap||2)>1?'<b>1 Attack card</b> (aimed at a rival: their kitchen, rats or hand) <b>and/or 1 Defend card</b> (on your own kitchen)':'<b>1 card</b>'):`up to <b>${STATE.playCap||2}</b>, each of a different type (<b>Attack</b>, <b>Defence</b>, <b>Nerf / Buff</b>)`}<br>• or <b>Take a rat</b> from the rat deck<br>• or <b>Draw another card</b><br>• or <b>Take 1 Food</b> from the Food pile</p>
     <h3>You MAY, for free</h3><p>• Fire an inspection you armed last turn<br>• Feed rats (each once a turn)${STATE.healOff?'':`<br>Healing (3 Food → 1 star) counts as ${SIDE()?'your Defend card':'your defence'}`}.</p>
     <h3>Reactions</h3><p>Grease the Palm cancels an inspection on you; Wok Block cancels any other attack. Both play automatically.</p>
     <h3>Win</h3><p>Start your turn with <b>${STATE.threshold} rat weight</b> (Rat King), or be the last stall standing.</p>
@@ -985,9 +988,9 @@ function whyUnplayable(card){
     if(k==='food') return STATE.healOff?'Food is spent on feeding rats (tap a rat) and Alpha\'s guard':'Food is spent with the buttons below: Heal (3 Food → 1 star) or Feed a rat';
     if(u.drew) return 'you took a rat, Food or a card this turn — no cards can be played';
     const ty=LM_TYPE(k);
-    if(SIDE()&&ty==='either'&&u.att&&u.def) return `you've played an Attack and a Defend card this turn`;
-    if(SIDE()&&ty==='att'&&u.att) return `you've already played an Attack card this turn`;
-    if(SIDE()&&ty==='def'&&u.def) return `you've already played a Defend card this turn`;
+    if(STATE.kround){} else if(SIDE()&&ty==='either'&&u.att&&u.def) return `you've played an Attack and a Defend card this turn`;
+    if(!STATE.kround&&SIDE()&&ty==='att'&&u.att) return `you've already played an Attack card this turn`;
+    if(!STATE.kround&&SIDE()&&ty==='def'&&u.def) return `you've already played a Defend card this turn`;
     if(!SIDE()&&ty && u[ty]) return `you've already played ${ty==='att'?'an':'a'} ${LM_LABEL[ty]} card this turn`;
     if((u.total||0)>=(STATE.playCap||2)) return `you've played ${STATE.playCap||2} card${(STATE.playCap||2)>1?'s':''} this turn`;
   }
