@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Rat's Kitchen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root{
+  --void:#100c0a; --alley:#171210; --stall:#201813; --stall-lit:#2c211a;
+  --grease:#0b0806; --lamp:#e8a13c; --lamp-dim:#8a6a3a; --lamp-glow:rgba(232,161,60,.16);
+  --bone:#d8cbb4; --bone-dim:#8f8069; --ash:#5c5145;
+  --line:#3a2c22; --line-lit:#5a4330;
+  --red:#cf3a2e; --blue:#3a86a8; --green:#6b9a3f; --yellow:#d8a72a;
+  --c-attack:#c1352b; --c-defence:#2e6f8e; --c-engine:#d1741f;
+  --c-control:#7d4b9e; --c-nerf:#9e2b3f; --c-buff:#5a8a3c; --c-drawn:#6a6055;
+  --danger:#e0531f; --r:3px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:'Barlow',system-ui,sans-serif; color:var(--bone); background:var(--void);
+  background-image:
+    radial-gradient(ellipse at 18% -5%, rgba(232,161,60,.10) 0, transparent 42%),
+    radial-gradient(ellipse at 85% 105%, rgba(207,58,46,.06) 0, transparent 46%),
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(0,0,0,.14) 3px 4px);
+  min-height:100vh; overflow-x:hidden;
+}
+h1,h2,h3,.bebas{font-family:'Bebas Neue',sans-serif;font-weight:400;letter-spacing:.5px}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;
+  border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--alley),transparent);
+  position:sticky;top:0;z-index:40;backdrop-filter:blur(4px)}
+.brand{font-family:'Bebas Neue';font-size:26px;letter-spacing:1.5px;color:var(--bone)}
+.brand b{color:var(--lamp);font-weight:400}
+.meta{display:flex;gap:16px;align-items:center;font-family:'Barlow Condensed';font-size:13px;
+  letter-spacing:1px;color:var(--bone-dim);text-transform:uppercase}
+.build{font-size:10px;color:var(--ash);letter-spacing:2px}
+.leavebtn{padding:4px 10px;font-size:12px;letter-spacing:1px;line-height:1.2}
+.leavebtn.sure{border-color:var(--red,#c0392b);color:var(--red,#e0604f)}
+.wrap{max-width:1160px;margin:0 auto;padding:20px 16px 60px}
+.lobby-card{max-width:520px;margin:8vh auto 0;background:var(--stall);border:1px solid var(--line);
+  border-radius:6px;padding:28px;box-shadow:0 30px 80px -30px #000, inset 0 1px 0 rgba(255,255,255,.03)}
+.lobby-card .tag{font-family:'Barlow Condensed';letter-spacing:3px;text-transform:uppercase;
+  color:var(--lamp-dim);font-size:12px;margin-bottom:6px}
+.lobby-card h2{font-size:34px;color:var(--bone);margin-bottom:4px;line-height:1}
+.lobby-sub{color:var(--bone-dim);font-size:14px;margin-bottom:22px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-family:'Barlow Condensed';letter-spacing:2px;text-transform:uppercase;font-size:11px;color:var(--bone-dim)}
+input{font-family:'Barlow';background:var(--grease);color:var(--bone);border:1px solid var(--line);
+  border-radius:var(--r);padding:11px 12px;font-size:15px;width:100%;transition:border-color .15s}
+input:focus{outline:none;border-color:var(--lamp-dim)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font-family:'Barlow Condensed';font-weight:600;letter-spacing:1.5px;text-transform:uppercase;
+  background:var(--lamp);color:var(--grease);border:none;padding:11px 18px;border-radius:var(--r);
+  cursor:pointer;font-size:14px;transition:filter .12s,transform .05s}
+button:hover{filter:brightness(1.12)}
+button:active{transform:translateY(1px)}
+button.ghost{background:transparent;border:1px solid var(--line-lit);color:var(--bone)}
+button.ghost:hover{border-color:var(--lamp-dim);background:rgba(232,161,60,.06)}
+button:disabled{opacity:.35;cursor:not-allowed}
+.divider{display:flex;align-items:center;gap:10px;margin:18px 0;color:var(--ash);
+  font-family:'Barlow Condensed';letter-spacing:2px;font-size:12px}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--line)}
+.lobby-seats{display:flex;flex-direction:column;gap:6px;margin:14px 0}
+.lobby-seat{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--grease);
+  border:1px solid var(--line);border-radius:var(--r);font-family:'Barlow Condensed';letter-spacing:1px;font-size:15px}
+.lobby-seat .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.lobby-seat .bt{margin-left:auto;font-size:11px;color:var(--ash);letter-spacing:2px}
+.err{color:var(--danger);font-size:13px;margin-top:10px;min-height:16px}
+.codebox{font-family:'Bebas Neue';font-size:30px;letter-spacing:4px;color:var(--lamp)}
+.table{display:grid;grid-template-columns:1fr;gap:14px}
+/* the play surface — worn wood under a pool of lamplight */
+@media(min-width:900px){.table{grid-template-columns:1fr 300px}}
+/* the play surface — stalls sit ON a lit wooden table */
+.stalls{
+  display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));
+  background:
+    radial-gradient(ellipse 75% 60% at 50% 35%, rgba(232,161,60,.14), transparent 72%),
+    repeating-linear-gradient(92deg, rgba(255,255,255,.02) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg,#241a13,#150f0b 60%,#0e0a08);
+  border:1px solid #2e231a;border-radius:12px;padding:18px;
+  box-shadow:inset 0 0 70px rgba(0,0,0,.8), inset 0 2px 0 rgba(255,255,255,.045),
+             0 6px 24px rgba(0,0,0,.5);
+}
+.stall{position:relative;background:linear-gradient(180deg,var(--stall),#1a1310);
+  border:1px solid var(--line);border-radius:6px;
+  box-shadow:0 3px 10px rgba(0,0,0,.55), 0 1px 0 rgba(255,255,255,.04) inset;
+  padding:12px 12px 14px;overflow:hidden;transition:border-color .2s,box-shadow .2s,opacity .2s}
+.stall::before{content:'';position:absolute;top:0;left:0;right:0;height:5px;
+  background:repeating-linear-gradient(90deg,var(--line-lit) 0 14px,var(--stall) 14px 28px);opacity:.5}
+.stall.active{border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp),0 0 40px -8px var(--lamp-glow);background:var(--stall-lit)}
+.stall.you{border-left:3px solid var(--lamp)}
+.stall.dead{opacity:.4;filter:grayscale(.6)}
+.stall.dead::after{content:'SHUT DOWN';position:absolute;inset:0;display:flex;align-items:center;
+  justify-content:center;font-family:'Bebas Neue';font-size:28px;letter-spacing:4px;color:var(--danger);
+  background:rgba(16,12,10,.55);transform:rotate(-6deg)}
+.stall.target{cursor:pointer;border-color:var(--danger);box-shadow:0 0 0 1px var(--danger),0 0 30px -10px var(--danger)}
+.stall.target:hover{background:var(--stall-lit)}
+.stall-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.stall-name{font-family:'Bebas Neue';font-size:22px;letter-spacing:1px;color:var(--bone);line-height:1}
+.stall-name .bot{font-family:'Barlow Condensed';font-size:10px;letter-spacing:2px;color:var(--ash);
+  border:1px solid var(--line-lit);border-radius:2px;padding:1px 4px;margin-left:6px;vertical-align:middle}
+.turn-flag{margin-left:auto;font-family:'Barlow Condensed';font-size:11px;letter-spacing:2px;
+  text-transform:uppercase;color:var(--lamp);display:flex;align-items:center;gap:5px}
+.turn-flag .pulse{width:7px;height:7px;border-radius:50%;background:var(--lamp);box-shadow:0 0 8px var(--lamp);animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.stats{display:flex;align-items:center;gap:14px;margin-bottom:10px;flex-wrap:wrap}
+.stars{display:flex;gap:3px}
+.bulb{width:13px;height:13px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff2d0,var(--lamp) 55%,#7a4d18);box-shadow:0 0 8px var(--lamp-glow)}
+.bulb.out{background:#2a211a;box-shadow:none;border:1px solid var(--line)}
+.stat{display:flex;flex-direction:column;gap:1px}
+.stat .k{font-family:'Barlow Condensed';font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--bone-dim)}
+.stat .v{font-family:'Bebas Neue';font-size:20px;line-height:.9;color:var(--bone)}
+.king{flex:1;min-width:120px}
+.king .k{display:flex;justify-content:space-between;font-family:'Barlow Condensed';font-size:9px;
+  letter-spacing:1.5px;text-transform:uppercase;color:var(--bone-dim);margin-bottom:3px}
+.king .k b{color:var(--lamp)}
+.meter{height:9px;background:var(--grease);border:1px solid var(--line);border-radius:20px;overflow:hidden;position:relative}
+.meter .fill{height:100%;background:linear-gradient(90deg,var(--lamp-dim),var(--lamp));transition:width .4s cubic-bezier(.4,0,.2,1)}
+.meter .ticks{position:absolute;inset:0;display:flex}
+.meter .ticks i{flex:1;border-right:1px solid var(--grease)}
+.counter{background:radial-gradient(ellipse at 50% 0%, rgba(0,0,0,.5), transparent 70%),
+  linear-gradient(180deg,var(--grease),transparent);
+  border:1px dashed var(--line);border-radius:var(--r);padding:9px;min-height:56px;
+  display:flex;flex-wrap:wrap;gap:7px;align-content:flex-start;
+  box-shadow:inset 0 2px 8px rgba(0,0,0,.5)}
+.counter.empty{align-items:center;justify-content:center}
+.counter.empty::after{content:'no rats';font-family:'Barlow Condensed';letter-spacing:2px;
+  text-transform:uppercase;font-size:11px;color:var(--ash)}
+.rat{position:relative;width:46px;height:62px;border-radius:5px;
+  background:linear-gradient(180deg,var(--stall-lit),#241a14);
+  border:1px solid #000;overflow:hidden;flex:0 0 auto;
+  box-shadow:0 3px 6px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+  transition:transform .12s ease, box-shadow .12s ease}
+.rat:hover{transform:translateY(-3px);box-shadow:0 7px 14px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08)}
+.rat .band{height:5px;width:100%}
+.rat.red .band{background:var(--red)} .rat.blue .band{background:var(--blue)}
+.rat.green .band{background:var(--green)} .rat.yellow .band{background:var(--yellow)}
+.rat.none .band{background:repeating-linear-gradient(45deg,#555 0 3px,#333 3px 6px)}
+.rat .art{height:30px;display:flex;align-items:center;justify-content:center;font-size:20px;filter:grayscale(1) brightness(1.3);opacity:.85}
+.rat .nm{font-family:'Barlow Condensed';font-size:8px;letter-spacing:.3px;text-align:center;color:var(--bone-dim);
+  line-height:1;padding:0 1px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rat .corners{position:absolute;bottom:2px;left:0;right:0;display:flex;justify-content:space-between;padding:0 3px}
+.rat .corners span{font-family:'Bebas Neue';font-size:11px;line-height:1}
+.rat .w{color:var(--lamp)} .rat .h{color:var(--danger)}
+.rat.multi{box-shadow:0 0 0 1px var(--lamp),0 2px 4px rgba(0,0,0,.4)}
+.rat.alpha .art{color:var(--lamp)}
+.rat.shielded{box-shadow:0 0 0 2px var(--blue),0 2px 4px rgba(0,0,0,.4)}
+.rat.chilli{box-shadow:0 0 0 2px var(--danger),0 2px 6px rgba(224,83,31,.4);animation:chillipulse 1.6s infinite}
+@keyframes chillipulse{0%,100%{box-shadow:0 0 0 2px var(--danger),0 2px 6px rgba(224,83,31,.3)}50%{box-shadow:0 0 0 2px var(--danger),0 2px 12px rgba(224,83,31,.7)}}
+.ratmarks{position:absolute;top:6px;right:2px;display:flex;flex-direction:column;gap:1px;z-index:2}
+.ratmark{font-size:11px;line-height:1}
+.ratclick{cursor:pointer}
+.pips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;min-height:18px}
+.kcards{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap;padding-left:4px}
+.kcard{display:inline-flex;flex-direction:column;padding:4px 9px;border-radius:4px;border:1px solid;
+  background:linear-gradient(180deg,#241a14,#140e0b);line-height:1.15;
+  box-shadow:0 3px 7px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05);
+  transition:transform .12s ease}
+.kcard:hover{transform:translateY(-2px)}
+.kcard.engine{border-color:var(--c-engine)} .kcard.control{border-color:var(--c-control)}
+.kcard.defence{border-color:var(--c-defence)} .kcard.attack{border-color:var(--c-attack)}
+.kcard .kc-name{font-family:'Barlow Condensed';font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--bone)}
+.kcard .kc-by{font-family:'Barlow';font-size:9px;color:var(--bone-dim)}
+.kcard.engine .kc-name{color:var(--c-engine)} .kcard.control .kc-name{color:var(--c-control)}
+.kcard.defence .kc-name{color:var(--c-defence)} .kcard.attack .kc-name{color:var(--c-attack)}
+.pip{font-family:'Barlow Condensed';font-size:10px;letter-spacing:1px;text-transform:uppercase;
+  padding:2px 7px;border-radius:20px;border:1px solid var(--line-lit);color:var(--bone-dim)}
+.pip.armed{color:var(--danger);border-color:var(--danger)}
+.pip.armed.ready{background:rgba(224,83,31,.14)}
+.pip.board{color:var(--blue);border-color:var(--blue)}
+.pip.terr{color:var(--c-control);border-color:var(--c-control)}
+.pip.hand{color:var(--bone-dim)}
+.inspcol{display:inline-block;width:9px;height:9px;border-radius:2px;border:1px solid #000;margin-left:2px;vertical-align:middle}
+.inspcol.red{background:var(--red)} .inspcol.blue{background:var(--blue)}
+.inspcol.green{background:var(--green)} .inspcol.yellow{background:var(--yellow)}
+.alleyrow{display:flex;gap:8px;padding:12px;justify-content:center;flex-wrap:wrap}
+.alleyrow .rat{width:52px;height:70px}
+.alleyrow .empty{color:var(--ash);font-size:11px;letter-spacing:1px;text-transform:uppercase;padding:20px 0}
+.piles{display:flex;gap:14px;padding:14px 12px;align-items:flex-end;justify-content:center}
+.pile{display:flex;flex-direction:column;align-items:center;gap:3px}
+/* stacked-card look: two offset shadows behind the face */
+.pilecard{position:relative;width:44px;height:60px;border-radius:5px;
+  background:linear-gradient(180deg,var(--stall-lit),#241a14);border:1px solid #000;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 3px 6px rgba(0,0,0,.6), 3px 3px 0 -1px #1a1310, 3px 3px 0 rgba(0,0,0,.6),
+             6px 6px 0 -2px #171210, 6px 6px 0 -1px rgba(0,0,0,.5)}
+.deckpile .pilecard{border-color:var(--line-lit)}
+.binpile .pilecard{background:linear-gradient(180deg,#241a14,#150f0c);border-style:dashed;border-color:var(--line)}
+.deckback{background:
+    repeating-linear-gradient(45deg, rgba(232,161,60,.13) 0 4px, transparent 4px 8px),
+    linear-gradient(180deg,#2c211a,#1c150f)}
+.binback{background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 3px, transparent 3px 7px),
+    linear-gradient(180deg,#241a14,#150f0c)}
+.pilen{font-family:'Bebas Neue';font-size:20px;line-height:1;color:var(--lamp)}
+.pilek{font-family:'Barlow Condensed';font-size:9px;letter-spacing:1.5px;
+  text-transform:uppercase;color:var(--bone-dim)}
+.turnpile{justify-content:flex-end;padding-bottom:2px}
+.rail{display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--stall);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.panel-h{font-family:'Barlow Condensed';letter-spacing:2px;text-transform:uppercase;font-size:11px;
+  color:var(--lamp-dim);padding:9px 12px;border-bottom:1px solid var(--line);background:var(--grease)}
+.log{font-family:'JetBrains Mono';font-size:11px;line-height:1.7;color:var(--bone-dim);padding:10px 12px;max-height:340px;overflow:auto}
+.log .lg-turn{margin:10px 0 4px;padding:3px 8px;border-left:2px solid var(--lamp);
+  background:rgba(232,161,60,.10);color:var(--lamp);font-family:'Barlow Condensed';
+  font-size:12px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700}
+.log .lg-turn:first-child{margin-top:0}
+.log .lg-market{margin:10px 0 4px;padding:4px 8px;border-left:2px solid var(--c-control);
+  background:rgba(150,110,200,.12);color:var(--bone);font-family:'Barlow Condensed';
+  font-size:12px;letter-spacing:1px;text-transform:uppercase;font-weight:700}
+.log .lg-line{padding:1px 0 1px 10px}
+.log .lg-hit{color:var(--danger)}
+.log .lg-good{color:var(--c-buff)}
+.log b{color:var(--bone);font-weight:700}
+.log .lg-num{color:var(--lamp);font-weight:700}
+.log div{padding:3px 0;border-bottom:1px solid rgba(58,44,34,.5)}
+.log div:last-child{border:none;color:var(--bone)}
+.pool{display:flex;gap:14px;padding:12px;font-family:'Barlow Condensed';letter-spacing:1px}
+.nowplaying{padding:12px;min-height:60px;display:flex;align-items:center;justify-content:center}
+.nowplaying .np-empty{font-family:'Barlow Condensed';letter-spacing:2px;text-transform:uppercase;font-size:11px;color:var(--ash)}
+.nowplaying .np-card{display:flex;gap:10px;align-items:center;width:100%}
+.np-mini{flex:0 0 auto;width:52px;height:70px;border-radius:5px;background:var(--stall-lit);border:2px solid var(--c-drawn);position:relative;overflow:hidden;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+.np-mini.attack{border-color:var(--c-attack)} .np-mini.defence{border-color:var(--c-defence)}
+.np-mini.engine{border-color:var(--c-engine)} .np-mini.control{border-color:var(--c-control)}
+.np-mini.nerf{border-color:var(--c-nerf)} .np-mini.buff{border-color:var(--c-buff)} .np-mini.drawn{border-color:var(--c-drawn)}
+.np-mini .b{height:5px}
+.np-mini.attack .b{background:var(--c-attack)} .np-mini.defence .b{background:var(--c-defence)}
+.np-mini.engine .b{background:var(--c-engine)} .np-mini.control .b{background:var(--c-control)}
+.np-mini.nerf .b{background:var(--c-nerf)} .np-mini.buff .b{background:var(--c-buff)} .np-mini.drawn .b{background:var(--c-drawn)}
+.np-mini .ic{height:38px;display:flex;align-items:center;justify-content:center;font-size:20px;opacity:.6;filter:grayscale(1)}
+.np-mini .nm{font-family:'Barlow Condensed';font-size:7px;letter-spacing:.3px;text-align:center;color:var(--bone-dim);text-transform:uppercase;padding:0 2px;line-height:1}
+.np-txt{flex:1;font-family:'Barlow';font-size:13px;line-height:1.4;color:var(--bone)}
+.np-txt b{color:var(--lamp)}
+.np-txt .np-tgt{color:var(--danger)}
+.np-fresh{animation:npflash .5s ease}
+@keyframes npflash{0%{transform:scale(1.15);filter:brightness(1.5)}100%{transform:scale(1);filter:none}}
+.stepwrap{padding:0 12px 12px}
+.stepmode{width:100%;font-size:12px;padding:8px;letter-spacing:1px}
+.stall-name .offline{font-family:'Barlow Condensed';font-size:10px;letter-spacing:2px;color:#e0794a;
+  border:1px solid #e0794a;border-radius:3px;padding:1px 5px;margin-left:6px;vertical-align:middle}
+.botify{font-size:11px;padding:4px 8px;margin-left:6px;min-height:0}
+.sharelink{font-size:11px;color:var(--ash);word-break:break-all;margin-top:6px}
+.step{width:100%;background:var(--lamp);color:var(--grease);font-size:15px;padding:12px}
+.step:hover{filter:brightness(1.12)}
+.market-banner{margin:0 12px 10px;padding:11px 15px;border:1px solid var(--lamp-dim);
+  border-radius:var(--r);background:linear-gradient(180deg,rgba(232,161,60,.14),rgba(232,161,60,.04));
+  color:var(--bone);font-size:14px;line-height:1.35}
+.market-banner .mb-title{color:var(--lamp);font-weight:700;letter-spacing:.3px;
+  text-transform:uppercase;font-size:11px;display:block;margin-bottom:3px}
+.market-banner .mb-name{font-weight:700}
+.market-banner.mb-flash{animation:mbflash .6s ease}
+@keyframes mbflash{0%{transform:scale(1.04);filter:brightness(1.6)}100%{transform:scale(1);filter:none}}
+.pool .b{display:flex;flex-direction:column}
+.pool .b .k{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--bone-dim)}
+.pool .b .v{font-family:'Bebas Neue';font-size:24px;color:var(--bone);line-height:1}
+.dock{position:sticky;bottom:0;z-index:30;margin-top:14px;
+  background:linear-gradient(0deg,var(--alley) 70%,transparent);border-top:1px solid var(--line);padding:12px 16px 16px}
+.dock-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.dock-h .lbl{font-family:'Barlow Condensed';letter-spacing:2px;text-transform:uppercase;font-size:11px;color:var(--lamp-dim)}
+.dock-h .prompt{font-family:'Barlow Condensed';letter-spacing:1px;font-size:14px;color:var(--lamp)}
+.drewnote{color:var(--green)}.drewnote b{color:#8fd14f}
+.fireWarn{color:#fff;background:var(--danger);padding:3px 12px;border-radius:4px;font-family:'Barlow Condensed';font-weight:600;letter-spacing:1px;text-transform:uppercase;font-size:14px;animation:firepulse 1s infinite}
+@keyframes firepulse{0%,100%{box-shadow:0 0 0 0 rgba(224,83,31,.6)}50%{box-shadow:0 0 0 8px rgba(224,83,31,0)}}
+#actions button.fire{background:var(--danger);color:#fff;font-weight:600;animation:firepulse 1.2s infinite}
+.hand{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 8px}
+.hand .pcard:hover{transform:translateY(-8px);z-index:5;
+  box-shadow:0 12px 24px rgba(0,0,0,.6)}
+.pcard{flex:0 0 auto;width:132px;min-height:186px;border-radius:6px;
+  background:linear-gradient(180deg,var(--stall-lit),#241a14);
+  position:relative;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.45);cursor:pointer;
+  border:2px solid var(--c-drawn);transition:transform .1s,box-shadow .15s}
+.pcard:hover{transform:translateY(-3px);box-shadow:0 8px 18px rgba(0,0,0,.5)}
+.pcard.sel{transform:translateY(-6px);box-shadow:0 0 0 2px var(--lamp),0 10px 22px rgba(0,0,0,.55)}
+/* full-frame category colour */
+.pcard.attack{border-color:var(--c-attack)} .pcard.defence{border-color:var(--c-defence)}
+.pcard.engine{border-color:var(--c-engine)} .pcard.control{border-color:var(--c-control)}
+.pcard.nerf{border-color:var(--c-nerf)} .pcard.buff{border-color:var(--c-buff)}
+.pcard.drawn{border-color:var(--c-drawn)}
+.pcard .top{height:22px;display:flex;align-items:center;padding:0 8px;font-family:'Barlow Condensed';
+  font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:#fff}
+.pcard.attack .top{background:var(--c-attack)} .pcard.defence .top{background:var(--c-defence)}
+.pcard.engine .top{background:var(--c-engine)} .pcard.control .top{background:var(--c-control)}
+.pcard.nerf .top{background:var(--c-nerf)} .pcard.buff .top{background:var(--c-buff)}
+.pcard.drawn .top{background:var(--c-drawn)}
+.pcard .cname{font-family:'Bebas Neue';font-size:17px;line-height:.95;letter-spacing:.5px;color:var(--bone);padding:7px 8px 2px}
+.pcard .csub{font-family:'Barlow Condensed';font-size:11px;letter-spacing:.5px;color:var(--bone-dim);padding:0 8px 2px;text-transform:uppercase}
+.pcard .art{height:40px;display:flex;align-items:center;justify-content:center;font-size:26px;opacity:.5;filter:grayscale(1)}
+.pcard .cdesc{font-family:'Barlow';font-size:9.5px;line-height:1.3;color:var(--bone-dim);
+  padding:4px 8px 8px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+/* inspection cards get an inner band showing the TARGET colour(s) */
+.pcard .inspband{display:flex;height:5px;margin:0 8px 6px;border-radius:3px;overflow:hidden;border:1px solid #000}
+.pcard .inspband i{flex:1}
+.pcard .inspband i.red{background:var(--red)} .pcard .inspband i.blue{background:var(--blue)}
+.pcard .inspband i.green{background:var(--green)} .pcard .inspband i.yellow{background:var(--yellow)}
+.pcard .inspband i.any{background:repeating-linear-gradient(45deg,#888 0 3px,#444 3px 6px)}
+/* info popover */
+.cardinfo{position:fixed;inset:0;z-index:70;background:rgba(16,12,10,.86);backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;padding:24px}
+.cardinfo .box{background:var(--stall);border:2px solid var(--lamp);border-radius:8px;max-width:340px;
+  padding:0;overflow:hidden;box-shadow:0 30px 80px -20px #000}
+.cardinfo .box .top{height:30px;display:flex;align-items:center;padding:0 14px;font-family:'Barlow Condensed';
+  letter-spacing:2px;text-transform:uppercase;font-size:11px;color:#fff}
+.cardinfo .box h3{font-family:'Bebas Neue';font-size:26px;letter-spacing:.5px;color:var(--bone);padding:12px 14px 4px}
+.cardinfo .box p{font-family:'Barlow';font-size:14px;line-height:1.5;color:var(--bone);padding:0 14px 14px}
+.cardinfo .box .foot{display:flex;gap:8px;padding:0 14px 14px}
+.cardinfo .box .foot button{flex:1}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.actions button{font-size:13px;padding:9px 14px}
+.actions .fire{background:var(--danger);color:#fff}
+.actions .end{background:transparent;border:1px solid var(--line-lit);color:var(--bone-dim)}
+.actions .info{background:transparent;border:1px solid var(--lamp-dim);color:var(--lamp)}
+.picker-bar{position:sticky;top:56px;z-index:35;background:var(--danger);color:#fff;
+  font-family:'Barlow Condensed';letter-spacing:1px;font-size:14px;padding:8px 16px;
+  display:flex;align-items:center;justify-content:space-between}
+.picker-bar button{background:rgba(0,0,0,.25);color:#fff;padding:5px 12px;font-size:12px}
+.winner{position:fixed;inset:0;z-index:60;background:rgba(16,12,10,.9);backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center}
+.winner h2{font-size:64px;color:var(--lamp);letter-spacing:2px;text-shadow:0 0 40px var(--lamp-glow)}
+.winner .sub{font-family:'Barlow Condensed';letter-spacing:3px;text-transform:uppercase;color:var(--bone-dim)}
+.hidden{display:none!important}
+::-webkit-scrollbar{height:8px;width:8px}
+::-webkit-scrollbar-thumb{background:var(--line-lit);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+/* ---- v4.1.1: "my kitchen" bar, always visible above the hand ---- */
+.mybar{display:flex;align-items:center;gap:10px;padding:6px 8px;margin-bottom:8px;
+  background:var(--stall);border:1px solid var(--line);border-left:3px solid var(--lamp);border-radius:6px}
+.mybar.active{border-color:var(--lamp);box-shadow:0 0 18px -6px var(--lamp-glow)}
+.mybar.target{cursor:pointer;border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.mybar.crown{border-color:var(--danger);animation:firepulse 1.4s infinite}
+.mb-stats{display:flex;flex-direction:column;gap:3px;flex:0 0 auto}
+.mb-nums{display:flex;gap:10px;font-family:'Barlow Condensed';font-size:11px;letter-spacing:1px;
+  text-transform:uppercase;color:var(--bone-dim);white-space:nowrap}
+.mb-nums b{font-family:'Bebas Neue';font-size:17px;font-weight:400;line-height:1;margin-right:2px}
+.mb-nums .w b{color:var(--lamp)} .mb-nums .h b{color:var(--danger)} .mb-nums .f b{color:#8fd16a}
+.stat.food .v{color:#8fd16a}
+.mb-rats{display:flex;gap:5px;overflow-x:auto;flex:1;min-width:0;align-items:center;padding:2px 0}
+.mb-none{font-family:'Barlow Condensed';font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--ash)}
+.mb-extra{display:flex;flex-direction:column;gap:3px;flex:0 1 auto;align-items:flex-end}
+.pip.crownpip{color:#fff;background:var(--danger);border-color:var(--danger)}
+/* long mode: this turn's checklist */
+.turnguide{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 6px;font-family:'Barlow Condensed';font-size:12px;letter-spacing:.5px}
+.turnguide .tg{padding:2px 7px;border:1px solid var(--line);border-radius:10px;color:var(--bone-dim);white-space:nowrap}
+.turnguide .tg.done{color:var(--grease);background:var(--lamp);border-color:var(--lamp)}
+.turnguide .tg.open{color:var(--bone);border-color:var(--lamp)}
+.turnguide .tg.off{opacity:.4;text-decoration:line-through}
+.turnguide .or{color:var(--ash);font-size:11px}
+.turnguide .rulesbtn{margin-left:auto;padding:2px 8px;min-height:0;font-size:12px}
+.mybar .rat{width:32px;height:42px;border-radius:4px}
+.mybar .rat .band{height:4px}
+.mybar .rat .art{height:22px;font-size:16px}
+.mybar .rat .nm{display:none}
+.mybar .rat .corners span{font-size:12px}
+
+/* ---- v4.1.1: compact layout for phones — the whole table on one screen ---- */
+@media (max-width:700px), (max-height:500px){
+  .topbar{padding:3px 10px}
+  .brand{font-size:17px}
+  .picker-bar{top:28px;padding:6px 10px}
+  .market-banner{margin:4px 8px 0;padding:4px 9px;font-size:12px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .market-banner .mb-title{display:inline;font-size:10px;margin:0 6px 0 0}
+  #game .wrap{padding:6px 8px 0}
+  .table{grid-template-columns:auto minmax(0,1fr);gap:6px}
+  .rail{display:contents}
+  .panel-h{display:none}
+  /* deck / bins / turn + the alley share one strip at the top */
+  #pilesPanel{order:-2;display:flex;align-items:center}
+  .piles{padding:4px 10px;gap:12px}
+  .pilecard{display:none}
+  .pilen{font-size:17px}
+  #alleyPanel{order:-1;display:flex;align-items:center;gap:6px;padding-left:8px}
+  #alleyPanel::before{content:'Alley';font-family:'Barlow Condensed';font-size:10px;letter-spacing:2px;
+    text-transform:uppercase;color:var(--lamp-dim)}
+  .alleyrow{padding:4px;gap:5px;flex-wrap:nowrap}
+  .alleyrow .empty{padding:6px 0}
+  .stalls{grid-column:1/-1;grid-template-columns:1fr;gap:6px;padding:6px;border-radius:8px}
+  .stalls.many{grid-template-columns:1fr 1fr}
+  #stalls .stall.you{display:none}          /* your kitchen lives in the bar above your hand */
+  .stall{padding:6px 8px 6px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center}
+  .stall::before{height:3px}
+  .stall-head{margin:0;gap:5px;min-width:0}
+  .stall-name{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+  .turn-flag{font-size:0;gap:0}
+  .stats{margin:0;gap:8px;flex-wrap:nowrap;justify-content:flex-end}
+  .stats .stat .k{display:none}
+  .bulb{width:10px;height:10px}
+  .king{min-width:0;width:84px;flex:0 0 auto}
+  .king .k{margin-bottom:1px}
+  .king .k span{display:none}
+  .king .k b{font-size:11px}
+  .meter{height:6px}
+  .stat .v{font-size:16px;color:var(--danger);white-space:nowrap}
+  .stall.dead .counter,.stall.dead .pips,.stall.dead .kcards{display:none}
+  .stall.dead::after{font-size:15px;letter-spacing:3px;transform:none;justify-content:flex-end;padding-right:12px}
+  .stat .v::after{content:'🔥';font-size:9px;margin-left:1px}
+  .stat.food .v::after{content:'🍖'}
+  .stalls.many .stall{grid-template-columns:1fr}
+  .stalls.many .stats{justify-content:flex-start;margin-top:3px}
+  .kcards{grid-column:1/-1}
+  .pips{flex-direction:column;align-items:flex-end;max-width:112px;text-align:right}
+  .stalls.many .counter,.stalls.many .pips{grid-column:1/-1}
+  .stalls.many .pips{flex-direction:row;max-width:none}
+  .stalls.many .pip.hand{position:absolute;top:7px;right:8px}
+  .stalls.many .stall-name .bot{display:none}
+  .stalls.many .stall-name{max-width:90px}
+  .counter{padding:4px;gap:4px;min-height:0;margin-top:5px}
+  .counter.empty{min-height:18px}
+  .counter.empty::after{font-size:9px}
+  .pips{margin-top:4px;min-height:0;gap:4px}
+  .pip{font-size:9px;padding:1px 6px}
+  .kcards{margin-top:4px}
+  .kcard{padding:2px 6px}
+  .rat,.alleyrow .rat{width:32px;height:42px;border-radius:4px}
+  .rat .band{height:4px}
+  .rat .art{height:22px;font-size:16px}
+  .rat .nm{display:none}
+  .rat .corners span{font-size:12px}
+  .ratmarks{top:4px;right:1px} .ratmark{font-size:9px}
+  /* what was just played, bots toggle and the log sit below the table */
+  #nowPanel{grid-column:1/-1;order:1}
+  .nowplaying{padding:4px 8px;min-height:0}
+  .np-mini{display:none}
+  .np-txt{font-size:12px}
+  .stepwrap{padding:0 6px 6px}
+  #logPanel{grid-column:1/-1;order:2}
+  .log{max-height:150px;padding:6px 8px;font-size:10px}
+  /* dock: prompt, my kitchen, hand, actions */
+  .dock{margin-top:6px;padding:5px 8px 8px;background:var(--alley)}
+  .dock-h{margin-bottom:4px}
+  .dock-h .lbl{display:none}
+  .dock-h .prompt{font-size:12px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .fireWarn{font-size:11px;padding:2px 6px}
+  .mybar{padding:4px 6px;margin-bottom:5px;gap:8px}
+  .mb-nums{gap:8px;font-size:9px}
+  .mb-nums b{font-size:16px}
+  .hand{gap:4px;padding:2px 0 4px}
+  .pcard{flex:1 1 0;width:auto;min-width:46px;max-width:92px;min-height:0;height:76px;border-radius:5px}
+  .pcard:hover,.hand .pcard:hover{transform:none}
+  .pcard.sel{transform:translateY(-3px)}
+  .pcard .top{height:6px;font-size:0;padding:0}
+  .pcard .cname{font-size:11px;letter-spacing:0;padding:3px 3px 0;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;line-height:1}
+  .pcard .csub{font-size:8px;padding:0 3px;letter-spacing:0;white-space:nowrap;overflow:hidden}
+  .pcard .art{height:22px;font-size:17px;position:absolute;left:0;right:0;bottom:6px}
+  .pcard .cdesc{display:none}
+  .pcard .inspband{position:absolute;left:3px;right:3px;bottom:2px;margin:0;height:4px}
+  .actions{margin-top:5px;gap:6px}
+  .actions button{min-height:44px;font-size:13px;padding:6px 12px;flex:1 1 auto}
+  .actions .hint,.actions .info .lng{display:none}
+  .actions .info{flex:0 0 44px;padding:6px 0;font-size:18px}
+  .actions .end{flex:0 1 auto}
+  .winner h2{font-size:44px}
+}
+@media (max-height:560px){
+  .dock{position:static;background:var(--alley)}
+  .stalls{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+  .log{max-height:180px}
+}
+/* v4.1.1: phone landscape — table on the left, your kitchen and hand in a column on the right */
+@media (orientation:landscape) and (max-height:500px){
+  .dock{position:fixed;top:29px;right:0;bottom:0;width:300px;margin:0;overflow-y:auto;
+    border-top:none;border-left:1px solid var(--line);padding:6px 8px;z-index:30}
+  #game .wrap,.market-banner,.picker-bar{margin-right:300px}
+  #game .wrap{padding-bottom:8px}
+  .stalls,.stalls.many{grid-template-columns:1fr 1fr}
+  .stalls{align-items:start;padding:5px;gap:5px}
+  .stall .counter,.stall .pips{grid-column:1/-1}
+  .stall .pips{flex-direction:row;max-width:none;margin-top:3px}
+  .stall .pip.hand{position:absolute;top:26px;right:8px;border:none;padding:0}
+  .stall .counter{margin-top:4px;padding-right:56px}
+  .stall-name{max-width:84px}
+  .stall-name .bot{display:none}
+  .king{width:60px}
+  .hand{flex-wrap:wrap;overflow-x:visible}
+  .pcard{flex:0 0 calc(25% - 3px);max-width:none;height:70px}
+  .mybar{flex-wrap:wrap}
+  .log{max-height:110px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">RAT'S <b>KITCHEN</b></div>
+  <div class="meta"><button id="btnLeave" class="ghost leavebtn hidden">Leave table</button><span class="build">BUILD L2.0 · CLASSIC VIEW</span></div>
+</div>
+
+<div id="lobby" class="wrap">
+  <div class="lobby-card">
+    <div class="tag">Unlicensed · after dark</div>
+    <h2>Run the night market</h2>
+    <div class="lobby-sub">Farm the vermin. Dodge the inspector. Hold rat-king weight for a full round and you rule the alley.</div>
+    <div id="joinForms">
+      <div class="field"><label for="name">Your name</label><input id="name" placeholder="e.g. Sly" maxlength="16"/></div>
+      <div class="row"><button id="btnCreate">Open a table</button></div>
+      <div class="divider">or join one</div>
+      <div class="row"><input id="code" placeholder="CODE" maxlength="4" style="text-transform:uppercase;flex:1"/><button id="btnJoin" class="ghost">Join</button></div>
+      <div id="errBox" class="err"></div>
+    </div>
+    <div id="roomBox" class="hidden">
+      <div class="row" style="justify-content:space-between;align-items:baseline">
+        <div><div class="tag">Table code</div><div class="codebox" id="roomCode"></div></div>
+        <div class="tag">Share it to let others in</div>
+      </div>
+      <div class="sharelink" id="shareLink"></div>
+      <div id="roomPlayers" class="lobby-seats"></div>
+      <div class="row" id="capRow" style="align-items:center;gap:6px"><span class="tag" style="margin:0">Cards per turn</span><button class="ghost capbtn" data-cap="1">1</button><button class="ghost capbtn" data-cap="2">2</button><button class="ghost capbtn" data-cap="3">3</button></div>
+      <div class="row"><button id="btnBot" class="ghost">+ Add bot</button><button id="btnStart">Start game</button></div>
+      <div class="tag" style="margin-top:10px">2–8 players · bots play the tuned strategy</div>
+    </div>
+  </div>
+</div>
+
+<div id="game" class="hidden">
+  <div id="pickerBar" class="picker-bar hidden">
+    <span id="pickerMsg">Choose a target</span><button id="pickerCancel">Cancel</button>
+  </div>
+  <div id="marketBanner" class="market-banner hidden"></div>
+  <div class="wrap">
+    <div class="table">
+      <div id="stalls" class="stalls"></div>
+      <div class="rail">
+        <div class="panel" id="nowPanel">
+          <div class="panel-h">On the table</div>
+          <div id="nowPlaying" class="nowplaying"></div>
+          <div id="stepWrap" class="stepwrap hidden">
+            <button id="btnStep" class="step">▶ Next player</button>
+          </div>
+          <div class="stepwrap"><button id="btnStepMode" class="ghost stepmode">Bots: auto</button>
+          </div>
+        </div>
+        <div class="panel" id="pilesPanel"><div class="panel-h">The bins &amp; deck</div>
+          <div class="piles">
+            <div class="pile deckpile"><div class="pilecard deckback"></div>
+              <span class="pilen" id="deckN">0</span><span class="pilek">deck</span></div>
+            <div class="pile binpile"><div class="pilecard binback"></div>
+              <span class="pilen" id="binsN">0</span><span class="pilek">bins</span></div>
+            <div class="pile turnpile"><span class="pilen" id="turnN">0</span><span class="pilek">turn</span></div>
+          </div>
+        </div>
+        <div class="panel" id="alleyPanel"><div class="panel-h">The alley</div><div class="alleyrow" id="alleyRow"></div></div>
+        <div class="panel" id="logPanel"><div class="panel-h">Kitchen log</div><div class="log" id="log"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="dock">
+    <div class="dock-h"><span class="lbl">Your hand</span><span class="prompt" id="dockPrompt"></span></div>
+    <div class="turnguide hidden" id="turnGuide"></div>
+    <div class="mybar" id="myBar"></div>
+    <div class="hand" id="hand"></div>
+    <div class="actions" id="actions"></div>
+  </div>
+</div>
+
+<div id="winner" class="winner hidden">
+  <div class="sub">The alley has a new king</div>
+  <h2 id="winnerName"></h2>
+  <div class="sub" id="winnerHow"></div>
+  <div style="display:flex;gap:12px;margin-top:28px">
+    <button id="playAgainBtn">Play again</button>
+    <button id="exitBtn" class="ghost">Exit to menu</button>
+  </div>
+</div>
+
+<script>
+const socket = io();
+let YOU=null, STATE=null, picking=null, selectedCardId=null, pendingGambit=null;
+const $=id=>document.getElementById(id);
+// Seat token: kept in this browser so a refresh, a sleeping phone or a dropped
+// connection puts you straight back in your seat with your hand.
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},
+             set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
+             del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const TOKEN=(()=>{let t=store.get('rk_token');if(!t){t=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('rk_token',t)}return t})();
+socket.on('connect',()=>{const c=store.get('rk_room'); if(c) socket.emit('rejoin',{code:c,token:TOKEN});});
+socket.on('rejoinFail',()=>store.del('rk_room'));
+// a link like ?table=ABCD fills in the table code
+try{const q=new URLSearchParams(location.search).get('table'); if(q) setTimeout(()=>{$('code').value=q.toUpperCase();},0);}catch(e){}
+const RAT_ART={plain:'🐀',runner:'🐀',fat:'🐀',sow:'🐀',alpha:'👑',sewer:'🐀',toll:'🐀',feral:'🐀',spice:'🐀',boiler:'🐀',larder:'🐀',grub:'🐛',breeder:'🍼',ratato:'🥔',hotrat:'🌡️'};
+const CARD_ART={mole:'🦫',sched1:'🦅',sched2:'🦅',wd_snap:'🦅',wd_snap2:'🦅',wd_mole:'🦫',poach:'🎣',ratato:'🥔',hotrat:'🌡️',switch:'🔄',hotratato:'🥔',chilli:'🌶️',territorial:'🚧',grease:'💰',food:'🍜',cat:'🐱',backdoor:'🚪',deepclean:'🧽',stink:'💨',eartag:'🏷️',wok:'🍳',boardup:'🔨',rattrap:'🪤',delivery:'🚚',pelican:'🦩',recycle:'♻️',exterm:'🧯',inherit:'📜',desperate:'🕵',gambit:'🎴',klepto:'🧤',shakedown:'💢',lastresort:'🍽️',misc:'🎲'};
+const CARD_CLS={mole:'attack',sched1:'attack',sched2:'attack',wd_snap:'drawn',wd_snap2:'drawn',wd_mole:'drawn',poach:'attack',ratato:'attack',ratato_rat:'attack',switch:'attack',hotratato:'attack',hotrat:'attack',chilli:'attack',territorial:'control',grease:'attack',klepto:'attack',shakedown:'attack',food:'buff',cat:'defence',backdoor:'defence',deepclean:'defence',stink:'attack',eartag:'attack',wok:'defence',boardup:'defence',lastresort:'buff',rattrap:'engine',delivery:'engine',pelican:'engine',recycle:'engine',exterm:'engine',inherit:'engine',desperate:'engine',gambit:'engine',misc:'drawn'};
+const CARD_TYPE={attack:'Attack',defence:'Defence',engine:'Engine',control:'Control',nerf:'Nerf',buff:'Buff',drawn:'When drawn'};
+
+$('btnCreate').onclick=()=>socket.emit('create',{name:$('name').value.trim(),token:TOKEN});
+$('btnJoin').onclick=()=>socket.emit('join',{code:$('code').value.trim().toUpperCase(),name:$('name').value.trim(),token:TOKEN});
+$('btnBot').onclick=()=>socket.emit('addBot');
+document.querySelectorAll('.capbtn').forEach(b=>b.onclick=()=>socket.emit('setCap',{n:+b.dataset.cap}));
+$('btnStart').onclick=()=>socket.emit('start');
+$('playAgainBtn').onclick=()=>{ $('winner').classList.add('hidden'); socket.emit('restart'); };
+// Quit the table: give the seat up on the server, forget the table in this
+// browser, and go back to the menu so a new table can be opened or joined.
+let _leaving=false;
+function leaveTable(){
+  if(_leaving) return; _leaving=true;
+  store.del('rk_room');
+  const go=()=>{ location.href=location.pathname; };
+  socket.once('left',go);
+  socket.emit('leave');
+  setTimeout(go,1200);            // offline or slow server: go anyway
+}
+$('exitBtn').onclick=leaveTable;
+let _leaveArm=null;
+$('btnLeave').onclick=()=>{
+  const b=$('btnLeave');
+  const midGame=STATE&&!STATE.over&&!$('game').classList.contains('hidden');
+  if(!midGame||b.classList.contains('sure')){ clearTimeout(_leaveArm); leaveTable(); return; }
+  b.classList.add('sure'); b.textContent='Tap again to quit';   // second tap confirms mid-game
+  _leaveArm=setTimeout(()=>{ b.classList.remove('sure'); b.textContent='Leave table'; },3000);
+};
+
+socket.on('room',r=>{
+  if(_leaving) return;
+  if(r.you) YOU=r.you;
+  $('btnLeave').classList.remove('hidden');
+  $('joinForms').classList.add('hidden');
+  $('roomBox').classList.remove('hidden');
+  if(r.code){ $('roomCode').textContent=r.code; store.set('rk_room',r.code);
+    $('shareLink').textContent=location.origin+location.pathname+'?table='+r.code; }
+  if(r.playCap) document.querySelectorAll('.capbtn').forEach(b=>{b.style.background=(+b.dataset.cap===r.playCap)?'var(--lamp)':'';b.style.color=(+b.dataset.cap===r.playCap)?'var(--grease)':'';});
+  $('roomPlayers').innerHTML=r.players.map(p=>
+    `<div class="lobby-seat"><span class="dot"></span>${esc(p.name)}${p.bot?'<span class="bt">BOT</span>':(p.id===YOU?'<span class="bt">YOU</span>':'')}${(!p.bot&&p.connected===false)?'<span class="bt">OFFLINE</span>':''}</div>`).join('');
+});
+socket.on('err',m=>{$('errBox').textContent=m;setTimeout(()=>$('errBox').textContent='',3500)});
+socket.on('begin',()=>{if(_leaving)return;$('lobby').classList.add('hidden');$('game').classList.remove('hidden')});
+socket.on('state',s=>{STATE=s;render()});
+function esc(x){return String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+
+let _lastMarketRound=-1;
+function renderMarket(){
+  const el=$('marketBanner'); if(!el) return;
+  const m=STATE.market;
+  if(!m){ el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  el.innerHTML=`<span class="mb-title">Market Day · Round ${STATE.round||''}</span>`
+    +`<span class="mb-name">${esc(m.name)}</span> — ${esc(m.desc)}`;
+  // flash only when the event changes (new round), not on every state tick
+  if(STATE.round!==_lastMarketRound){
+    _lastMarketRound=STATE.round;
+    el.classList.remove('mb-flash'); void el.offsetWidth; el.classList.add('mb-flash');
+  }
+}
+
+function render(){
+  if(!STATE) return;
+  $('binsN').textContent=STATE.binsRats;
+  if(STATE.longMode){ const k=$('binsN').nextElementSibling; if(k) k.textContent=STATE.closedCards?`rat deck · ${STATE.closedCards} in closed stalls`:'rat deck'; $('alleyPanel').style.display='none'; }
+  $('deckN').textContent=STATE.deckLeft;
+  $('turnN').textContent=STATE.turn;
+  renderMarket();
+  const ar=$('alleyRow');
+  if(ar){
+    const al=STATE.alley||[];
+    ar.innerHTML = al.length ? al.map(r=>ratHTML(r)).join('')
+                             : '<span class="empty">the alley is empty</span>';
+  }
+  renderNowPlaying();
+  const meActive = STATE.active===YOU && !STATE.over;
+  $('stalls').innerHTML=STATE.players.map(p=>stallHTML(p)).join('');
+  $('stalls').classList.toggle('many', STATE.players.filter(p=>p.id!==YOU).length>=5);
+  renderMyBar();
+  // tap a rat to see its role/description
+  document.querySelectorAll('#stalls .ratclick, #myBar .ratclick, #alleyRow .ratclick').forEach(el=>{
+    el.onclick=(e)=>{
+      // during a target pick, let the click fall through to the stall (don't intercept)
+      if(picking) return;
+      e.stopPropagation();
+      try{ showRatInfo(JSON.parse(el.dataset.rat)); }catch(_){}
+    };
+  });
+  if(picking){
+    $('pickerBar').classList.remove('hidden');
+    $('pickerMsg').textContent=picking.msg;
+    picking.targets.forEach(tid=>{
+      document.querySelectorAll('.stall[data-id="'+tid+'"], .mybar[data-id="'+tid+'"]').forEach(el=>{el.classList.add('target');el.onclick=async()=>{
+        const a=picking.act; const then=picking.then; picking=null; $('pickerBar').classList.add('hidden');
+        if(then==='colour'){
+          const target=STATE.players.find(x=>x.id===tid);
+          const cols=await colourPick(target, a.needsColour);
+          if(cols.length) socket.emit('act',{type:a.type,id:a.id,target:tid,cols});
+          else render();
+        } else if(then==='shakedown'){
+          await shakedownName(a, tid);
+        } else if(then==='exterm'){
+          await extermRat(a, tid);
+        } else if(then==='targetRat'){
+          await pickTargetRat(a, tid);
+        } else if(then==='switchRats'){
+          await pickSwitchRats(a, tid);
+        } else if(then==='myRat'){
+          await pickMyRat(a, tid);
+        } else if(then==='fireCol'){
+          await pickFireColour(a, tid);
+        } else {
+          send(a,tid,null);
+        }
+      };});
+    });
+  }else $('pickerBar').classList.add('hidden');
+  const me=STATE.players.find(p=>p.id===YOU);
+  $('hand').innerHTML=(me&&me.hand||[]).map((c,i)=>{
+    let cls=c.cls||CARD_CLS[c.card]||'drawn';
+    // long mode: the three printed types decide the frame and label
+    const lm=STATE.longMode&&LM_TYPE(c.card);
+    if(lm) cls={att:'attack',def:'defence',nb:'control',either:'control',food:'buff',react:'defence'}[lm];   // Nerf/Buff in purple so it reads apart from Attack red
+    const band=inspBand(c);
+    const short=shortDesc(c.desc);
+    // for Scheduled cards, show the fixed colours as a readable subhead
+    let sub='';
+    if((c.card==='sched1'||c.card==='sched2') && c.cols && c.cols.length){
+      const dots=c.cols.map(col=>colDot(col)).join('');
+      sub=`<div class="csub">Scheduled · ${dots}</div>`;
+    } else if(c.card==='mole'){
+      sub=`<div class="csub">Snap · any colour</div>`;
+    } else if(c.sub){
+      sub=`<div class="csub">${esc(c.sub)}</div>`;
+    }
+    return `<div class="pcard ${cls} ${selectedCardId===c.id?'sel':''}" data-cid="${c.id}" data-ci="${i}">
+      <div class="top">${lm?LM_LABEL[lm]:CARD_TYPE[cls]}</div>
+      <div class="cname">${softName(c.name)}</div>
+      ${sub}
+      <div class="art">${CARD_ART[c.card]||'🎴'}</div>
+      ${band}
+      <div class="cdesc">${esc(short)}</div>
+    </div>`;
+  }).join('')||'<div class="ctype" style="color:var(--ash);padding:20px">no cards in hand</div>';
+  // wire card taps -> select + reveal its actions
+  [...document.querySelectorAll('.pcard[data-cid]')].forEach(el=>{
+    el.onclick=()=>{ selectedCardId = (selectedCardId===el.dataset.cid)?null:el.dataset.cid; render(); };
+  });
+  // is MY inspection armed and ready to fire THIS turn (or it expires)?
+  const meP = STATE.players.find(p=>p.id===YOU);
+  const fireReady = meActive && meP && meP.armed && meP.armed.ready;
+  if(fireReady){
+    const cols=(meP.armed.cols||[]).map(c=>colDot(c)).join('');
+    $('dockPrompt').innerHTML = `<span class="fireWarn">⚠ FIRE YOUR INSPECTION ${cols} NOW — it expires at end of this turn!</span>`;
+  } else if(meActive && STATE.justDrew && STATE.justDrew.length){
+    // Say WHERE the drawn card went — a rat goes to your kitchen and a Snap
+    // fires immediately, so neither reaches your hand. Without this it reads
+    // as "I didn't draw anything".
+    const drew=STATE.justDrew.map(d=>{
+      if(d.isRat) return `${d.name}${d.held?' → held in hand':' → into your kitchen'}`;
+      if(/Snap/.test(d.name)) return `${d.name} → fired on you!`;
+      return `${d.name} → to hand`;
+    }).join(', ');
+    $('dockPrompt').innerHTML = `<span class="drewnote">↓ You drew: <b>${esc(drew)}</b></span>`;
+  } else {
+    $('dockPrompt').textContent = STATE.over ? '' : (meActive ? (STATE.longMode ? 'Your turn — pick ONE: play cards, take a rat, draw a card, or take Food' : 'Your turn — play a card or act') : waitingMsg());
+  }
+  renderTurnGuide(meActive);
+  // a selected card explains itself (phone cards are too small for rules text)
+  const selC = selectedCardId && meP && (meP.hand||[]).find(c=>c.id===selectedCardId);
+  if(selC && !fireReady) $('dockPrompt').innerHTML = `<b>${esc(selC.name)}</b> — ${esc(selC.desc||'')}`;
+  renderActions(meActive);
+  $('log').innerHTML=STATE.log.map(l=>formatLog(STATE.longMode?nestWords(l):l)).join('');
+  $('log').scrollTop=$('log').scrollHeight;
+  if(STATE.over){
+    const w=STATE.players.find(p=>p.id===STATE.winner);
+    $('winner').classList.remove('hidden');
+    $('winnerName').textContent=w?w.name:'Nobody';
+    let how='';
+    if(w){
+      if(w.weight>=STATE.threshold) how=`Rat King · weight ${w.weight}`;
+      else if(STATE.anyElim) how='Last stall standing';
+      else how='Winner';
+    }
+    $('winnerHow').textContent=how;
+  }else $('winner').classList.add('hidden');
+}
+// Turn the flat log strings into readable, grouped entries: turn headers and
+// Market Days become headings; player names are bolded; damage/gain coloured.
+function formatLog(line){
+  if(line.startsWith('\u25B8')){                    // turn header
+    return `<div class="lg-turn">${esc(line.slice(1).trim())}</div>`;
+  }
+  if(line.startsWith('\u2500\u2500')){             // market day
+    return `<div class="lg-market">${esc(line.replace(/^\u2500+\s*/,''))}</div>`;
+  }
+  let t=esc(line);
+  // bold every known player name
+  const names=(STATE.players||[]).map(p=>p.name).sort((a,b)=>b.length-a.length);
+  for(const n of names){
+    if(!n) continue;
+    const rx=new RegExp('(?<![A-Za-z0-9])'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z0-9])','g');
+    t=t.replace(rx,'<b>'+esc(n)+'</b>');
+  }
+  // highlight numbers in star/damage phrases
+  t=t.replace(/(-?\d+) star/g,'<span class="lg-num">$1</span> star');
+  t=t.replace(/for (\d+)/g,'for <span class="lg-num">$1</span>');
+  let cls='lg-line';
+  if(/-\d+ star|hits .* for [1-9]|shut down|inspects/.test(line)) cls+=' lg-hit';
+  else if(/RAT KING|wins|takes a|produces|recycles|spends 2 Food/.test(line)) cls+=' lg-good';
+  return `<div class="${cls}">${t}</div>`;
+}
+function waitingMsg(){const a=STATE.players.find(p=>p.id===STATE.active);return a?`Waiting on ${a.name}…`:''}
+
+let lastSeenPlay=0;
+function renderNowPlaying(){
+  const lp=STATE.lastPlayed;
+  const box=$('nowPlaying');
+  if(lp){
+    const cls=lp.cls||'drawn';
+    const art=CARD_ART[lp.key]||(lp.key==='ratato_rat'?'🥔':'🎴');
+    const fresh = lp.at && lp.at>lastSeenPlay;
+    lastSeenPlay = lp.at||lastSeenPlay;
+    const colBits = lp.cols&&lp.cols.length? ' ('+lp.cols.map(c=>({red:'🔴',blue:'🔵',green:'🟢',yellow:'🟡'}[c]||c)).join(' ')+')':'';
+    const tgt = lp.targetName? ` on <span class="np-tgt">${esc(lp.targetName)}</span>`:'';
+    const sub = lp.sub? `<div style="font-size:11px;color:var(--bone-dim)">${esc(lp.sub)}</div>`:'';
+    box.innerHTML=`<div class="np-card">
+      <div class="np-mini ${cls} ${fresh?'np-fresh':''}"><div class="b"></div><div class="ic">${art}</div><div class="nm">${esc(shortCardName(lp.name))}</div></div>
+      <div class="np-txt"><b>${esc(lp.byName)}</b> played <b>${esc(lp.name)}</b>${colBits}${tgt}${sub}</div>
+    </div>`;
+  }else{
+    box.innerHTML='<div class="np-empty">no card played yet</div>';
+  }
+  // step button visible when it's a bot's turn to advance
+  const wrap=$('stepWrap');
+  if(STATE.awaitingStep && !STATE.over){ wrap.classList.remove('hidden'); }
+  else { wrap.classList.add('hidden'); }
+  const sm=$('btnStepMode'); if(sm) sm.textContent = STATE.stepMode ? 'Bots: step (tap to auto)' : 'Bots: auto (tap to step)';
+}
+function shortCardName(n){return n.replace('Health Inspection','H.I.')}
+$('btnStep')&&($('btnStep').onclick=()=>socket.emit('stepBot'));
+$('btnStepMode')&&($('btnStepMode').onclick=()=>socket.emit('setStep',{on:!(STATE&&STATE.stepMode)}));
+function botify(id){ socket.emit('botify',{playerId:id}); }
+function stallHTML(p){
+  const cls=['stall'];
+  if(p.id===STATE.active&&!STATE.over) cls.push('active');
+  if(p.id===YOU) cls.push('you');
+  if(!p.alive) cls.push('dead');
+  const maxStars=p.maxStars||STATE.maxStars||4;
+  const bulbs=Array.from({length:maxStars},(_,i)=>`<span class="bulb ${i<p.stars?'':'out'}"></span>`).join('');
+  const pct=Math.min(100,(p.weight/STATE.threshold)*100);
+  const ticks=Array.from({length:STATE.threshold},()=>'<i></i>').join('');
+  // LAYER 1+2: rats (each rat carries its own buff/nerf markers via ratHTML)
+  const rats=p.rats.length?`<div class="counter">${p.rats.map(ratHTML).join('')}</div>`:`<div class="counter empty"></div>`;
+  // LAYER 3: cards placed ON the kitchen, each showing who played it
+  const kcards=(p.kitchenCards||[]);
+  const kitchenRow = kcards.length ? `<div class="kcards">${kcards.map(kc=>
+    `<span class="kcard ${kc.cls}" title="${esc(kc.name)} — placed by ${esc(kc.by)}">
+       <span class="kc-name">${esc(kc.name)}</span><span class="kc-by">${esc(kc.by)}</span>
+     </span>`).join('')}</div>` : '';
+  // armed inspection is the player's OWN pending threat (Layer 4, self-owned)
+  const pips=[];
+  if(p.armed){
+    const own = p.id===YOU;
+    const capTxt = p.armed.cap===2?'2-colour':'1-colour';
+    // owner sees their fixed colours; opponents just see that an inspector is armed (bluff)
+    let colTxt = '';
+    if(own && p.armed.cols && p.armed.cols.length){
+      colTxt = ' · ' + p.armed.cols.map(c=>({red:'🔴',blue:'🔵',green:'🟢',yellow:'🟡'}[c]||c)).join('');
+    }
+    pips.push(`<span class="pip armed ${p.armed.ready?'ready':''}">⚑ ${own?'YOUR inspector':'inspector'} ${p.armed.ready?'ready to fire':'arming'} · ${capTxt}${colTxt}</span>`);
+  }
+  if(p.alive && p.weight>=STATE.threshold) pips.unshift(`<span class="pip crownpip">⚠ Rat King next turn — stop them!</span>`);
+  pips.push(`<span class="pip hand">${p.handCount} cards</span>`);
+  const turnflag=(p.id===STATE.active&&!STATE.over)?'<span class="turn-flag"><span class="pulse"></span>to act</span>':'';
+  return `<div class="${cls.join(' ')}" data-id="${p.id}">
+    <div class="stall-head"><span class="stall-name">${esc(p.name)}${p.bot?'<span class="bot">BOT</span>':''}${(!p.bot&&p.connected===false)?'<span class="offline">OFFLINE</span>':''}</span>${(!p.bot&&p.connected===false&&p.id!==STATE.you&&p.alive)?`<button class="ghost botify" onclick="event.stopPropagation();botify('${p.id}')">Hand to a bot</button>`:''}${turnflag}</div>
+    <div class="stats">
+      <div class="stat"><span class="k">Stars</span><span class="stars">${bulbs}</span></div>
+      <div class="king"><div class="k"><span>Rat King</span><b>${p.weight} / ${STATE.threshold}</b></div>
+        <div class="meter"><div class="fill" style="width:${pct}%"></div><div class="ticks">${ticks}</div></div></div>
+      <div class="stat"><span class="k">Heat</span><span class="v">${p.heat}</span></div>
+      ${STATE.longMode&&!STATE.foodCards?`<div class="stat food"><span class="k">Food</span><span class="v">${p.food||0}</span></div>`:''}
+    </div>
+    ${rats}
+    ${kitchenRow}
+    <div class="pips">${pips.join('')}</div>
+  </div>`;
+}
+// Your own kitchen, always on screen above your hand
+function renderMyBar(){
+  const bar=$('myBar'); if(!bar) return;
+  const p=STATE.players.find(x=>x.id===YOU);
+  if(!p){ bar.className='mybar hidden'; return; }
+  const crown=p.alive && p.weight>=STATE.threshold;
+  bar.className='mybar'+((p.id===STATE.active&&!STATE.over)?' active':'')+(crown?' crown':'');
+  bar.dataset.id=p.id; bar.onclick=null;
+  if(!p.alive){ bar.innerHTML='<span class="mb-none">Your stall is shut down — you are watching</span>'; return; }
+  const maxStars=p.maxStars||STATE.maxStars||4;
+  const bulbs=Array.from({length:maxStars},(_,i)=>`<span class="bulb ${i<p.stars?'':'out'}"></span>`).join('');
+  const extra=[];
+  if(crown) extra.push('<span class="pip crownpip">Hold on — you win next turn</span>');
+  if(p.armed){
+    const cols=(p.armed.cols||[]).map(c=>colDot(c)).join('');
+    extra.push(`<span class="pip armed ${p.armed.ready?'ready':''}">⚑ ${p.armed.ready?'fire now':'arming'} ${cols}</span>`);
+  }
+  (p.kitchenCards||[]).forEach(kc=>extra.push(`<span class="pip terr" title="placed by ${esc(kc.by)}">${esc(kc.name)}</span>`));
+  bar.innerHTML=`<div class="mb-stats"><span class="stars">${bulbs}</span>
+      <span class="mb-nums"><span class="w"><b>${p.weight}</b>/ ${STATE.threshold} weight</span><span class="h"><b>${p.heat}</b>heat</span>${STATE.longMode&&!STATE.foodCards?`<span class="f"><b>${p.food||0}</b>food</span>`:''}</span></div>
+    <div class="mb-rats">${p.rats.length?p.rats.map(ratHTML).join(''):'<span class="mb-none">no rats yet</span>'}</div>
+    ${extra.length?`<div class="mb-extra">${extra.join('')}</div>`:''}`;
+}
+// long mode: rats come in three breeds (Rex / Hairless / Dumbo) instead of colours
+const NEST={red:'➰',blue:'🥚',green:'👂'}, NESTNAME={red:'Rex',blue:'Hairless',green:'Dumbo'};
+// long mode: rewrite colour words in log lines as nest names
+function nestWords(l){const f=t=>typeof t==='string'?t.replace(/\bred\b/gi,'Rex').replace(/\bblue\b/gi,'Hairless').replace(/\bgreen\b/gi,'Dumbo').replace(/colou?r/gi,'breed'):t;return typeof l==='string'?f(l):Object.assign({},l,{text:f(l.text)});}
+// long mode: always-visible turn checklist + a rules summary
+function renderTurnGuide(meActive){
+  const el=$('turnGuide'); if(!el) return;
+  if(!STATE.longMode||STATE.over){ el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const u=(STATE.youActed&&STATE.youActed.v5)||{};
+  const played=u.att||u.def||u.nb, drew=u.drew;
+  const chip=(txt,state)=>`<span class="tg ${state}">${txt}</span>`;
+  let h='';
+  if(meActive){
+    const cap=STATE.playCap||2, full=(u.total||0)>=cap;
+    if(STATE.kround){
+      h+=chip('✓ Drew 1','done')+`<span class="or">then ONE of: play any cards (each rival kitchen once per round) —</span>`;
+      h+=chip((u.total?'✓ ':'')+(u.total||0)+' played',u.total?'done':(drew?'off':'open'));
+    } else if(SIDE()){
+      h+=chip('✓ Drew 1','done')+`<span class="or">then ONE of: play${cap>1?' 1 Attack + 1 Defend card':' 1 card'} —</span>`;
+      for(const [k,lab] of [['att','Attack'],['def','Defend']]) h+=chip((u[k]?'✓ ':'')+lab,u[k]?'done':((drew||full)?'off':'open'));
+    } else {
+    h+=chip('✓ Drew 1','done')+`<span class="or">then ONE of: play up to ${cap}, one of each type —</span>`;
+    for(const [k,lab] of [['att','Attack'],['def','Defence'],['nb','Nerf/Buff']]) h+=chip((u[k]?'✓ ':'')+lab,u[k]?'done':((drew||full)?'off':'open'));
+    }
+    h+='<span class="or">or</span>'+chip('Take a rat',drew?'done':(played?'off':'open'))+'<span class="or">or</span>'+chip('Draw a card',drew?'done':(played?'off':'open'))+'<span class="or">or</span>'+chip('Take Food',drew?'done':(played?'off':'open'));
+    h+='<span class="or">· free: fire, feed</span>';
+  } else h+=`<span class="or">On your turn: draw 1, then one choice. Grease &amp; Wok react for you.</span>`;
+  h+='<button class="ghost rulesbtn" id="btnRules">Rules</button>';
+  el.innerHTML=h;
+  $('btnRules').onclick=showRulesSummary;
+}
+function showRulesSummary(){
+  const wrap=document.createElement('div'); wrap.className='cardinfo';
+  wrap.innerHTML=`<div class="box" style="max-width:460px">
+    <div class="top" style="background:var(--lamp);color:var(--grease)">Long mode — your turn</div>
+    <h3>Every turn you MUST</h3><p>1. Draw 1 card (a Snap Inspection fires on you).<br>2. Then make <b>ONE choice</b>:</p>
+    <p>• <b>Play cards</b> — ${STATE.kround?'<b>as many as you like</b>, but each rival kitchen can only be attacked <b>once per round</b> (by anyone)':SIDE()?((STATE.playCap||2)>1?'<b>1 Attack card</b> (aimed at a rival: their kitchen, rats or hand) <b>and/or 1 Defend card</b> (on your own kitchen)':'<b>1 card</b>'):`up to <b>${STATE.playCap||2}</b>, each of a different type (<b>Attack</b>, <b>Defence</b>, <b>Nerf / Buff</b>)`}<br>• or <b>Take a rat</b> from the rat deck<br>• or <b>Draw another card</b><br>• or <b>Take 1 Food</b> from the Food pile</p>
+    <h3>You MAY, for free</h3><p>• Fire an inspection you armed last turn<br>• Feed rats (each once a turn)${STATE.healOff?'':`<br>Healing (3 Food → 1 star) counts as ${SIDE()?'your Defend card':'your defence'}`}.</p>
+    <h3>Reactions</h3><p>Grease the Palm cancels an inspection on you; Wok Block cancels any other attack. Both play automatically.</p>
+    <h3>Win</h3><p>Start your turn with <b>${STATE.threshold} rat weight</b> (Rat King), or be the last stall standing.</p>
+    <p style="color:var(--ash)">${SIDE()?'Attack: inspections (arming counts), Poach, Scrap Fight, Kleptomaniac, Ratata Quente, Hot Ratato, Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial, Inheritance. Defend: Board Up, Last Resort, Cat, Back Door, Deep Clean. Special Delivery counts as whichever kitchen the rat goes to.':'Attack: inspections, Poach, Scrap Fight, Kleptomaniac, Ratata Quente, Hot Ratato. Defence: Board Up, Last Resort, healing. Nerf / Buff: Cat, Muzzle, Disease, Hot Chilli, Territorial, Inheritance, Special Delivery.'} Each card shows this at the top.</p>
+    <div class="foot"><button data-close="1">Close</button></div></div>`;
+  wrap.onclick=e=>{ if(e.target===wrap||e.target.dataset.close) wrap.remove(); };
+  document.body.appendChild(wrap);
+}
+function colDot(c){if(STATE&&STATE.longMode)return NEST[c]||'⚪';const m={red:'🔴',blue:'🔵',green:'🟢',yellow:'🟡'};return m[c]||'⚪'}
+function ratHTML(r){
+  const col=r.col||'none';const cls=['rat',col];
+  if(r.kind==='alpha') cls.push('alpha');
+  if(r.cols&&r.cols.length>1) cls.push('multi');
+  if(r.shielded) cls.push('shielded');
+  if(r.chilli) cls.push('chilli');
+  const marks=[];
+  if(r.shielded) marks.push('<span class="ratmark cat" title="Shielded by a Cat">🐱</span>');
+  if(r.chilli) marks.push('<span class="ratmark hot" title="Hot Chilli — explodes next turn">🌶️</span>');
+  if(r.prop==='breed') marks.push('<span class="ratmark act" title="Breeder — free once a turn: take any alley rat">⚙️</span>');
+  if(r.prop==='feed_draw')  marks.push('<span class="ratmark act" title="Runner — feed 1 Food: draw 1, once a turn">🍖</span>');
+  if(r.prop==='feed_draw2') marks.push('<span class="ratmark act" title="Sow — feed 1 Food: draw 2, once a turn">🍖</span>');
+  if(r.prop==='feed_eat')   marks.push('<span class="ratmark act" title="Larder — feed 1 Food: eat it for 1 star, once a turn">🍖</span>');
+  if(r.muzzled) marks.push('<span class="ratmark" title="Muzzled — ability switched off">🤐</span>');
+  if(r.diseased) marks.push('<span class="ratmark hot" title="Diseased — +1 heat">🦠</span>');
+  if(r.stink) marks.push('<span class="ratmark hot" title="Stink Bomb — costs a star on Stink Inspection">💨</span>');
+  if(r.tagged) marks.push('<span class="ratmark hot" title="Ear Tag — goes on Pest Control">🏷️</span>');
+  if(STATE&&STATE.longMode&&r.col) marks.push(`<span class="ratmark" title="Breed: ${NESTNAME[r.col]||''}">${NEST[r.col]||''}</span>`);
+  return `<div class="${cls.join(' ')} ratclick" data-rat='${esc(JSON.stringify({kind:r.kind,name:r.name,w:r.w,heat:r.heat,col:r.col,desc:r.desc||"",prop:r.prop||null,teeth:r.teeth||0,muzzled:!!r.muzzled,diseased:!!r.diseased}))}' title="${esc(r.name)} · tap for role">
+    <div class="band"></div>
+    ${marks.length?`<div class="ratmarks">${marks.join('')}</div>`:''}
+    <div class="art">${RAT_ART[r.kind]||'🐀'}</div>
+    <div class="nm">${esc(shortName(r.name))}</div>
+    <div class="corners"><span class="w">${r.w}</span><span class="h">${r.heat}</span></div></div>`;
+}
+function shortName(n){return n.replace(/ Rat$/,'').replace(/^The /,'')}
+const ATTACK_CARDS=['poach','switch','chilli','hotratato','territorial','klepto','shakedown','mole','sched1','sched2'];
+const BUILD_CARDS=['food','delivery','recycle','rattrap','exterm','inherit','gambit'];
+// long mode: three printed card types — a turn plays up to N cards (table setting), each a different type
+const SIDE=()=>STATE&&STATE.v5turn==='side';
+const LM_SIDE={att:['mole','sched1','sched2','poach','fight','klepto','hotratato','hotrat','muzzle','disease','stink','eartag','chilli','territorial','inherit'],def:['boardup','lastresort','cat','backdoor','deepclean'],either:['delivery'],react:['grease','wok'],food:['food']};
+const LM_SIDE_LABEL={att:'Attack',def:'Defend',either:'Attack or Defend',react:'Reaction',food:'Food'};
+const LM_SETS3={att:['mole','sched1','sched2','poach','fight','klepto','hotratato','hotrat'],def:['boardup','lastresort','backdoor'],nb:['cat','muzzle','disease','stink','eartag','chilli','territorial','inherit','delivery'],react:['grease','wok'],food:['food']};
+const LM_LABEL3={att:'Attack',def:'Defence',nb:'Nerf / Buff',react:'Reaction',food:'Food'};
+const LM_SETS_=()=>SIDE()?LM_SIDE:LM_SETS3;
+const LM_LABEL=new Proxy({},{get:(o,k)=>(SIDE()?LM_SIDE_LABEL:LM_LABEL3)[k]});
+function LM_TYPE(k){const S=LM_SETS_();for(const t in S) if(S[t].includes(k)) return t; return null;}
+function whyUnplayable(card){
+  const a=STATE.youActed||{};
+  const k=card.card;
+  if(STATE.longMode){
+    const u=a.v5||{};
+    if(k==='grease') return 'Reaction — cancels an inspection aimed at you, automatically';
+    if(k==='wok') return 'Reaction — cancels any other attack aimed at you, automatically';
+    if(k==='food') return STATE.healOff?'Food is spent on feeding rats (tap a rat) and Alpha\'s guard':'Food is spent with the buttons below: Heal (3 Food → 1 star) or Feed a rat';
+    if(u.drew) return 'you took a rat, Food or a card this turn — no cards can be played';
+    const ty=LM_TYPE(k);
+    if(STATE.kround){} else if(SIDE()&&ty==='either'&&u.att&&u.def) return `you've played an Attack and a Defend card this turn`;
+    if(!STATE.kround&&SIDE()&&ty==='att'&&u.att) return `you've already played an Attack card this turn`;
+    if(!STATE.kround&&SIDE()&&ty==='def'&&u.def) return `you've already played a Defend card this turn`;
+    if(!SIDE()&&ty && u[ty]) return `you've already played ${ty==='att'?'an':'a'} ${LM_LABEL[ty]} card this turn`;
+    if((u.total||0)>=(STATE.playCap||2)) return `you've played ${STATE.playCap||2} card${(STATE.playCap||2)>1?'s':''} this turn`;
+  }
+  // NOTE: unlimited card play — there is no one-attack/one-build-per-turn limit.
+  // Reasons below reflect real legality (zone-once, targets, resources) only.
+  if(k==='food') return (a.stars>=3) ? 'full stars — nothing to heal' : 'no rat to eat and stars are full';
+  if(k==='poach') return 'no rival has a weight-1 rat to poach';
+  if(k==='cat') return 'no rat can take a Cat (not Fat/Alpha, none already shielded)';
+  if(k==='chilli') return 'no valid rival rat to chilli (Spice Rats resist)';
+  if(k==='switch') return 'need a rat of yours and a rival rat to swap';
+  if(k==='hotratato') return 'you have no rat to dump';
+  if(k==='klepto') return 'no rival is holding a card to steal';
+  if(k==='shakedown') return 'no rival is holding a card';
+  if(k==='grease') return 'no rival has an armed inspection to grease';
+  if(k==='territorial') return 'that kitchen was already targeted this turn';
+  if(k==='delivery') return a.playedRat ? 'already took a rat this turn' : 'no rat in the bins, or your kitchen is full';
+  if(k==='recycle') return 'nothing in the discard to recover';
+  if(k==='exterm') return 'no rats anywhere to exterminate';
+  if(k==='lastresort') return 'you have no rat to eat';
+  if(k==='backdoor') return 'you need a rat to swap, and no Territorial on your kitchen';
+  if(k==='wok') return 'Wok Block is reactive — plays automatically when inspected';
+  if(k==='boardup') return 'can\'t board up right now';
+  if(k==='sched1'||k==='sched2') return a.hasArmed ? 'you already have an inspection armed' : 'no inspection can be armed this round (Inspector\'s Day Off)';
+  if(card.isRat) return a.playedRat ? 'already placed a rat this turn' : 'no rival kitchen to deploy into';
+  return 'can\'t play this right now';
+}
+function renderActions(meActive){
+  const box=$('actions');
+  if(!meActive||picking){box.innerHTML='';return;}
+  const acts=STATE.yourActions||[];
+  // split into card-bound actions vs free actions (fire/eat/food_heal/end/draw_end)
+  const free=acts.filter(a=>!a.id);
+  let html='';
+  if(selectedCardId){
+    const me=STATE.players.find(p=>p.id===YOU);
+    const card=me&&me.hand&&me.hand.find(c=>c.id===selectedCardId);
+    const cardActs=acts.filter(a=>a.id===selectedCardId);
+    if(card){
+      html+=`<button class="info" data-info="1">ⓘ<span class="lng"> ${esc(card.name)} — details</span></button>`;
+      if(cardActs.length){
+        html+=cardActs.map((a,i)=>`<button data-ci="${i}">${esc(playVerb(a,card))}</button>`).join('');
+      }else{
+        html+=`<span style="font-family:'Barlow Condensed';letter-spacing:1px;color:var(--ash);align-self:center;padding:0 6px">${esc(whyUnplayable(card))}</span>`;
+      }
+      html+=`<button class="end" data-desel="1">Back</button>`;
+      box.innerHTML=html;
+      box.querySelector('[data-info]')&&(box.querySelector('[data-info]').onclick=()=>showCardInfo(card));
+      box.querySelector('[data-desel]')&&(box.querySelector('[data-desel]').onclick=()=>{selectedCardId=null;render();});
+      [...box.querySelectorAll('[data-ci]')].forEach(b=>b.onclick=()=>choose(cardActs[+b.dataset.ci]));
+      return;
+    }
+  }
+  // no card selected: show free actions + a hint
+  html+=`<span class="hint" style="font-family:'Barlow Condensed';letter-spacing:1px;color:var(--bone-dim);align-self:center;padding:0 6px">tap a card to play it${free.length?', or:':''}</span>`;
+  html+=free.map((a,i)=>{
+    // disabled entries are explanatory hints (why you can't fire), not buttons
+    if(a.disabled) return `<span style="font-family:'Barlow Condensed';letter-spacing:1px;color:var(--ash);align-self:center;padding:0 8px">${esc(a.label)}</span>`;
+    let cls=''; if(a.type==='fire')cls='fire'; if(a.type==='end'||a.type==='draw_end')cls='end';
+    return `<button class="${cls}" data-fi="${i}">${esc(a.label)}</button>`;
+  }).join('');
+  box.innerHTML=html;
+  [...box.querySelectorAll('[data-fi]')].forEach(b=>b.onclick=()=>{const a=free[+b.dataset.fi]; if(!a.disabled) choose(a);});
+}
+function playVerb(a,card){
+  // friendlier verb than the raw label when a card is already selected
+  const map={mole:'Inspect (snap, -1 star)',sched1:'Arm inspection',sched2:'Arm 2-colour inspection',
+    poach:'Poach a rat',ratato:'Dump a rat',hotratato:'Ratata Quente — dump a rat',switch:'Swap a rat',chilli:'Explode a rat',
+    territorial:'Mark territorial',grease:'Grease their inspector',boardup:'Board up',cat:'Shield a rat',backdoor:'Shoo a rat out the Back Door',wok:'Ready a Wok block',
+    rattrap:'Set a rat trap',pelican:'Send the pelican',delivery:'Deliver an alley rat',recycle:'Recycle a discard',
+    exterm:'Exterminate a rat',inherit:'Place Inheritance',desperate:'Dodgy Inspector (-1 star)',feed:'Feed the rat (1 Food)',breed:'Breeder: take alley rat',gambit:'Look at top 3',klepto:'Lift a card',shakedown:'Shake down for a card',
+    lastresort:'Eat a rat for stars',fight:'Start a Scrap Fight',muzzle:'Muzzle a rat',disease:'Infect a rat',stink:'Stink-bomb a rat',eartag:'Ear-tag a rat',food_heal:'Spend 2 Food (+star)',breed:'Breeder: 2 Food → rat',misc:'Do the odd job'};
+  return map[a.type]||a.label;
+}
+function showCardInfo(card){
+  const cls=card.cls||'drawn';
+  const wrap=document.createElement('div');
+  wrap.className='cardinfo';
+  wrap.innerHTML=`<div class="box">
+    <div class="top ${cls}" style="background:var(--c-${cls})">${CARD_TYPE[cls]||''}</div>
+    <h3>${esc(card.name)}</h3>
+    <p>${esc(card.desc||'No extra detail.')}</p>
+    <div class="foot"><button data-close="1">Close</button></div>
+  </div>`;
+  wrap.onclick=e=>{ if(e.target===wrap||e.target.dataset.close) wrap.remove(); };
+  document.body.appendChild(wrap);
+}
+function showRatInfo(r){
+  const hasTask = r.prop && r.prop!=='plain rat, no special task';
+  const roleLabel = hasTask ? 'Special rat' : 'Plain stock — no special task';
+  const colTxt = (STATE&&STATE.longMode) ? (r.col ? `${NEST[r.col]} ${NESTNAME[r.col]}` : 'No breed') : (r.col ? ({red:'🔴 Red',blue:'🔵 Blue',green:'🟢 Green',yellow:'🟡 Yellow'}[r.col]||r.col) : 'Colourless');
+  const wrap=document.createElement('div');
+  wrap.className='cardinfo';
+  wrap.innerHTML=`<div class="box">
+    <div class="top" style="background:var(--lamp);color:var(--grease)">${roleLabel}</div>
+    <h3>🐀 ${esc(r.name)}</h3>
+    <p style="padding-bottom:4px"><b>Weight ${r.w}</b> · <b>Heat ${r.heat}</b>${r.teeth?` · <b>Teeth ${r.teeth}</b>`:''} · ${colTxt}${r.muzzled?' · 🤐 muzzled':''}${r.diseased?' · 🦠 diseased':''}</p>
+    <p>${esc(r.desc||'A plain rat with no special ability — just stock in your kitchen.')}</p>
+    <div class="foot"><button data-close="1">Close</button></div>
+  </div>`;
+  wrap.onclick=e=>{ if(e.target===wrap||e.target.dataset.close) wrap.remove(); };
+  document.body.appendChild(wrap);
+}
+function inspBand(c){
+  // Mole is colour-blind (hits any). Scheduled cards have FIXED colours printed on them.
+  const key = (typeof c === 'string') ? c : c.card;
+  if(key==='mole') return `<div class="inspband"><i class="any"></i></div>`;
+  if(key==='sched1'||key==='sched2'){
+    const cols = (typeof c==='object' && c.cols && c.cols.length) ? c.cols : null;
+    if(cols) return `<div class="inspband">${cols.map(col=>`<i class="${col}"></i>`).join('')}</div>`;
+    // fallback if colours not yet known
+    return `<div class="inspband"><i class="any"></i></div>`;
+  }
+  return '';
+}
+// soft hyphens so long card names break cleanly on narrow phone cards
+function softName(n){return esc(n).replace('Territorial','Territ&shy;orial').replace('Kleptomaniac','Klepto&shy;maniac').replace('Exterminator','Extermi&shy;nator').replace('Inspection','Inspec&shy;tion').replace('Inspector','Inspec&shy;tor').replace('Delivery','Deliv&shy;ery');}
+function shortDesc(d){
+  if(!d) return '';
+  // first sentence, capped
+  const s=d.split('.')[0];
+  return s.length>60? s.slice(0,58)+'…' : s+'.';
+}
+function choose(a){
+  // Gambit: peek at top 3 first, then pick
+  if(a.type==='gambit'){ selectedCardId=null; socket.emit('peekGambit',{id:a.id}); pendingGambit=a; return; }
+  // Trash Diver: pick from last 3 discards
+  if(a.type==='recycle'){ selectedCardId=null; recyclePick(a); return; }
+  // Shakedown: needs target then a card-name to demand
+  if(a.type==='shakedown'){ picking={act:a,targets:a.targets,msg:'Shakedown — click a stall',then:'shakedown'}; selectedCardId=null; render(); return; }
+  // Exterminator: pick a kitchen, then which rat in it to remove
+  if(a.type==='exterm'){ picking={act:a,targets:a.targets,msg:'Exterminator — click a kitchen',then:'exterm'}; selectedCardId=null; render(); return; }
+  // Hot Chilli / Poach: pick a kitchen, then WHICH of their rats
+  if(a.type==='muzzle'||a.type==='disease'||a.type==='stink'||a.type==='eartag'){ picking={act:a,targets:a.targets,msg:({muzzle:'Muzzle',disease:'Disease',stink:'Stink Bomb',eartag:'Ear Tag'})[a.type]+' — click a kitchen',then:'targetRat'}; selectedCardId=null; render(); return; }
+  // Scrap Fight: pick a rival, then secretly choose your fighter (their rat is chosen by them)
+  if(a.type==='fight'){ picking={act:a,targets:a.targets,msg:'Scrap Fight — click a rival',then:'myRat'}; selectedCardId=null; render(); return; }
+  if(a.type==='chilli'||a.type==='poach'){ picking={act:a,targets:a.targets,msg:(a.type==='chilli'?'Hot Chilli':'Poach')+' — click a kitchen',then:'targetRat'}; selectedCardId=null; render(); return; }
+  // Switcheroo: pick a kitchen, then their rat, then yours
+  if(a.type==='switch'){ picking={act:a,targets:a.targets,msg:'Switcheroo — click a kitchen',then:'switchRats'}; selectedCardId=null; render(); return; }
+  // Ratata Quente: pick a kitchen, then which of YOUR rats to dump
+  if(a.type==='hotratato'){ picking={act:a,targets:a.targets,msg:'Ratata Quente — click a kitchen',then:'myRat'}; selectedCardId=null; render(); return; }
+  // Cat / Last Resort: no target, just pick one of YOUR rats
+  if(a.type==='cat'||a.type==='eat_lastresort'||a.type==='backdoor'){ selectedCardId=null; ownRatOnly(a); return; }
+  // pick which of the 3 alley rats to take
+  if(a.needsAlleyRat){ selectedCardId=null; alleyPick(a); return; }
+  if(a.type==='fire'&&a.pickOneCol){
+    picking={act:a,targets:a.targets,msg:'Fire Inspection — click a kitchen',then:'fireCol'};
+    selectedCardId=null; render(); return;
+  }
+  if(a.needsTarget){
+    picking={act:a,targets:a.targets,msg:pickMsg(a),then:null};
+    selectedCardId=null; render(); return;
+  }
+  selectedCardId=null;
+  send(a,null,null);
+}
+
+// modal card/colour chooser
+function modalPick(title, options){
+  return new Promise(resolve=>{
+    const wrap=document.createElement('div'); wrap.className='cardinfo';
+    wrap.innerHTML=`<div class="box" style="max-width:420px"><div class="top" style="background:var(--lamp);color:var(--grease)">${esc(title)}</div><div class="foot" id="mp" style="flex-wrap:wrap;padding:14px"></div></div>`;
+    const box=wrap.querySelector('#mp');
+    options.forEach(o=>{ const b=document.createElement('button'); b.className='ghost'; b.style.flex='0 0 auto'; b.innerHTML=o.label; b.onclick=()=>{wrap.remove();resolve(o.value);}; box.appendChild(b); });
+    const cx=document.createElement('button'); cx.className='end'; cx.textContent='Cancel'; cx.onclick=()=>{wrap.remove();resolve(null);}; box.appendChild(cx);
+    document.body.appendChild(wrap);
+  });
+}
+
+const COLOUR_LABELS={red:'🔴 Red',blue:'🔵 Blue',green:'🟢 Green',yellow:'🟡 Yellow'};
+async function colourPick(target, cap){
+  // colours actually present in the target kitchen
+  const present=[...new Set(target.rats.map(r=>r.col).filter(Boolean))];
+  if(!present.length) return [];
+  if(cap===1){
+    const c=await modalPick('Inspect which colour?', present.map(c=>({label:COLOUR_LABELS[c],value:c})));
+    return c?[c]:[];
+  }
+  // cap 2: pick up to two
+  const first=await modalPick('First colour to inspect', present.map(c=>({label:COLOUR_LABELS[c],value:c})));
+  if(!first) return [];
+  const rest=present.filter(c=>c!==first);
+  if(!rest.length) return [first];
+  const second=await modalPick('Second colour (or skip)', [...rest.map(c=>({label:COLOUR_LABELS[c],value:c})),{label:'Just the one',value:'__skip'}]);
+  return second&&second!=='__skip'?[first,second]:[first];
+}
+
+async function recyclePick(a){
+  const last=(STATE.lastDiscards||[]);
+  if(!last.length){ send(a,null,null); return; }
+  const pick=await modalPick('Recycle which card?', last.map(d=>({label:d.name,value:d.id})));
+  if(pick) socket.emit('act',{type:a.type,id:a.id,pickId:pick});
+}
+
+const ALL_CARD_TYPES=[['mole','Snap Inspection'],['sched1','Scheduled (1)'],['sched2','Scheduled (2)'],
+  ['poach','Poach'],['switch','Switcheroo'],['chilli','Hot Chilli'],['grease','Grease the Palm'],
+  ['klepto','Kleptomaniac'],['shakedown','Shakedown'],['territorial','Territorial'],
+  ['wok','Wok Block'],['boardup','Board Up'],['food','Food'],['cat','Cat'],['backdoor','Back Door'],['deepclean','Deep Clean'],['stink','Stink Bomb'],['eartag','Ear Tag'],['lastresort','Last Resort'],
+  ['delivery','Special Delivery'],['recycle','Recycle Day'],['rattrap','Rat Trap'],
+  ['exterm','Exterminator'],['inherit','Inheritance'],['gambit','Gambit']].sort((a,b)=>a[1].localeCompare(b[1]));
+async function shakedownName(a, targetId){
+  const pick=await modalPick('Demand which card?', ALL_CARD_TYPES.map(([v,l])=>({label:l,value:v})));
+  if(pick) socket.emit('act',{type:a.type,id:a.id,target:targetId,named:pick});
+}
+// 2-colour armed inspection: choose WHICH single colour to inspect
+async function pickFireColour(a, targetId){
+  const k=STATE.players.find(x=>x.id===targetId);
+  const LB={red:'🔴 Red',blue:'🔵 Blue',green:'🟢 Green'};
+  const opts=a.pickOneCol.map(c=>{
+    const n=((k&&k.rats)||[]).filter(r=>r.col===c).reduce((s,r)=>s+r.heat,0);
+    return {label:`${LB[c]||c} — hits for ${n}`, value:c};
+  });
+  const pick=await modalPick('Inspect which colour in '+esc(k.name)+"'s kitchen?", opts);
+  if(pick) socket.emit('act',{type:a.type,id:a.id,target:targetId,cols:[pick]});
+  else render();
+}
+// choose one of the 3 face-up alley rats
+async function alleyPick(a){
+  const al=STATE.alley||[];
+  if(!al.length){ render(); return; }
+  const pick=await modalPick(a.type==='delivery'?'Deliver which rat from the alley?':'Take which rat from the alley?', ratOpts(al));
+  if(!pick){ render(); return; }
+  // Special Delivery: the rat can go into ANY kitchen
+  if(a.type==='delivery'){
+    const opts=(a.targets||[]).map(id=>{ const k=STATE.players.find(x=>x.id===id);
+      return {label:id===YOU?'🏠 Your kitchen':'➡️ '+esc(k?k.name:id)+"'s kitchen", value:id}; });
+    const to=opts.length===1?opts[0].value:await modalPick('Deliver it to which kitchen?', opts);
+    if(to) socket.emit('act',{type:a.type,id:a.id,ratId:pick,target:to});
+    else render();
+    return;
+  }
+  socket.emit('act',{type:a.type,id:a.id,ratId:pick});
+}
+function ratOpts(rats){
+  return rats.map(r=>{
+    const dot=colDot(r.col);
+    return {label:`${dot} ${esc(r.name)} · w${r.w} h${r.heat}${r.teeth?` · 🦷${r.teeth}`:''}`, value:r.id};
+  });
+}
+// pick one of the TARGET's rats (Hot Chilli, Poach)
+async function pickTargetRat(a, targetId){
+  const k=STATE.players.find(x=>x.id===targetId);
+  let rats=(k&&k.rats)||[];
+  if(a.type==='chilli') rats=rats.filter(r=>r.prop!=='no_explode'&&!r.chilli);
+  if(a.type==='poach')  rats=rats.filter(r=>r.prop!=='no_steal'&&r.prop!=='no_move'&&r.w<=1);
+  if(a.type==='chilli') rats=rats.filter(r=>r.prop!=='no_explode'&&r.prop!=='no_move');
+  if(a.type==='muzzle') rats=rats.filter(r=>r.prop&&r.prop!=='no_explode'&&!r.muzzled);
+  if(a.type==='disease') rats=rats.filter(r=>r.prop!=='no_explode'&&!r.diseased);
+  if(a.type==='stink') rats=rats.filter(r=>r.prop!=='no_explode'&&!r.stink);
+  if(a.type==='eartag') rats=rats.filter(r=>r.prop!=='no_explode'&&r.prop!=='no_move'&&!r.tagged);
+  if(!rats.length){ render(); return; }
+  const verb={chilli:'Plant the chilli on which rat?',poach:'Poach which rat?',muzzle:'Muzzle which rat?',disease:'Infect which rat?',stink:'Stink-bomb which rat?',eartag:'Ear-tag which rat?'}[a.type]||'Which rat?';
+  const pick=await modalPick(verb+' ('+esc(k.name)+')', ratOpts(rats));
+  if(pick) socket.emit('act',{type:a.type,id:a.id,target:targetId,ratId:pick});
+  else render();
+}
+// pick one of YOUR rats (Ratata Quente)
+async function pickMyRat(a, targetId){
+  const me=STATE.players.find(x=>x.id===YOU);
+  const rats=(me&&me.rats)||[];
+  if(!rats.length){ render(); return; }
+  const pick=await modalPick(a.type==='fight'?'Send which rat to fight? (longer Teeth wins)':'Dump which of your rats?', ratOpts(rats));
+  if(pick) socket.emit('act',{type:a.type,id:a.id,target:targetId,ratId:pick});
+  else render();
+}
+// Switcheroo: their rat, then yours
+async function pickSwitchRats(a, targetId){
+  const k=STATE.players.find(x=>x.id===targetId);
+  const me=STATE.players.find(x=>x.id===YOU);
+  const theirs=((k&&k.rats)||[]).filter(r=>r.prop!=='no_steal');
+  const mine=(me&&me.rats)||[];
+  if(!theirs.length||!mine.length){ render(); return; }
+  const t=await modalPick('Take which of '+esc(k.name)+"'s rats?", ratOpts(theirs));
+  if(!t){ render(); return; }
+  const m=await modalPick('Give them which of yours?', ratOpts(mine));
+  if(!m){ render(); return; }
+  socket.emit('act',{type:a.type,id:a.id,target:targetId,ratId:m,theirRatId:t});
+}
+// no-target actions that act on one of your own rats (Cat, Last Resort)
+async function ownRatOnly(a){
+  const me=STATE.players.find(x=>x.id===YOU);
+  let rats=(me&&me.rats)||[];
+  if(a.type==='cat') rats=rats.filter(r=>!r.shielded&&r.kind!=='fat');
+  if(!rats.length){ render(); return; }
+  const msg=a.type==='cat'?'Shield which rat with the Cat?':a.type==='backdoor'?'Shoo which rat out the Back Door? (the top rat of the rat deck comes in)':'Eat which rat? (gain stars = its weight)';
+  const pick=await modalPick(msg, ratOpts(rats));
+  if(pick) socket.emit('act',{type:a.type,id:a.id,ratId:pick});
+  else render();
+}
+async function extermRat(a, targetId){
+  const kitchen=STATE.players.find(x=>x.id===targetId);
+  const rats=(kitchen&&kitchen.rats)||[];
+  if(!rats.length){ render(); return; }
+  const opts=rats.map(r=>{
+    const dot={red:'🔴',blue:'🔵',green:'🟢',yellow:'🟡'}[r.col]||'⚪';
+    return {label:`${dot} ${esc(r.name)} · w${r.w} h${r.heat}`, value:r.id};
+  });
+  const whose = targetId===YOU ? 'your' : esc(kitchen.name)+"'s";
+  const pick=await modalPick('Exterminate which rat in '+whose+' kitchen?', opts);
+  if(pick) socket.emit('act',{type:a.type,id:a.id,target:targetId,ratId:pick});
+  else render();
+}
+function pickMsg(a){
+  const verb={mole:'Inspect',fire:'Fire inspection on',poach:'Poach from',play_ratato:'Deploy Ratato Rat into',
+    switch:'Swap with',chilli:'Plant a chilli in',territorial:'Mark',grease:'Grease',
+    klepto:'Rob a card from',shakedown:'Shake down',hotratato:'Dump a rat into',rattrap:'Trap'}[a.type]||'Target';
+  return verb+' — click a stall';
+}
+socket.on('gambitPeek', async ({cardId, options})=>{
+  if(!pendingGambit) return;
+  const a=pendingGambit; pendingGambit=null;
+  // When-Drawn cards fire on draw and can never be held — show them so the
+  // player knows what's coming, but don't let them be chosen.
+  const keepable=options.filter(o=>!o.unkeepable);
+  const wd=options.filter(o=>o.unkeepable);
+  const note=wd.length?` — ${wd.map(o=>esc(o.name)).join(', ')} will fire if drawn`:'';
+  if(!keepable.length){
+    await modalPick('Gambit — nothing keepable up top'+note, [{label:'Put them all back',value:'__none'}]);
+    render(); return;
+  }
+  const pick=await modalPick('Gambit — keep one (the other two go back on top)'+note,
+    keepable.map(o=>({label:o.isRat?`🐀 ${o.name}`:o.name, value:o.id})));
+  if(pick&&pick!=='__none') socket.emit('act',{type:a.type,id:a.id,keepId:pick});
+  else render();
+});
+$('pickerCancel').onclick=()=>{picking=null;render()};
+function send(a,target,ratId){socket.emit('act',{type:a.type,id:a.id,target,ratId})}
+</script>
+</body>
+</html>

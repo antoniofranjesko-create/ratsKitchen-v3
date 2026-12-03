@@ -1,0 +1,605 @@
+// Rat's Kitchen — table client. Renders the game as a table and animates every move
+// from the server's move events, so play reads on the board rather than in a log.
+'use strict';
+const socket = io();
+const $ = id => document.getElementById(id);
+const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+const TOKEN = (() => { let t = store.get('rk_token'); if (!t) { t = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('rk_token', t); } return t; })();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let YOU = null, S = null, NEXT = null, lastSeq = null, LOBBY = null;
+let MODE = null;          // targeting: {kind:'target'|'myrat', act, then, msg, eligible}
+const QUEUE = []; let busy = false;
+let ART = { cards: {}, days: {}, rats: {} };
+fetch('/cardart.json').then(r => r.json()).then(a => { ART = a; if (S) render(); }).catch(() => {});
+
+// ---------- card and rat words (as printed) ----------
+const SEATCOL = ['#d9553f', '#e0b13a', '#3fa37a', '#4a8fc9', '#9a5bb5', '#e98a6b', '#9cc23d', '#d96f9a'];
+const BREED = { red: 'Rex', blue: 'Hairless', green: 'Dumbo' };
+const SIDE = { att: 'Attack', def: 'Defend', either: 'Attack or Defend', react: 'Reaction · free', snap: 'Fires when drawn', food: 'Food', day: 'Market Day' };
+const SIDEOF = {};
+for (const [s, ks] of Object.entries({
+  att: ['mole', 'sched1', 'sched2', 'poach', 'fight', 'klepto', 'hotratato', 'hotrat', 'ratato_rat', 'muzzle', 'disease', 'stink', 'eartag', 'chilli', 'territorial', 'inherit', 'fire'],
+  def: ['boardup', 'lastresort', 'cat', 'backdoor', 'deepclean'], either: ['delivery'], react: ['grease', 'wok'], food: ['food'], snap: ['wd_snap', 'wd_snap2', 'wd_mole'],
+})) for (const k of ks) SIDEOF[k] = s;
+const T = {
+  mole: ['Health Inspection', 'A rival loses <b>1 star</b>, whatever their rats.'],
+  sched1: ['Scheduled Inspection', '<b>Arm it</b> in front of you. On your <b>next</b> turn, fire it at a rival for free: they lose stars equal to the total heat of their rats of this breed. Not fired that turn → it expires. One armed at a time.'],
+  sched2: ['Scheduled Inspection', '<b>Arm it</b> in front of you. On your <b>next</b> turn, fire it at a rival for free and <b>pick one</b> of its two breeds: they lose stars equal to the heat of their rats of that breed. Expires if not fired.'],
+  fire: ['Scheduled Inspection', 'Fired at a rival: they lose stars equal to the heat of their rats of the breed.'],
+  wd_snap: ['Snap Inspection', 'Fires on <b>you</b> the moment you draw it: lose stars equal to the heat of your rats of this breed. Then discard it.'],
+  wd_snap2: ['Snap Inspection', 'Fires on <b>you</b> the moment you draw it: lose stars equal to the heat of your rats of this breed. Then discard it.'],
+  wd_mole: ['Snap Inspection', 'Fires on <b>you</b> the moment you draw it: lose <b>1 star</b>. Then discard it.'],
+  poach: ['Poach', 'Steal a <b>weight-1</b> rat from a rival\'s kitchen. You choose which.'],
+  fight: ['Scrap Fight', 'Challenge a rival (you both need a rat). Each secretly picks one of their own rats; reveal together. <b>Longer Teeth wins</b>; the winning rat goes back into the rat deck. If <b>you</b> win, they lose 1 star.'],
+  klepto: ['Kleptomaniac', 'Take a random card from a rival\'s hand.'],
+  hotratato: ['Ratata Quente', 'Dump one of <b>your</b> rats into a rival\'s kitchen.'],
+  hotrat: ['Hot Ratato', 'Throw this junk rat into a rival\'s kitchen, where it stays as a rat (weight 0, heat 1, no breed).'],
+  ratato_rat: ['Hot Ratato', 'Throw this junk rat into a rival\'s kitchen, where it stays as a rat (weight 0, heat 1, no breed).'],
+  muzzle: ['Muzzle', 'Tuck under a rival\'s rat: it <b>loses its ability</b> while the Muzzle stays.'],
+  stink: ['Stink Bomb', 'Tuck under a rival\'s rat. It stays with the rat wherever it goes. On <b>Stink Inspection</b>, its owner loses <b>1 star</b>.'],
+  eartag: ['Ear Tag', 'Clip onto a rival\'s rat. It stays with the rat wherever it goes. On <b>Pest Control</b>, the rat goes back into the rat deck.'],
+  disease: ['Disease', 'Tuck under a rival\'s rat: <b>+1 heat</b>.'],
+  chilli: ['Hot Chilli', 'Place on a rival\'s rat. At the start of <b>their</b> next turn it goes off: the rat goes back into the rat deck.'],
+  territorial: ['Territorial', 'Place on a rival\'s kitchen: it <b>can\'t receive rats</b> until the end of their next turn. They discard it then.'],
+  inherit: ['Inheritance', 'Place on a rival. If they\'re shut down, <b>take 2 of their cards</b> first.'],
+  boardup: ['Board Up', 'Your kitchen <b>can\'t be attacked</b> until your next turn.'],
+  lastresort: ['Last Resort', 'Put one of your rats back into the rat deck; <b>regain stars</b> equal to its weight.'],
+  backdoor: ['Back Door', 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then <b>take the top rat</b>. Not while a Territorial is on you.'],
+  cat: ['Cat', 'Place on one of your rats: it\'s <b>shielded</b> from the next card aimed at it.'],
+  deepclean: ['Deep Clean', 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial.'],
+  delivery: ['Special Delivery', 'Put the top rat of the rat deck into <b>any</b> kitchen. Counts as Attack or Defend, by where it goes.'],
+  grease: ['Grease the Palm', 'On another player\'s turn: <b>cancel one inspection</b> aimed at you. Played for you automatically.'],
+  wok: ['Wok Block', 'On another player\'s turn: <b>cancel any other attack</b> aimed at you. Played for you automatically.'],
+  food: ['Food', 'Spend it to feed a rat (each rat once a turn).'],
+};
+const DAY = {
+  stink: 'Every player loses <b>1 star</b> for each Stink Bomb on their rats. The bombs stay.',
+  pest: 'Every rat wearing an <b>Ear Tag</b> goes back into the rat deck; discard the tag.',
+  pied_piper: 'Everyone passes one of their own rats to the player on their left, at once.',
+  roulette: 'Everyone puts in 1 card; the spare Mole is shuffled in and one card is dealt back to each player. Whoever gets the Mole is inspected (−1 star).',
+  day_off: 'No inspection can be armed this round. Already-armed ones still fire.',
+};
+const title = k => (T[k] && T[k][0]) || k;
+const sideOf = k => SIDEOF[k] || 'att';
+
+// ---------- small helpers ----------
+const P = id => S && S.players.find(p => p.id === id);
+const me = () => P(YOU);
+const nameOf = id => (id === YOU ? 'You' : (P(id) || {}).name || '?');
+const colOf = id => { const i = S ? S.players.findIndex(p => p.id === id) : -1; return SEATCOL[(i < 0 ? 0 : i) % SEATCOL.length]; };
+const myTurn = () => S && !S.over && S.active === YOU;
+const ratArt = r => ART.rats[(r.kind || 'plain') + '_' + (r.col || 'none')] || ART.rats['plain_' + (r.col || 'none')] || '';
+const lamps = (n, max) => Array.from({ length: max }, (_, i) => `<i class="${i < n ? '' : 'out'}"></i>`).join('');
+const awning = c => `<div class="awning" style="--c:${c}"></div>`;
+
+function cardHTML(c, cls = '') {
+  const k = c.card || c.key;
+  const s = sideOf(k);
+  const nests = (c.cols || []).length ? `<div class="nests">${c.cols.map(x => `<i class="${x}">${BREED[x] || x}</i>`).join('')}</div>` : '';
+  return `<div class="card s-${s} ${cls}" data-cid="${esc(c.id || '')}">
+    <div class="bd">${SIDE[s]}</div><div class="tt">${esc(title(k))}</div>${nests}
+    <div class="ar">${ART.cards[k] || ''}</div><div class="tx">${(T[k] && T[k][1]) || esc(c.desc || '')}</div></div>`;
+}
+function marks(r) {
+  const m = [];
+  if (r.shielded) m.push('🐱'); if (r.chilli) m.push('🌶️'); if (r.muzzled) m.push('🤐'); if (r.diseased) m.push('🦠'); if (r.stink) m.push('💨'); if (r.tagged) m.push('🏷️');
+  return m;
+}
+function ratHTML(r, cls = '') {
+  const mk = marks(r);
+  return `<div class="rat ${r.col || ''} ${cls}" data-rid="${esc(r.id || '')}" title="${esc(r.name)}">
+    <div class="ra">${ratArt(r)}</div><span class="w">${r.w}</span><span class="h">${r.heat}</span>
+    ${mk.length ? `<div class="mk">${mk.join('')}</div>` : ''}<div class="rb">${esc((r.name || '').replace(/ Rat$/, ''))}</div></div>`;
+}
+
+// ---------- lobby ----------
+socket.on('connect', () => { const c = store.get('rk_room'); if (c) socket.emit('rejoin', { code: c, token: TOKEN }); });
+socket.on('rejoinFail', () => store.del('rk_room'));
+try { const q = new URLSearchParams(location.search).get('table'); if (q) $('code').value = q.toUpperCase(); } catch (e) {}
+$('name').value = store.get('rk_name') || '';
+const nm = () => { const v = $('name').value.trim(); store.set('rk_name', v); return v; };
+$('btnCreate').onclick = () => socket.emit('create', { name: nm(), token: TOKEN });
+$('btnJoin').onclick = () => socket.emit('join', { code: $('code').value.trim().toUpperCase(), name: nm(), token: TOKEN });
+$('btnBot').onclick = () => socket.emit('addBot');
+$('btnStart').onclick = () => socket.emit('start');
+$('btnLobbyLeave').onclick = () => leaveTable();
+$('btnCopy').onclick = async () => {
+  const link = location.origin + '/?table=' + (LOBBY && LOBBY.code);
+  try { await navigator.clipboard.writeText(link); $('btnCopy').textContent = 'Link copied'; } catch (e) { prompt('Invite link', link); }
+  setTimeout(() => { $('btnCopy').textContent = 'Copy invite link'; }, 2000);
+};
+socket.on('room', r => {
+  if (r.you) YOU = r.you;
+  LOBBY = Object.assign(LOBBY || {}, r);
+  $('joinForms').hidden = true; $('roomBox').hidden = false;
+  if (r.code) { $('roomCode').textContent = r.code; store.set('rk_room', r.code); }
+  $('roomPlayers').innerHTML = r.players.map((p, i) => `<li><span class="sw" style="--c:${SEATCOL[i % 8]}"></span>${esc(p.name)}<span class="tag">${p.bot ? 'Bot' : p.id === YOU ? 'You' : p.connected === false ? 'Offline' : ''}</span></li>`).join('');
+});
+socket.on('err', m => { $('errBox').textContent = m; setTimeout(() => { $('errBox').textContent = ''; }, 4000); });
+socket.on('begin', () => { $('lobby').hidden = true; $('game').hidden = false; lastSeq = null; closeOverlay(); });
+socket.on('left', () => { location.href = '/'; });
+function leaveTable() { store.del('rk_room'); socket.emit('leave'); setTimeout(() => { location.href = '/'; }, 900); }
+
+// ---------- state and the animation queue ----------
+socket.on('state', s => {
+  NEXT = s;
+  if (lastSeq == null || !S) { lastSeq = s.evSeq || 0; S = s; render(); socket.emit('idle', { seq: lastSeq }); return; }
+  for (const e of s.events || []) if (e.seq > lastSeq) QUEUE.push(e);
+  lastSeq = Math.max(lastSeq, s.evSeq || 0);
+  pump();
+});
+async function pump() {
+  if (busy) return; busy = true;
+  if (QUEUE.length) $('game').classList.add('busy');
+  try {
+    while (QUEUE.length) { const e = QUEUE.shift(); try { await animateEvent(e, QUEUE.length); } catch (err) { console.warn(err); } }
+  } finally { busy = false; }
+  S = NEXT; if (MODE && !myTurn()) MODE = null;
+  $('game').classList.remove('busy');
+  render();
+  socket.emit('idle', { seq: lastSeq });
+}
+
+// ---------- render ----------
+function render() {
+  if (!S) return;
+  renderTop(); renderSeats(); renderCentre(); renderMine(); renderHand(); renderBar();
+  if (S.over) showWinner();
+}
+function renderTop() {
+  const m = S.market;
+  $('mdChip').innerHTML = m ? `<span class="mdart">${ART.days[m.event] || ''}</span><span class="t">${esc(m.name)}<small>Market Day · tap to read</small></span>` : '<span class="t">No Market Day yet</span>';
+  $('roundTxt').textContent = 'Round ' + (S.round || 1);
+}
+function rivals() {
+  const i = S.players.findIndex(p => p.id === YOU);
+  const list = i < 0 ? S.players.slice() : S.players.slice(i + 1).concat(S.players.slice(0, i));
+  return list;
+}
+function seatHTML(p) {
+  const cls = ['seat'];
+  if (p.id === S.active && !S.over) cls.push('active');
+  if (!p.alive) cls.push('dead');
+  if (MODE && MODE.kind === 'target') cls.push(MODE.act.targets.includes(p.id) ? 'target' : 'dim');
+  const flags = [];
+  if ((p.kitchenCards || []).some(k => k.key === 'hit')) flags.push('<span class="flag hit" title="Attacked this round">Attacked</span>');
+  if (p.alive && p.weight >= S.threshold) flags.push('<span class="flag king" title="Rat King next turn">King next</span>');
+  if (p.armed) flags.push(`<span class="flag arm">${p.armed.ready ? 'Inspector ready' : 'Arming'}</span>`);
+  for (const k of p.kitchenCards || []) if (k.key !== 'hit') flags.push(`<span class="flag">${esc(k.name)}</span>`);
+  if (!p.bot && p.connected === false) flags.push('<span class="flag">Offline</span>');
+  const wide = $('table').clientWidth >= 900;
+  const chips = wide ? p.rats.map(r => ratHTML(r, 'mini')).join('') : p.rats.map(r => `<span class="chip ${r.col || ''} ${r.chilli || r.stink || r.tagged ? 'nerf hot' : (r.muzzled || r.diseased) ? 'nerf' : ''}" data-rid="${esc(r.id)}">${r.w}</span>`).join('');
+  return `<button class="${cls.join(' ')}" data-pid="${p.id}" aria-label="${esc(p.name)}'s kitchen">${awning(colOf(p.id))}
+    <div class="nm">${esc(p.name)}${p.bot ? '<i>bot</i>' : ''}<span class="hc" data-hand="${p.id}">${p.handCount}</span></div>
+    <div class="lamps">${lamps(p.stars, p.maxStars || S.maxStars)}</div>
+    <div class="wt">${p.weight}/${S.threshold}<span class="wbar"><i style="width:${Math.min(100, p.weight / S.threshold * 100)}%"></i></span></div>
+    <div class="chips">${chips}</div>${flags.length ? `<div class="flags">${flags.join('')}</div>` : ''}</button>`;
+}
+function renderSeats() {
+  const box = $('seats'), tb = $('table');
+  const list = rivals();
+  box.innerHTML = list.map(seatHTML).join('');
+  const W = tb.clientWidth, H = tb.clientHeight, n = list.length;
+  box.classList.toggle('tight', n >= 4 && W < 700);
+  const seats = [...box.children];
+  const sw = seats[0] ? seats[0].offsetWidth : 110, sh = Math.max(...seats.map(s => s.offsetHeight), 80);
+  const rx = W / 2 - sw / 2 - 2, ry = H / 2 - sh / 2 - 2;
+  const a0 = n <= 1 ? 270 : n <= 3 ? 200 : n === 4 ? 180 : 150, a1 = n <= 1 ? 270 : n <= 3 ? 340 : n === 4 ? 360 : 390;
+  seats.forEach((el, i) => {
+    const a = (n <= 1 ? 270 : a0 + (a1 - a0) * i / (n - 1)) * Math.PI / 180;
+    el.style.left = (W / 2 + rx * Math.cos(a)) + 'px';
+    el.style.top = (H / 2 + ry * Math.sin(a)) + 'px';
+    el.onclick = () => onSeat(el.dataset.pid);
+  });
+}
+function renderCentre() {
+  $('deckN').textContent = S.deckLeft;
+  $('ratsN').textContent = S.binsRats;
+  const d = (S.lastDiscards || []).slice(-1)[0];
+  $('discardTop').innerHTML = d ? cardHTML({ card: d.card }) : '';
+  const m = S.market;
+  $('dayTop').innerHTML = m ? `<div class="card s-day"><div class="bd">Market Day</div><div class="tt">${esc(m.name)}</div><div class="ar">${ART.days[m.event] || ''}</div></div>` : '';
+}
+function renderMine() {
+  const p = me(), box = $('mine');
+  if (!p) { box.innerHTML = '<p class="small">You are watching this table.</p>'; return; }
+  box.className = 'mine' + (p.id === S.active && !S.over ? ' active' : '') + (MODE && MODE.kind === 'target' && MODE.act.targets.includes(YOU) ? ' target' : '');
+  if (!p.alive) { box.innerHTML = awning(colOf(YOU)) + '<p class="small">Your stall is shut down. You are watching.</p>'; return; }
+  const flags = [];
+  if (p.weight >= S.threshold) flags.push('<span class="flag king">Hold on: Rat King at the start of your turn</span>');
+  if (p.armed) flags.push(`<span class="flag arm">Your inspector ${p.armed.ready ? 'is ready: fire it this turn' : 'is arming'}${(p.armed.cols || []).length ? ' · ' + p.armed.cols.map(c => BREED[c]).join(' or ') : ''}</span>`);
+  for (const k of p.kitchenCards || []) flags.push(`<span class="flag ${k.key === 'hit' ? 'hit' : ''}">${esc(k.name)}</span>`);
+  const used = S.kcap ? placesUsed(p.rats) : null;
+  const pick = MODE && MODE.kind === 'myrat' ? MODE.eligible : null;
+  box.innerHTML = `${awning(colOf(YOU))}
+    <div class="row"><span class="who">${esc(p.name)}</span><span class="lamps">${lamps(p.stars, p.maxStars || S.maxStars)}</span>
+      <span class="wtbig">${p.weight}<small>/${S.threshold}</small></span></div>
+    <div class="row"><span class="places">${used != null ? `Kitchen ${used}/${S.kcap} places · heat ${p.heat}` : 'Heat ' + p.heat}</span></div>
+    <div class="myrats">${p.rats.length ? p.rats.map(r => ratHTML(r, pick ? (pick.includes(r.id) ? 'pick' : 'dim') : '')).join('') : '<span class="empty">No rats yet. Take one from the rat deck.</span>'}</div>
+    ${flags.length ? `<div class="flags">${flags.join('')}</div>` : ''}`;
+  box.onclick = e => {
+    const rEl = e.target.closest('.rat');
+    if (MODE && MODE.kind === 'target' && MODE.act.targets.includes(YOU) && !rEl) return pickTarget(YOU);
+    if (!rEl) return;
+    const r = p.rats.find(x => x.id === rEl.dataset.rid); if (!r) return;
+    if (pick) { if (pick.includes(r.id)) finishMyRat(r.id); return; }
+    showRat(r, YOU);
+  };
+}
+function placesUsed(rats) {
+  if (!S.kset) return rats.length;
+  const by = {}; for (const r of rats) if (r.col) by[r.col] = (by[r.col] || 0) + 1;
+  let n = rats.length; for (const c in by) n -= Math.floor(by[c] / 3);
+  return n;
+}
+function cardActs(c) { return (S.yourActions || []).filter(a => a.id === c.id && !a.disabled); }
+function renderHand() {
+  const p = me(), box = $('hand');
+  const hand = (p && p.hand) || [];
+  if (!hand.length) { box.innerHTML = '<div class="empty">No cards in hand</div>'; return; }
+  const mt = myTurn() && !MODE;
+  box.innerHTML = hand.map(c => cardHTML(c, mt ? (cardActs(c).length ? 'can' : 'no') : '')).join('');
+  const W = box.clientWidth, cw = box.firstElementChild.offsetWidth, n = hand.length;
+  const step = n > 1 ? Math.min(cw * 0.86, (W - cw - 36) / (n - 1)) : 0;
+  const span = step * (n - 1);
+  [...box.children].forEach((el, i) => {
+    const off = i - (n - 1) / 2, rot = n > 1 ? off * Math.min(4, 16 / n) : 0;
+    const x = -span / 2 + i * step - cw / 2, y = Math.abs(off) * Math.abs(off) * (n > 6 ? 0.9 : 2.2) + 4;
+    el.style.transform = `translate(${x}px,${y}px) rotate(${rot}deg)`;
+    el.style.zIndex = i + 1;
+    el.onclick = () => openCard(hand[i]);
+  });
+}
+function freeActs() { return (S.yourActions || []).filter(a => !a.id); }
+function renderBar() {
+  const bar = $('bar');
+  if (MODE) {
+    bar.innerHTML = `<div class="msg"><b>${esc(MODE.msg)}</b></div><div class="btns"><button class="btn" id="mCancel">Cancel</button></div>`;
+    $('mCancel').onclick = () => { MODE = null; render(); };
+    return;
+  }
+  if (S.over) { bar.innerHTML = '<div class="msg">Game over.</div>'; return; }
+  if (!myTurn()) {
+    const a = P(S.active);
+    bar.innerHTML = `<div class="msg">${a ? `<b>${esc(a.name)}</b> is playing.` : ''} Grease the Palm and Wok Block play for you automatically.</div>
+      ${S.awaitingStep ? '<div class="btns"><button class="btn primary" id="bStep">Next player</button></div>' : ''}`;
+    if ($('bStep')) $('bStep').onclick = () => socket.emit('stepBot');
+    return;
+  }
+  const acts = freeActs(), u = (S.youActed && S.youActed.v5) || {};
+  const by = t => acts.find(a => a.type === t && !a.disabled);
+  const fire = by('fire'), feeds = acts.filter(a => a.type === 'feed');
+  const msg = [];
+  if (fire) msg.push('<span class="warn">Your inspection is ready. Fire it this turn or it expires.</span>');
+  if (u.drew) msg.push('Done for this turn. Fire or feed if you can, then end your turn.');
+  else if (u.total) msg.push(`You've played ${u.total} card${u.total > 1 ? 's' : ''}. Play more, or end your turn.${S.kround ? ' Each rival kitchen can be attacked once a round.' : ''}`);
+  else msg.push('<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food.');
+  const btn = (id, label, cls = '') => `<button class="btn ${cls}" id="${id}">${label}</button>`;
+  let h = '';
+  if (fire) h += btn('bFire', 'Fire inspection', 'primary');
+  if (by('v5rat')) h += btn('bRat', 'Take a rat');
+  if (by('v5card')) h += btn('bCard', 'Draw a card');
+  if (by('v5food')) h += btn('bFood', 'Take Food');
+  if (feeds.length) h += btn('bFeed', 'Feed a rat');
+  if (by('end')) h += btn('bEnd', 'End turn', fire || u.total || u.drew ? '' : 'quiet');
+  bar.innerHTML = `<div class="msg">${msg.join(' ')}</div><div class="btns">${h}</div>`;
+  const on = (id, f) => { if ($(id)) $(id).onclick = f; };
+  on('bFire', () => choose(fire));
+  on('bRat', () => send(by('v5rat'))); on('bCard', () => send(by('v5card'))); on('bFood', () => send(by('v5food')));
+  on('bEnd', () => send(by('end')));
+  on('bFeed', () => {
+    if (feeds.length === 1) return send(feeds[0], null, feeds[0].ratId);
+    MODE = { kind: 'myrat', act: { type: 'feed' }, feeds, eligible: feeds.map(f => f.ratId), msg: 'Feed which rat? Tap it (1 Food).' }; render();
+  });
+}
+
+// ---------- playing a card ----------
+function send(a, target, ratId, extra) {
+  if (!a) return;
+  MODE = null; closeOverlay(); if (!busy) render();
+  socket.emit('act', Object.assign({ type: a.type, id: a.id, target: target || null, ratId: ratId || null }, extra || {}));
+}
+const VERB = { mole: 'Inspect a rival', sched1: 'Arm the inspection', sched2: 'Arm the inspection', poach: 'Poach a rat', fight: 'Start a Scrap Fight', klepto: 'Take a card from a rival',
+  hotratato: 'Dump one of your rats on a rival', play_ratato: 'Throw it into a rival kitchen', muzzle: 'Muzzle a rival rat', disease: 'Infect a rival rat', stink: 'Stink-bomb a rival rat', eartag: 'Ear-tag a rival rat',
+  chilli: 'Plant it on a rival rat', territorial: 'Place it on a rival kitchen', inherit: 'Place it on a rival', boardup: 'Board up your kitchen', eat_lastresort: 'Eat one of your rats for stars',
+  cat: 'Shield one of your rats', backdoor: 'Swap one of your rats', deepclean: 'Clean your kitchen', delivery: 'Deliver a rat to a kitchen' };
+function openCard(c) {
+  const acts = myTurn() ? cardActs(c) : [];
+  let foot = '';
+  if (acts.length) foot = acts.map((a, i) => `<button class="btn primary" data-i="${i}">${esc(VERB[a.type] || a.label)}</button>`).join('');
+  else foot = `<p class="why">${esc(whyNot(c))}</p>`;
+  showOverlay(`<div class="zoom">${cardHTML(c, 'lg')}<div class="acts">${foot}<button class="btn" data-x="1">Close</button></div></div>`, ov => {
+    ov.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { closeOverlay(); choose(acts[+b.dataset.i]); });
+  });
+}
+function whyNot(c) {
+  const k = c.card, u = (S.youActed && S.youActed.v5) || {};
+  if (k === 'grease' || k === 'wok') return 'A reaction: it plays for you automatically when a rival attacks you.';
+  if (k === 'food') return 'Spend Food by feeding a rat: use Feed a rat on your turn.';
+  if (!myTurn()) return 'You can play this on your turn.';
+  if (u.drew) return 'You took a rat, Food or a card this turn, so no cards can be played.';
+  if (/^wd_/.test(k)) return 'This fires when drawn.';
+  const m = { poach: 'No rival has a weight-1 rat you can poach, or those kitchens were attacked this round.', cat: 'None of your rats can take a Cat.', lastresort: 'You need a rat to eat.',
+    backdoor: 'You need a rat, and no Territorial on your kitchen.', sched1: 'You already have an inspection armed, or it\'s Inspector\'s Day Off.', sched2: 'You already have an inspection armed, or it\'s Inspector\'s Day Off.',
+    deepclean: 'Nothing on your rats or kitchen to clean.', delivery: 'No kitchen can take a rat right now.', hotratato: 'You need a rat to dump, and a rival kitchen not attacked this round.' };
+  return m[k] || 'No legal target right now: each rival kitchen can be attacked once a round, and Board Up blocks attacks.';
+}
+const THEIR = { poach: 1, chilli: 1, muzzle: 1, disease: 1, stink: 1, eartag: 1 };
+const MYRAT_AFTER = { fight: 'Send which rat to fight? Longer Teeth wins.', hotratato: 'Dump which of your rats?' };
+function choose(a) {
+  if (!a) return;
+  if (a.type === 'cat' || a.type === 'eat_lastresort' || a.type === 'backdoor') {
+    const mine = (me() || {}).rats || [];
+    const el = mine.filter(r => a.type !== 'cat' || !r.shielded).map(r => r.id);
+    MODE = { kind: 'myrat', act: a, eligible: el, msg: a.type === 'cat' ? 'Shield which rat? Tap it.' : a.type === 'backdoor' ? 'Swap which rat? Tap it; the top rat of the rat deck comes in.' : 'Eat which rat? You regain stars equal to its weight.' };
+    return render();
+  }
+  if (a.needsTarget) {
+    const msg = { fire: 'Fire at which kitchen? Tap a lit stall.', delivery: 'Deliver to which kitchen? Tap a lit stall (yours too).' }[a.type] || `${title(cardKeyOf(a))}: tap a lit rival stall.`;
+    MODE = { kind: 'target', act: a, msg }; return render();
+  }
+  send(a);
+}
+function cardKeyOf(a) { const c = ((me() || {}).hand || []).find(x => x.id === a.id); return c ? c.card : a.type; }
+function pickTarget(pid) {
+  const a = MODE.act; MODE = null;
+  if (THEIR[a.type]) return pickTheirRat(a, pid);
+  if (MYRAT_AFTER[a.type]) {
+    const mine = (me() || {}).rats || [];
+    MODE = { kind: 'myrat', act: a, target: pid, eligible: mine.map(r => r.id), msg: MYRAT_AFTER[a.type] }; return render();
+  }
+  if (a.type === 'fire' && a.pickOneCol) return pickColour(a, pid);
+  send(a, pid);
+}
+function finishMyRat(rid) {
+  const m = MODE; MODE = null;
+  if (m.act.type === 'feed') { const f = m.feeds.find(x => x.ratId === rid); return send(f, null, rid); }
+  send(m.act, m.target || null, rid);
+}
+function eligibleTheirs(a, k) {
+  let rats = (k && k.rats) || [];
+  const f = { chilli: r => r.prop !== 'no_explode' && r.prop !== 'no_move' && !r.chilli, poach: r => r.prop !== 'no_steal' && r.prop !== 'no_move' && r.w <= 1,
+    muzzle: r => r.prop && r.prop !== 'no_explode' && !r.muzzled, disease: r => r.prop !== 'no_explode' && !r.diseased,
+    stink: r => r.prop !== 'no_explode' && !r.stink, eartag: r => r.prop !== 'no_explode' && r.prop !== 'no_move' && !r.tagged }[a.type];
+  return f ? rats.filter(f) : rats;
+}
+function pickTheirRat(a, pid) {
+  const k = P(pid), el = eligibleTheirs(a, k);
+  if (!el.length) { render(); return; }
+  if (el.length === 1) return send(a, pid, el[0].id);
+  showSheet(`<h2>${esc(k.name)}'s kitchen</h2><p class="pickhint">${esc(title(cardKeyOf(a)))}: tap a lit rat.</p>
+    <div class="ratgrid">${k.rats.map(r => ratHTML(r, 'big ' + (el.some(x => x.id === r.id) ? 'pick' : 'dim'))).join('')}</div>`, sh => {
+    sh.querySelectorAll('.rat.pick').forEach(e => e.onclick = () => send(a, pid, e.dataset.rid));
+  });
+}
+function pickColour(a, pid) {
+  const k = P(pid);
+  showSheet(`<h2>Inspect ${esc(k.name)}</h2><p class="pickhint">Pick one breed. They lose stars equal to its heat.</p><div class="menu">${a.pickOneCol.map(c => {
+    const n = k.rats.filter(r => r.col === c).reduce((s, r) => s + r.heat, 0);
+    return `<button class="btn" data-c="${c}">${BREED[c]}: −${n} star${n === 1 ? '' : 's'}</button>`; }).join('')}</div>`, sh => {
+    sh.querySelectorAll('[data-c]').forEach(b => b.onclick = () => send(a, pid, null, { cols: [b.dataset.c] }));
+  });
+}
+function onSeat(pid) {
+  if (MODE && MODE.kind === 'target') { if (MODE.act.targets.includes(pid)) pickTarget(pid); return; }
+  showKitchen(pid);
+}
+
+// ---------- sheets ----------
+function showOverlay(html, wire) {
+  const ov = $('overlay'); ov.innerHTML = html; ov.hidden = false;
+  ov.onclick = e => { if (e.target === ov || e.target.dataset.x) closeOverlay(); };
+  if (wire) wire(ov);
+}
+function closeOverlay() { const ov = $('overlay'); ov.hidden = true; ov.innerHTML = ''; }
+function showSheet(html, wire) {
+  showOverlay(`<div class="sheet" role="dialog">${html}<button class="btn small close" data-x="1">Close</button></div>`, ov => wire && wire(ov.firstElementChild));
+}
+function showKitchen(pid) {
+  const p = P(pid); if (!p) return;
+  const fl = (p.kitchenCards || []).map(k => `<p>${esc(k.name)}${k.by ? ` <span class="small">(${esc(k.by)})</span>` : ''}</p>`).join('');
+  showSheet(`${awning(colOf(pid))}<h2>${esc(p.name)}${p.bot ? ' <span class="small">bot</span>' : ''}</h2>
+    <p>${p.stars} of ${p.maxStars || S.maxStars} stars · weight ${p.weight}/${S.threshold} · heat ${p.heat} · ${p.handCount} cards in hand${S.kcap ? ` · ${placesUsed(p.rats)}/${S.kcap} places` : ''}</p>
+    ${p.armed ? `<p>Inspector ${p.armed.ready ? 'ready to fire' : 'arming'}.</p>` : ''}${fl}
+    <h3>Rats</h3><div class="ratgrid">${p.rats.map(r => ratHTML(r, 'big')).join('') || '<p class="small">No rats.</p>'}</div><div id="ratDesc"></div>
+    ${(!p.bot && p.connected === false && p.alive) ? '<div class="menu"><button class="btn" id="bBotify">Hand this seat to a bot</button></div>' : ''}`, sh => {
+    sh.querySelectorAll('.rat').forEach(e => e.onclick = () => { const r = p.rats.find(x => x.id === e.dataset.rid); sh.querySelector('#ratDesc').innerHTML = ratText(r); });
+    const b = sh.querySelector('#bBotify'); if (b) b.onclick = () => { socket.emit('botify', { playerId: pid }); closeOverlay(); };
+  });
+}
+function ratText(r) {
+  const m = { shielded: 'Shielded by a Cat', chilli: 'Hot Chilli: goes off at the start of its owner\'s turn', muzzled: 'Muzzled: ability off', diseased: 'Diseased: +1 heat', stink: 'Stink Bomb: costs a star on Stink Inspection', tagged: 'Ear Tag: goes on Pest Control' };
+  const on = Object.keys(m).filter(k => r[k]).map(k => m[k]);
+  return `<h3>${esc(r.name)}</h3><p>Weight ${r.w} · heat ${r.heat}${r.teeth ? ` · teeth ${r.teeth}` : ''} · ${r.col ? BREED[r.col] : 'no breed'}</p><p>${esc(r.desc || 'No ability.')}</p>${on.map(x => `<p class="small">${esc(x)}</p>`).join('')}`;
+}
+function showRat(r) { showSheet(`<div class="ratinfo">${ratHTML(r, 'big')}<div>${ratText(r)}</div></div>`); }
+$('mdChip').onclick = () => {
+  const m = S && S.market; if (!m) return;
+  showSheet(`<h2>Market Day</h2><div class="zoom" style="margin-top:10px"><div class="card s-day lg"><div class="bd">Market Day · round ${S.round}</div><div class="tt">${esc(m.name)}</div><div class="ar">${ART.days[m.event] || ''}</div><div class="tx">${DAY[m.event] || esc(m.desc)}</div></div></div>`);
+};
+$('pileDay').onclick = () => $('mdChip').click();
+$('pileDiscard').onclick = () => { const d = (S.lastDiscards || []).slice(-1)[0]; if (d) showOverlay(`<div class="zoom">${cardHTML({ card: d.card }, 'lg')}<div class="acts"><button class="btn" data-x="1">Close</button></div></div>`); };
+$('menuBtn').onclick = () => {
+  showSheet(`<h2>Menu</h2><div class="menu">
+    <button class="btn" id="mRules">How a turn works</button><button class="btn" id="mLog">Table log</button>
+    <button class="btn" id="mStep">${S.stepMode ? 'Bots: wait for Next player' : 'Bots: play on their own'}</button>
+    <a class="btn" href="/classic.html">Classic view</a><button class="btn" id="mLeave">Leave table</button></div>`, sh => {
+    sh.querySelector('#mRules').onclick = showRules;
+    sh.querySelector('#mLog').onclick = showLog;
+    sh.querySelector('#mStep').onclick = () => { socket.emit('setStep', { on: !S.stepMode }); closeOverlay(); };
+    const lv = sh.querySelector('#mLeave'); lv.onclick = () => { if (lv.dataset.sure) return leaveTable(); lv.dataset.sure = 1; lv.textContent = 'Tap again to leave'; };
+  });
+};
+function showRules() {
+  showSheet(`<h2>Your turn</h2>
+    <p>1. Cards on your rats resolve (a Hot Chilli goes off).</p><p>2. Draw 1 market card. A Snap Inspection fires on you.</p>
+    <p>3. Make one choice: <b>play cards</b> (as many as you like; each rival kitchen can be attacked once per round, by anyone), or <b>take a rat</b>, or <b>draw another card</b>, or <b>take 1 Food</b>.</p>
+    <p>Free any time on your turn: fire an inspection you armed last turn; feed rats (each once).</p>
+    <h3>Kitchen</h3><p>${S.kcap ? `6 places; 3 rats of one breed take 2. Over the limit, your least useful rat goes back to the rat deck.` : 'No limit.'}</p>
+    <h3>Winning</h3><p>Start your turn with ${S.threshold} rat weight to be Rat King, or be the last stall standing. There is no healing: Last Resort is the only way to win stars back.</p>
+    <h3>Reactions</h3><p>Grease the Palm cancels an inspection aimed at you; Wok Block cancels any other attack. They play for you automatically.</p>`);
+}
+function showLog() {
+  const lines = (S.log || []).map(l => {
+    const t = String(l).replace(/\bred\b/gi, 'Rex').replace(/\bblue\b/gi, 'Hairless').replace(/\bgreen\b/gi, 'Dumbo');
+    if (t.startsWith('▸')) return `<div class="lt">${esc(t.slice(1).trim())}</div>`;
+    if (t.startsWith('─')) return `<div class="lm">${esc(t.replace(/^─+\s*/, ''))}</div>`;
+    return `<div>${esc(t)}</div>`;
+  }).join('');
+  showSheet(`<h2>Table log</h2><div class="log" id="logBox">${lines}</div>`, sh => { const b = sh.querySelector('#logBox'); b.scrollTop = b.scrollHeight; });
+}
+function showWinner() {
+  const w = P(S.winner);
+  const how = w ? (w.weight >= S.threshold ? `Rat King with ${w.weight} weight` : 'Last stall standing') : 'Nobody is left standing';
+  showOverlay(`<div class="sheet winner">${w ? awning(colOf(w.id)) : ''}<p>The alley has a new king</p><h2>${esc(w ? (w.id === YOU ? 'You win' : w.name) : 'No winner')}</h2><p>${how}</p>
+    <div class="menu"><button class="btn primary" id="wAgain">Play again</button><button class="btn" id="wExit">Leave table</button></div></div>`, ov => {
+    ov.onclick = null;
+    $('wAgain').onclick = () => { closeOverlay(); socket.emit('restart'); };
+    $('wExit').onclick = leaveTable;
+  });
+}
+
+// ---------- animation ----------
+function rectOf(place, rid) {
+  const fallback = $('table').getBoundingClientRect();
+  let el = null;
+  if (rid) el = document.querySelector(`#mine .rat[data-rid="${rid}"], #seats [data-rid="${rid}"]`);
+  if (!el && place) {
+    if (place === 'deck') el = $('pileDeck').querySelector('.cardback');
+    else if (place === 'discard' || place === 'gone') el = $('discardTop');
+    else if (place === 'ratdeck') el = $('pileRats').querySelector('.ratback');
+    else if (place === 'food') el = $('pileFood').querySelector('.bowl');
+    else if (place === 'day') el = $('dayTop');
+    else {
+      const [kind, pid] = place.split(':');
+      if (pid === YOU) el = kind === 'h' ? $('hand') : $('mine').querySelector('.myrats');
+      else el = document.querySelector(`#seats [data-pid="${pid}"]`);
+    }
+  }
+  const r = (el || $('table')).getBoundingClientRect();
+  return r.width ? r : fallback;
+}
+function ratRect(rid) { const el = document.querySelector(`#mine .rat[data-rid="${rid}"], #seats [data-rid="${rid}"]`); return el ? el.getBoundingClientRect() : null; }
+function flyer(html) { const d = document.createElement('div'); d.innerHTML = html; const n = d.firstElementChild; $('fx').appendChild(n); return n; }
+function place(n, r, scale = 1, rot = 0) {
+  const w = n.offsetWidth, h = n.offsetHeight;
+  const s = Math.min(r.width / w, r.height / h) * scale;
+  return `translate(${r.left + r.width / 2 - w / 2}px,${r.top + r.height / 2 - h / 2}px) scale(${s}) rotate(${rot}deg)`;
+}
+function fly(n, from, to, d, opt = {}) {
+  const k = [{ transform: place(n, from, opt.s0 || 1, opt.r0 || 0) }];
+  if (opt.lift) k.push({ transform: place(n, { left: (from.left + to.left) / 2, top: Math.min(from.top, to.top) - 30, width: (from.width + to.width) / 2, height: (from.height + to.height) / 2 }, 1.15, 0), offset: .5 });
+  k.push({ transform: place(n, to, opt.s1 || 1, opt.r1 || 0) });
+  if (REDUCED) d = 1;
+  return n.animate(k, { duration: d, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' }).finished;
+}
+function bigRect(r, k = 1.5) { const w = r.width * k, h = r.height * k; return { left: r.left + r.width / 2 - w / 2, top: r.top + r.height / 2 - h / 2, width: w, height: h }; }
+function cardRect() { const c = document.querySelector('#hand .card') || document.createElement('div'); const r = c.getBoundingClientRect(); return { w: r.width || 74, h: r.height || 104 }; }
+function centreStage() { const t = $('table').getBoundingClientRect(), c = cardRect(); return { left: t.left + t.width / 2 - c.w * .75, top: t.top + t.height * .28 - c.h * .75, width: c.w * 1.5, height: c.h * 1.5 }; }
+let bannerTimer = null;
+function banner(html, ms) {
+  const b = $('banner'); b.innerHTML = html; b.classList.add('on');
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.classList.remove('on'), ms || 2600);
+}
+function floatAt(r, text, cls) {
+  const f = document.createElement('div'); f.className = 'float ' + cls; f.textContent = text; $('fx').appendChild(f);
+  f.style.left = (r.left + r.width / 2 - 20) + 'px'; f.style.top = (r.top + r.height / 3) + 'px';
+  f.animate([{ transform: 'translateY(0) scale(.6)', opacity: 0 }, { transform: 'translateY(-14px) scale(1.15)', opacity: 1, offset: .25 }, { transform: 'translateY(-44px) scale(1)', opacity: 0 }], { duration: 1400, easing: 'ease-out' }).finished.then(() => f.remove());
+}
+const vb = (id, v) => id === YOU ? v.replace(/s$/, '').replace(/^take$/, 'take').replace(/^draw$/, 'draw') : v;
+const who = id => `<span class="who">${esc(nameOf(id))}</span>`;
+const whose = id => id === YOU ? '<span class="who">Your</span>' : `<span class="who">${esc(nameOf(id))}'s</span>`;
+const whose_ = id => id === YOU ? '<span class="who">your</span>' : `<span class="who">${esc(nameOf(id))}'s</span>`;
+function describe(e) {
+  const k = e.key, t = e.target && e.target !== e.by ? ` on ${who(e.target)}` : '';
+  const greased = e.moves.some(m => m.t === 'card' && m.key === 'grease' && e.target && m.from === 'h:' + e.target);
+  switch (e.k) {
+    case 'play': {
+      if (e.type === 'v5rat') return `${who(e.by)} ${vb(e.by,'takes')} a rat from the rat deck`;
+      if (e.type === 'v5card') return `${who(e.by)} ${vb(e.by,'draws')} another card`;
+      if (e.type === 'v5food') return `${who(e.by)} ${vb(e.by,'takes')} 1 Food`;
+      if (e.type === 'feed') return `${who(e.by)} ${vb(e.by,'feeds')} a rat`;
+      if (e.type === 'end') return null;
+      if (e.type === 'fire') return `${who(e.by)} ${vb(e.by,'fires')} an inspection at ${who(e.target)}${greased ? ': Grease the Palm cancels it' : ''}`;
+      if (e.type === 'sched1' || e.type === 'sched2') return `${who(e.by)} ${vb(e.by,'arms')} a Scheduled Inspection`;
+      return `${who(e.by)} ${vb(e.by,'plays')} <b>${esc(title(k || e.type))}</b>${t}${greased ? ': Grease the Palm cancels it' : ''}`;
+    }
+    case 'wok': return `${whose(e.target)} Wok Block stops ${whose_(e.by)} <b>${esc(title(e.key || e.type))}</b>`;
+    case 'market': { const m = e.moves.find(x => x.t === 'market'); return m ? `Market Day: <b>${esc(m.name)}</b>` : null; }
+    case 'draw': { const sn = e.moves.find(m => m.t === 'card' && m.from === 'deck' && m.to === 'discard'); return sn ? `${who(e.p)} ${e.p === YOU ? 'draw' : 'draws'} a <b>Snap Inspection</b>: it fires on ${e.p === YOU ? 'you' : 'them'}` : null; }
+    case 'turnstart': return e.moves.some(m => m.t === 'rat') ? `A Hot Chilli goes off in ${whose_(e.p)} kitchen` : null;
+    default: return null;
+  }
+}
+async function animateEvent(e, backlog) {
+  if (!S) return;
+  const sp = backlog > 6 ? .35 : backlog > 2 ? .6 : 1, D = ms => Math.round(ms * sp);
+  const txt = describe(e); if (txt) banner(txt, D(2600));
+  const jobs = [];
+  // a turn starting: light the seat
+  if (e.k === 'turnstart' && e.p) document.querySelectorAll('.seat.active,.mine.active').forEach(x => x.classList.remove('active'));
+  if (e.k === 'turnstart' && e.p) {
+    const s = e.p === YOU ? $('mine') : document.querySelector(`#seats [data-pid="${e.p}"]`); if (s) s.classList.add('active');
+    $('bar').innerHTML = `<div class="msg">${e.p === YOU ? '<b>Your turn</b> is starting…' : `<b>${esc(nameOf(e.p))}</b> is playing.`}</div>`;
+  }
+  // market day: the new card flips over on its pile
+  const mk = e.moves.find(m => m.t === 'market');
+  if (mk) {
+    const r = rectOf('day'), n = flyer(`<div class="card s-day"><div class="bd">Market Day</div><div class="tt">${esc(mk.name)}</div><div class="ar">${ART.days[mk.event] || ''}</div></div>`);
+    const big = centreStage();
+    await n.animate([{ transform: place(n, r) + ' rotateY(90deg)' }, { transform: place(n, big) + ' rotateY(0deg)', offset: .4 }, { transform: place(n, big), offset: .85 }, { transform: place(n, r) }], { duration: REDUCED ? 1 : D(1800), fill: 'forwards' }).finished;
+    n.remove();
+  }
+  // cards
+  for (const m of e.moves.filter(m => m.t === 'card')) {
+    const face = m.key ? cardHTML({ card: m.key, id: m.id }) : '<div class="card back"></div>';
+    const own = m.from === 'h:' + YOU ? document.querySelector(`#hand .card[data-cid="${m.id}"]`) : null;
+    const from = own ? own.getBoundingClientRect() : rectOf(m.from);
+    if (own) own.style.visibility = 'hidden';
+    const n = flyer(face);
+    if (e.k === 'play' && m.from === 'h:' + e.by && (m.to === 'discard' || m.to === 'food') && m.key !== 'grease') {
+      // the play: hand → target (rat, stall or centre) → discard
+      const tr = e.ratId ? ratRect(e.ratId) : null;
+      const via = (e.type === 'sched1' || e.type === 'sched2') ? bigRect(rectOf('k:' + e.by), .9)
+        : tr ? bigRect(tr, 2.2) : e.target ? bigRect(rectOf('k:' + e.target), .9) : centreStage();
+      await fly(n, from, via, D(520), { lift: true });
+      await sleep(D(m.key === 'food' ? 150 : 520));
+      await fly(n, via, rectOf(m.to), D(380));
+    } else if (m.from === 'deck' && m.to === 'discard' && (e.p || e.by)) {
+      // a Snap Inspection: drawn, shown, fired, discarded
+      const at = rectOf('k:' + (e.p || e.by));
+      await fly(n, from, centreStage(), D(520));
+      await sleep(D(700));
+      await fly(n, centreStage(), at, D(300));
+      await fly(n, at, rectOf('discard'), D(300));
+    } else {
+      await fly(n, from, rectOf(m.to), D(m.from === 'food' || m.to === 'food' ? 380 : 460), { lift: m.from.startsWith('h:') && m.to.startsWith('h:') });
+    }
+    n.remove();
+  }
+  // rats move together (Pied Piper passes everyone's at once)
+  for (const m of e.moves.filter(m => m.t === 'rat')) {
+    const n = flyer(ratHTML(Object.assign({ id: m.id }, m.rat)));
+    const src = rectOf(m.from, m.id);
+    const el = document.querySelector(`#mine .rat[data-rid="${m.id}"], #seats [data-rid="${m.id}"]`); if (el) el.style.visibility = 'hidden';
+    jobs.push(fly(n, src, m.to === 'ratdeck' ? rectOf('ratdeck') : rectOf(m.to), D(600), { lift: true }).then(() => n.remove()));
+  }
+  await Promise.all(jobs);
+  // stars lost or won, and stalls shutting down
+  for (const m of e.moves.filter(m => m.t === 'stars' || m.t === 'out')) {
+    const seat = m.pid === YOU ? $('mine') : document.querySelector(`#seats [data-pid="${m.pid}"]`);
+    if (!seat) continue;
+    if (m.t === 'stars') {
+      floatAt(seat.getBoundingClientRect(), (m.d > 0 ? '+' : '−') + Math.abs(m.d) + ' ★', m.d > 0 ? 'plus' : 'minus');
+      const lampsEl = seat.querySelector('.lamps');
+      if (lampsEl) { const on = [...lampsEl.children].filter(i => !i.classList.contains('out')); if (m.d < 0) on.slice(m.d).forEach(i => i.classList.add('out')); }
+      if (m.d < 0 && seat.classList.contains('seat')) { seat.classList.remove('shake'); void seat.offsetWidth; seat.classList.add('shake'); }
+    } else { seat.classList.add('dead'); banner(`${whose(m.pid)} stall is shut down`, D(2600)); }
+  }
+  if (e.moves.some(m => m.t === 'stars' || m.t === 'out')) await sleep(D(700));
+  else if (txt) await sleep(D(250));
+}
+addEventListener('resize', () => { if (S && !busy) render(); });

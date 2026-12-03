@@ -7,11 +7,13 @@ const { COLOURS, THRESHOLD, HAND } = E;
 // Reactives (wok/cat) are handled inside inspection/steal resolution.
 
 function startTurn(g) {
+  EV.mark(g, { k: 'sync' });
   // ── Market Day: flip one event at the START of each round ────────────────
   // A round = one pass of all alive players. _roundCounter counts down; at 0
   // (incl. game start) we flip the next Market Day, which applies all round.
   if ((g._roundCounter || 0) <= 0) {
     flipMarketDay(g);
+    EV.mark(g, { k: 'market' });
     g._roundCounter = g.players.filter(pp => pp.alive).length;
     g._roundHit = {};   // KROUND: kitchens already attacked this round
     // test lever ROUNDCARD: at the start of each round everyone draws 1 market card
@@ -83,6 +85,7 @@ function startTurn(g) {
   if (p.boardup > 0) p.boardup = 0;
 
   // 3) draw phase — Runner chains; Ratato and other rats obey the entry rules
+  EV.mark(g, { k: 'turnstart', p: p.id });   // chilli going off, pelican, expiries
   g.justDrew = [];   // what the active player drew this turn (for UI visibility)
   let draws = 1;
   // FOOD INCOME test levers. A: +1 Food token every turn. B: take 1 Food OR draw.
@@ -98,6 +101,7 @@ function startTurn(g) {
     if (g.over || !p.alive) return;
     if (r === 'again') draws++;
   }
+  EV.mark(g, { k: 'draw', p: p.id });
 }
 
 // ── centralised "a card enters a player's control" ─────────────────────────
@@ -585,6 +589,7 @@ function kind3Check(g) {
     }
   }
 }
+const EV = require('./events');
 const WOKABLE = { stink: 1, eartag: 1, poach: 1, chilli: 1, hotratato: 1, play_ratato: 1, muzzle: 1, disease: 1, fight: 1, klepto: 1, territorial: 1, inherit: 1, delivery: 1 };
 function apply(g, p, act, targetId, ratId) {
   // BLOCKSWAP: Wok Block cancels any non-inspection attack aimed at its holder
@@ -599,14 +604,18 @@ function apply(g, p, act, targetId, ratId) {
       if (!p._hitZones) p._hitZones = {}; p._hitZones[t.id] = true;
       if (global.__v5) global.__v5.wok = (global.__v5.wok || 0) + 1;
       E.logAdd(g, `${t.name} wok-blocks ${p.name}'s ${act.type}.`);
+      EV.mark(g, { k: 'wok', by: p.id, target: t.id, type: act.type, key: E.CARDS[act.type] ? act.type : null });
       return;
     }
   }
   const hk = global.__applyHook ? global.__applyHook.pre(g, p, act, targetId) : null;   // read-only analysis hook (tools/long-mode)
+  EV.mark(g, { k: 'sync' });   // anything that happened before this play is its own event
+  const held = act.id ? p.hand.find(c => c.id === act.id) : null;
   const res = apply0(g, p, act, targetId, ratId);
   if (process.env.KROUND && targetId && targetId !== p.id && !['feed', 'v5rat', 'v5card', 'v5food', 'end'].includes(act.type)) { g._roundHit = g._roundHit || {}; g._roundHit[targetId] = true; }
   if (hk) global.__applyHook.post(hk);
   kind3Check(g);
+  EV.mark(g, { k: 'play', by: p.id, target: targetId || null, type: act.type, key: held ? (held.ratcard ? 'hotrat' : held.card) : null, ratId: ratId || act.theirRatId || null, cols: act.cols || null });
   return res;
 }
 function apply0(g, p, act, targetId, ratId) {
@@ -1006,6 +1015,7 @@ function endTurn(g) {
   // v4.1: warn the table about anyone holding Rat King weight
   for (const q of g.players) if (q.alive && E.weight(q) >= E.THRESHOLD)
     E.logAdd(g, `⚠ ${q.name} holds ${E.weight(q)} weight — Rat King at the start of their turn unless someone stops them!`);
+  EV.mark(g, { k: 'endturn', p: p.id });
   do { g.active = (g.active + 1) % g.players.length; } while (!g.players[g.active].alive);
   g.turn++;
 }

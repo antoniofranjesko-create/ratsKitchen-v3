@@ -11,8 +11,10 @@ const path = require('path');
 const { Server } = require('socket.io');
 const E = require('./game/engine');
 const A = require('./game/actions');
+const EV = require('./game/events');
 
 const app = express();
+try { app.use(require('compression')()); } catch (e) { /* optional */ }
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
 
@@ -22,7 +24,7 @@ app.use(express.static(path.join(process.cwd(), 'public')));
 const rooms = {}; // code -> {players:[{id,name,bot,socket,token,connected}], game, started, stepMode, botTimer}
 
 // Pause between bot turns when bots auto-advance, so humans can follow the log.
-const BOT_DELAY_MS = process.env.BOT_DELAY_MS ? +process.env.BOT_DELAY_MS : 1500;
+const BOT_DELAY_MS = process.env.BOT_DELAY_MS ? +process.env.BOT_DELAY_MS : 900;
 // How long an empty lobby seat is kept for someone to reconnect before it's dropped.
 const LOBBY_GRACE_MS = 30000;
 
@@ -50,6 +52,8 @@ function project(g, viewerId, room) {
     over: g.over, winner: g.winner, active: g.players[g.active] && g.players[g.active].id,
     turn: g.turn, threshold: E.THRESHOLD, maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
     lastPlayed: g.lastPlayed || null,
+    events: EV.forViewer((g._ev || []).slice(-40), viewerId),
+    evSeq: g._evSeq || 0,
     awaitingStep: (() => {
       // a step is available when the game isn't over, it's a bot's turn coming up,
       // and no human currently needs to act
@@ -118,6 +122,7 @@ function project(g, viewerId, room) {
 }
 
 function broadcast(room) {
+  if (room.game) EV.mark(room.game, { k: 'sync' });
   for (const pl of room.players) {
     if (pl.socket) pl.socket.emit('state', project(room.game, pl.id, room));
   }
@@ -157,11 +162,24 @@ function advance(room) {
   if (!g.over && guard >= 5000) E.logAdd(g, 'Turn limit reached — please report.');
   broadcast(room);
 }
+// The table client animates every move and says when it has caught up ('idle').
+// A bot waits for every connected player to catch up (at least BOT_DELAY_MS, at most
+// BOT_MAX_WAIT_MS), so a bot never plays faster than people can watch.
+const BOT_MAX_WAIT_MS = 9000;
 function scheduleBot(room) {
   const g = room.game;
   clearTimeout(room.botTimer); room.botTimer = null;
   if (!g || g.over || room.stepMode) return;
-  room.botTimer = setTimeout(() => { if (room.game === g && !g.over) advance(room); }, BOT_DELAY_MS);
+  const t0 = Date.now(), seq = g._evSeq || 0;
+  const tick = () => {
+    if (room.game !== g || g.over || room.stepMode) return;
+    const waited = Date.now() - t0;
+    const watching = room.players.filter(p => !p.bot && p.connected && p.socket && p.animated);
+    const caughtUp = watching.every(p => (p.idleSeq || 0) >= seq);
+    if (waited >= BOT_MAX_WAIT_MS || (waited >= BOT_DELAY_MS && caughtUp)) { advance(room); return; }
+    room.botTimer = setTimeout(tick, 150);
+  };
+  room.botTimer = setTimeout(tick, Math.min(BOT_DELAY_MS, 400));
 }
 // Hand control onward after a human ends their turn (or the game starts).
 function runBots(room) {
@@ -297,6 +315,7 @@ io.on('connection', (socket) => {
     room.started = true;
     clearTimeout(room.botTimer); room.botTimer = null;
     room.game = E.newGame(room.players.map(p => ({ id: p.id, name: p.name, bot: p.bot })));
+    room.game._evOn = true; EV.mark(room.game);
     setCap(room);
     io.to(myRoom).emit('begin', {});
     runBots(room);
@@ -314,6 +333,7 @@ io.on('connection', (socket) => {
     // rebuild a fresh game with the same seated players
     clearTimeout(room.botTimer); room.botTimer = null;
     room.game = E.newGame(room.players.map(p => ({ id: p.id, name: p.name, bot: p.bot })));
+    room.game._evOn = true; EV.mark(room.game);
     setCap(room);
     io.to(myRoom).emit('begin', {});
     runBots(room);
@@ -341,7 +361,7 @@ io.on('connection', (socket) => {
     if (g.players[g.active].id !== myId) return;
     const p = g.players[g.active];
     const acts = A.legalActions(g, p);
-    const act = acts.find(a => a.type === type && (id ? a.id === id : true));
+    const act = acts.find(a => a.type === type && (id ? a.id === id : true) && (type === 'feed' && ratId ? a.ratId === ratId : true));
     if (!act) return;
     // attach pick metadata to the act for apply()
     if (cols) act.cols = cols;
@@ -361,6 +381,13 @@ io.on('connection', (socket) => {
     } else {
       broadcast(room);
     }
+  });
+
+  // the table client has finished animating up to this event
+  socket.on('idle', ({ seq } = {}) => {
+    const room = rooms[myRoom]; if (!room) return;
+    const pl = room.players.find(p => p.id === myId); if (!pl) return;
+    pl.animated = true; pl.idleSeq = Math.max(pl.idleSeq || 0, +seq || 0);
   });
 
   socket.on('stepBot', () => {
@@ -395,7 +422,30 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = 'L1.9';
+const VERSION = 'L2.0';
+
+// ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
+{
+  let ART_JSON = null;
+  const build = () => {
+    const { art } = require('./tools/print/art');
+    const cardKey = { wd_snap: 'snap', wd_snap2: 'snap', wd_mole: 'snapmole', hotratato: 'quente', hotrat: 'hotratato', ratato_rat: 'hotratato', fire: 'sched1' };
+    const cards = {};
+    for (const k of Object.keys(E.CARDS).concat(['hotrat', 'ratato_rat', 'fire'])) { const a = art(cardKey[k] || k); if (a) cards[k] = a; }
+    const days = {};
+    const dayKey = { stink: 'day_stink', pest: 'day_pest', pied_piper: 'day_piper', roulette: 'day_roulette', day_off: 'day_dayoff', rat_release: 'day_release', frenzy: 'day_frenzy', blackout: 'day_blackout' };
+    for (const [ev, k] of Object.entries(dayKey)) { const a = art(k); if (a) days[ev] = a; }
+    const rats = {};
+    const kindArt = { plain: 'plain', runner: 'runner', fat: 'fat', hog: 'hog', breeder: 'breeder', scav: 'scav', toll: 'toll', alpha: 'alpha', feral: 'feral', spice: 'spice', grub: 'grub', sewer: 'sewer', ratato: 'ratato', hotrat: 'ratato', sow: 'plain', boiler: 'plain', larder: 'plain' };
+    const breed = { red: 'grill', blue: 'cold', green: 'pantry', none: 'none' };
+    for (const kind of Object.keys(E.RATS)) for (const [col, b] of Object.entries(breed)) { const a = art(kindArt[kind] || 'plain', { breed: b }); if (a) rats[kind + '_' + col] = a; }
+    return JSON.stringify({ cards, days, rats });
+  };
+  app.get('/cardart.json', (req, res) => {
+    try { ART_JSON = ART_JSON || build(); } catch (e) { return res.status(500).send(e.message); }
+    res.set('Cache-Control', 'public, max-age=3600'); res.type('json').send(ART_JSON);
+  });
+}
 app.get('/version', (req, res) => res.json({ version: VERSION }));
 
 // ---- /art: phone page that makes the card art (Pollinations, free) and lays out the print sheets ----
