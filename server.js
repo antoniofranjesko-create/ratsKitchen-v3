@@ -138,6 +138,13 @@ function broadcast(room) {
 // The Market Day pile is face-down to players, but the server can see that the next
 // flip is Russian Roulette and collects the picks first (bots and late players: random).
 const ROULETTE_WAIT_MS = 30000;
+// Online bots get a personality each game (builder, bully, turtle, schemer), dealt
+// so a table doesn't get two of the same until all four are used. Hidden from players.
+function assignPersonas(g) {
+  if (process.env.PERSONAS === '0') return;
+  const ks = ['builder', 'bully', 'turtle', 'schemer'].sort(() => Math.random() - 0.5);
+  g.players.filter(p => p.bot).forEach((p, i) => { p.persona = ks[i % ks.length]; });
+}
 function rouletteGate(room) {
   const g = room.game;
   if (room.rr) return true;                                   // still waiting
@@ -338,7 +345,7 @@ io.on('connection', (socket) => {
     if (room.players.length < 2) { socket.emit('err', 'Need at least 2 players.'); return; }
     room.started = true;
     clearTimeout(room.botTimer); room.botTimer = null;
-    room.game = E.newGame(room.players.map(p => ({ id: p.id, name: p.name, bot: p.bot })));
+    room.game = E.newGame(room.players.map(p => ({ id: p.id, name: p.name, bot: p.bot }))); assignPersonas(room.game);
     room.game._evOn = true; EV.mark(room.game);
     setCap(room);
     io.to(myRoom).emit('begin', {});
@@ -356,7 +363,7 @@ io.on('connection', (socket) => {
     const room = rooms[myRoom]; if (!room) return;
     // rebuild a fresh game with the same seated players
     clearTimeout(room.botTimer); room.botTimer = null;
-    room.game = E.newGame(room.players.map(p => ({ id: p.id, name: p.name, bot: p.bot })));
+    room.game = E.newGame(room.players.map(p => ({ id: p.id, name: p.name, bot: p.bot }))); assignPersonas(room.game);
     room.game._evOn = true; EV.mark(room.game);
     setCap(room);
     io.to(myRoom).emit('begin', {});
@@ -462,7 +469,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = 'L2.2';
+const VERSION = 'L2.3';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {

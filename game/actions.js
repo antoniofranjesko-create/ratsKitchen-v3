@@ -1116,8 +1116,25 @@ function botTurn(g) {
 
 // ── V5 bot: free actions, then urgent plays, then build-vs-act decision ──────
 const ABILS = ['no_steal', 'no_move', 'alpha_feed', 'breed', 'scavenge', 'feed_grow', 'tax'];
+// Bot personalities (PERSONAS=1, or BOTPERSONA=name to force one): how a person might play.
+//  ratp: chance to take a rat over playing · arm: chance to arm an inspection · food: chance to take Food when short
+//  defend: plays Defend cards early · finish: goes after a stall close to shutting down · triples: chases three of a breed
+//  noise: share of decisions made on a whim
+const PERSONA = {
+  builder: { ratp: .75, arm: .35, food: .5, defend: false, finish: false, triples: true, noise: .06 },
+  bully:   { ratp: .3,  arm: .9,  food: .3, defend: false, finish: true,  triples: false, noise: .08 },
+  turtle:  { ratp: .5,  arm: .4,  food: .8, defend: true,  finish: false, triples: false, noise: .06 },
+  schemer: { ratp: .5,  arm: .6,  food: .5, defend: false, finish: true,  triples: true, noise: .04 },
+};
+function personaOf(p) {
+  if (!process.env.PERSONAS && !process.env.BOTPERSONA && !p.persona) return null;
+  if (!p.persona) { const ks = Object.keys(PERSONA); p.persona = process.env.BOTPERSONA || ks[Math.floor(Math.random() * ks.length)]; }
+  return PERSONA[p.persona] || null;
+}
+const colCount = (rats, c) => rats.filter(x => x.col === c).length;
 function botTurnV5(g, p) {
-  const RATP = (p.seat === 0 && process.env.B0) ? +process.env.B0 : +(process.env.BOTRAT ?? 0.5);
+  const PP = personaOf(p);
+  const RATP = PP ? PP.ratp : (p.seat === 0 && process.env.B0) ? +process.env.B0 : +(process.env.BOTRAT ?? 0.5);
   let guard = 0;
   while (!g.over && p.alive && guard++ < 12) {
     const acts = legalActions(g, p);
@@ -1142,6 +1159,21 @@ function botTurnV5(g, p) {
       if (!choice && lead && E.weight(lead) >= THRESHOLD - 1)
         for (const t of ['poach', 'chilli', 'hotratato', 'exterm', 'mole', 'territorial', 'sched2', 'sched1', 'play_ratato'])
           if (has(t) && (!has(t).targets || has(t).targets.includes(lead.id) || t.startsWith('sched'))) { choice = has(t); break; }
+    }
+    if (!choice && PP) {
+      const nerfed = p.rats.filter(r => r._muzzled || r._dis || r._stink || r._tag || r._chilliBy);
+      const armedRival = opps.some(o => o.armed);
+      if (PP.defend) {
+        if (has('boardup') && (threat > 0 || armedRival) && !p._boardedThisRound) choice = has('boardup');
+        else if (has('deepclean') && nerfed.length >= 1) choice = has('deepclean');
+        else if (has('backdoor') && nerfed.length) { choice = has('backdoor'); choice._own = nerfed[0].id; }
+        else if (has('cat') && p.rats.some(r => !r.shielded)) choice = has('cat');
+      }
+      // a whim: people don't always play the 'best' card
+      if (!choice && Math.random() < PP.noise) {
+        const pool = acts.filter(a => !a.disabled && !['end', 'fire', 'feed', 'breed'].includes(a.type));
+        if (pool.length) choice = pool[Math.floor(Math.random() * pool.length)];
+      }
     }
     if (!choice) {
       const u = p._v5, m = process.env.V5TURN || 'one';
@@ -1223,8 +1255,10 @@ function botTurnV5(g, p) {
         else if (drawOpen) choice = (p.hand.length <= 2 || !want) && has('v5card') ? has('v5card') : (has('v5rat') || has('v5card'));
       } else if (drawOpen && u.total === 0) {
         const needFood = foodTotal(p) < 2 && (p.stars < (p.maxStars || E.STARS) - 1 || p.rats.some(r => ['feed_grow', 'breed', 'feed_draw', 'scavenge', 'alpha_feed'].includes(r.prop)));
-        if (has('v5food') && needFood && Math.random() < 0.5) choice = has('v5food');
+        const playable = acts.filter(a => a.id && !a.disabled).length;
+        if (has('v5food') && needFood && Math.random() < (PP ? PP.food : 0.5)) choice = has('v5food');
         else if (p.hand.length <= 1 && has('v5card')) choice = has('v5card');
+        else if (PP && has('v5card') && playable === 0 && p.hand.filter(c => c.card !== 'food').length <= 3 && (!want || p.rats.length >= 5)) choice = has('v5card');   // nothing to play and kitchen filling: restock the hand
         else if (weak || Math.random() < RATP) choice = (want && has('v5rat')) || has('v5card') || best;
         else choice = best;
       } else if (best && best.type !== 'end') choice = best;   // ad: second play of the other category
@@ -1242,7 +1276,14 @@ function botTurnV5(g, p) {
         const r = kitchen && kitchen.rats.slice().sort((a, b) => (kitchen.id===p.id ? b.heat-a.heat : b.w-a.w))[0];
         ratId = r && r.id;
       } else if (choice.type === 'hotratato') {
-        const r = p.rats.slice().sort((a, b) => (b.heat - a.heat) || (a.w - b.w))[0]; ratId = r && r.id;
+        // dump the biggest liability; a triple-chaser keeps rats of a breed it holds 2+ of
+        const keep = r => (PP && PP.triples && r.col && colCount(p.rats, r.col) >= 2) ? 2 : 0;
+        const r = p.rats.slice().sort((a, b) => ((b.heat - keep(b)) - (a.heat - keep(a))) || (a.w - b.w))[0]; ratId = r && r.id;
+      } else if (choice.type === 'poach' && target) {
+        const t = g.players.find(x => x.id === target);
+        const pool = t ? t.rats.filter(r => !r._g && r.prop !== 'no_steal' && r.prop !== 'no_move' && r.w <= 1) : [];
+        const tri = PP && PP.triples ? pool.find(r => r.col && colCount(p.rats, r.col) === 2) : null;
+        const r = tri || pool.slice().sort((a, b) => (b.w - a.w) || (a.heat - b.heat))[0]; ratId = r && r.id;
       } else { const r = p.rats.slice().sort((a, b) => b.w - a.w)[0]; ratId = r && r.id; }
     }
     apply(g, p, choice, target, ratId);
@@ -1320,7 +1361,7 @@ function botChoose(g, p, acts) {
   // 7. arm an inspection ONLY when a rival is worth inspecting (holds >=2 rats) and
   //    not every turn — keeps the board from being wall-to-wall inspectors.
   const worthInspecting = opps.some(o => o.rats.length >= 2);
-  if (worthInspecting && Math.random() < 0.5) {
+  if (worthInspecting && Math.random() < (p.persona && PERSONA[p.persona] ? PERSONA[p.persona].arm : 0.5)) {
     if (has('sched2')) return has('sched2');
     if (has('sched1')) return has('sched1');
     if (has('mole')) return has('mole');
@@ -1378,6 +1419,17 @@ function botTarget(g, p, act) {
   if (act.type === 'play_ratato' || act.type === 'territorial' || act.type === 'chilli')
     return cands.sort((a, b) => E.weight(b) - E.weight(a))[0].id; // hurt the leader
   if (act.type === 'inherit') return cands.sort((a, b) => a.stars - b.stars)[0].id;   // the weakest stall
+  const PP = p.persona ? PERSONA[p.persona] : null;
+  if (PP && act.type === 'fire' && p.armed) {
+    // aim where it hurts most; a finisher prefers a stall it can shut down
+    const dmg = o => E.heatOf(o, p.armed.cols || []);
+    const sc = o => dmg(o) * 2 + (PP.finish && dmg(o) >= o.stars ? 10 : 0) + (E.weight(o) >= THRESHOLD - 2 ? 3 : 0);
+    return cands.sort((a, b) => sc(b) - sc(a))[0].id;
+  }
+  if (PP && PP.finish && ['mole', 'fight', 'stink'].includes(act.type)) {
+    const low = cands.filter(o => o.stars <= 2);
+    if (low.length) return low.sort((a, b) => a.stars - b.stars)[0].id;
+  }
   if (act.type === 'rattrap') return cands.sort((a, b) => E.weight(b) - E.weight(a))[0].id;
   // steal/inspect: prefer close-to-win, then biggest hoard
   return cands.sort((a, b) => (E.weight(b) - E.weight(a)))[0].id;
