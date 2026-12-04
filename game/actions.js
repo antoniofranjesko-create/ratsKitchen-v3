@@ -1078,6 +1078,7 @@ function endTurn(g) {
 // ── SMART BOT (ported from tuned sim) ────────────────────────────────────────
 function botTurn(g) {
   const p = g.players[g.active];
+  if (process.env.V5 && !g._roll && lookOn(g, p)) return botTurnLook(g, p);
   if (process.env.V5) return botTurnV5(g, p);
   let guard = 0;
   while (!g.over && guard++ < 8) {
@@ -1264,10 +1265,17 @@ function botTurnV5(g, p) {
       } else if (best && best.type !== 'end') choice = best;   // ad: second play of the other category
     }
     if (!choice || choice.type === 'end') break;
+    const tr = resolveTR(g, p, choice, lead, PP);
+    if (!tr) break;
+    apply(g, p, choice, tr.target, tr.ratId);
+  }
+}
+// Who and which rat a chosen card goes at (shared by the plain and the look-ahead bots).
+function resolveTR(g, p, choice, lead, PP) {
     let target = null, ratId = null;
     if (choice.needsTarget) target = botTarget(g, p, choice);
     if (choice.type === 'delivery') target = choice.targets.includes(p.id) ? p.id : (lead && choice.targets.includes(lead.id) ? null : null);
-    if (choice.type === 'delivery' && !target) { break; }
+    if (choice.type === 'delivery' && !target) return null;
     if (choice.needsRat) {
       if (choice._own) { ratId = choice._own; }
       else if (choice._pick) { ratId = choice._pick; target = lead.id; }
@@ -1286,7 +1294,94 @@ function botTurnV5(g, p) {
         const r = tri || pool.slice().sort((a, b) => (b.w - a.w) || (a.heat - b.heat))[0]; ratId = r && r.id;
       } else { const r = p.rats.slice().sort((a, b) => b.w - a.w)[0]; ratId = r && r.id; }
     }
-    apply(g, p, choice, target, ratId);
+    return { target, ratId };
+}
+
+// ── Look-ahead bot (LOOK=1 all bots, LOOKSEAT=n one seat, or persona 'thinker') ──
+// For each card it could play now: copy the game, re-deal what it can't see (rivals'
+// hands, deck order, Market Day order), play the card, finish the turn and a full
+// round with the ordinary bots, and score where it ends up. Best average wins.
+function lookOn(g, p) {
+  if (p.persona === 'thinker') return true;
+  if (process.env.LOOK) return true;
+  return process.env.LOOKSEAT !== undefined && p.seat === +process.env.LOOKSEAT;
+}
+function shuffleIn(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function determinise(c, meId) {
+  const opps = c.players.filter(x => x.id !== meId && x.alive);
+  const pool = c.deck.filter(x => !x.rat || true);
+  const counts = opps.map(o => o.hand.length);
+  opps.forEach(o => { pool.push(...o.hand); o.hand = []; });
+  shuffleIn(pool);
+  opps.forEach((o, i) => { o.hand = pool.splice(0, counts[i]); });
+  c.deck = pool;
+  if (c.marketDeck) shuffleIn(c.marketDeck);
+}
+function evalFor(c, meId) {
+  const me = c.players.find(x => x.id === meId);
+  if (c.over) return c.winner === meId ? 1000 : -1000;
+  if (!me.alive) return -900;
+  const T = THRESHOLD, w = E.weight(me);
+  const opps = E.opponents(c, me);
+  const maxOpp = Math.max(0, ...opps.map(o => E.weight(o)));
+  const cols = {}; me.rats.forEach(r => { if (r.col) cols[r.col] = (cols[r.col] || 0) + 1; });
+  const trip = Object.values(cols).filter(n => n >= 3).length;
+  let v = 0;
+  v += 12 * Math.min(w, T) + (w >= T && c.players[c.active] === me ? 400 : 0);
+  v += 7 * me.stars - (me.stars <= 1 ? 15 : 0);
+  v += 1.5 * Math.min(me.hand.length, 6) + 1.5 * Math.min(foodTotal(me), 4) + 5 * trip;
+  v -= 0.8 * E.heatOf(me, ['red', 'blue', 'green', 'yellow', 'purple'].concat(Object.keys(cols)).filter((x, i, a) => a.indexOf(x) === i)) * 0;
+  v -= 6 * maxOpp + (maxOpp >= T ? 120 : maxOpp >= T - 1 ? 30 : 0);
+  v -= 2 * opps.reduce((s, o) => s + o.stars, 0) / Math.max(1, opps.length);
+  v += 25 * (c.players.length - c.players.filter(x => x.alive).length);
+  return v;
+}
+function rollout(g, p, cand, lead) {
+  const c = structuredClone(g); c._roll = true; c._evOn = false; c.log = [];
+  determinise(c, p.id);
+  const cp = c.players.find(x => x.id === p.id);
+  if (cand) {
+    const ch = { ...cand };
+    const cl = c.players.find(x => x.id === (lead && lead.id));
+    const tr = resolveTR(c, cp, ch, cl, cp.persona ? PERSONA[cp.persona] : null);
+    if (!tr) return null;
+    try { apply(c, cp, ch, tr.target, tr.ratId); } catch (e) { return null; }
+    if (!c.over && cp.alive) botTurnV5(c, cp);
+  }
+  if (!c.over) endTurn(c);
+  let steps = 0;
+  while (!c.over && c.players[c.active].id !== p.id && steps++ < c.players.length + 2) {
+    startTurn(c); if (c.over) break;
+    if (c.players[c.active].id === p.id) break;
+    botTurn(c); if (c.over) break; endTurn(c);
+  }
+  return evalFor(c, p.id);
+}
+function botTurnLook(g, p) {
+  const K = +(process.env.LOOKN || 8);
+  let guard = 0;
+  while (!g.over && p.alive && guard++ < 12) {
+    const acts = legalActions(g, p).filter(a => !a.disabled);
+    const lead = E.opponents(g, p).slice().sort((a, b) => E.weight(b) - E.weight(a))[0];
+    const seen = new Set(), cands = [null];   // null = stop here and end the turn
+    for (const a of acts) {
+      if (a.type === 'end') continue;
+      const key = a.type + ':' + (a.feed || '') + ':' + (a.card || a.cardId || a.id || '');
+      if (seen.has(key)) continue; seen.add(key); cands.push(a);
+    }
+    if (cands.length === 1) break;
+    let best = null, bestV = -Infinity;
+    for (const cand of cands) {
+      let tot = 0, n = 0;
+      for (let k = 0; k < K; k++) { const v = rollout(g, p, cand, lead); if (v === null) { n = 0; break; } tot += v; n++; }
+      if (!n) continue;
+      const v = tot / n;
+      if (v > bestV) { bestV = v; best = cand; }
+    }
+    if (!best) break;
+    const tr = resolveTR(g, p, best, lead, p.persona ? PERSONA[p.persona] : null);
+    if (!tr) break;
+    apply(g, p, best, tr.target, tr.ratId);
   }
 }
 

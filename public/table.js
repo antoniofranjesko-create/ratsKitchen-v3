@@ -115,6 +115,7 @@ const nm = () => { const v = $('name').value.trim(); store.set('rk_name', v); re
 $('btnCreate').onclick = () => socket.emit('create', { name: nm(), token: TOKEN });
 $('btnJoin').onclick = () => socket.emit('join', { code: $('code').value.trim().toUpperCase(), name: nm(), token: TOKEN });
 $('btnBot').onclick = () => socket.emit('addBot');
+$('btnBotHard').onclick = () => socket.emit('addBot', 'hard');
 $('btnStart').onclick = () => socket.emit('start');
 $('btnLobbyLeave').onclick = () => leaveTable();
 $('btnCopy').onclick = async () => {

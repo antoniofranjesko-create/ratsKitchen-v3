@@ -144,6 +144,8 @@ function assignPersonas(g) {
   if (process.env.PERSONAS === '0') return;
   const ks = ['builder', 'bully', 'turtle', 'schemer'].sort(() => Math.random() - 0.5);
   g.players.filter(p => p.bot).forEach((p, i) => { p.persona = ks[i % ks.length]; });
+  // a clever bot thinks a round ahead (look-ahead); its persona is only used inside its rollouts
+  g.players.forEach(p => { const rp = (g._room || []).find(x => x.id === p.id); if (rp && rp.hard) p.persona = 'thinker'; });
 }
 function rouletteGate(room) {
   const g = room.game;
@@ -333,10 +335,11 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('addBot', () => {
+  socket.on('addBot', (lvl) => {
     const room = rooms[myRoom]; if (!room || room.started) return;
     if (room.players.length >= 8) return;
-    room.players.push({ id: E.rid(), name: 'Bot ' + room.players.length, bot: true, socket: null });
+    const hard = lvl === 'hard';
+    room.players.push({ id: E.rid(), name: (hard ? 'Clever bot ' : 'Bot ') + room.players.length, bot: true, hard, socket: null });
     io.to(myRoom).emit('room', { code: myRoom, players: room.players.map(p => ({ id: p.id, name: p.name, bot: p.bot })) });
   });
 
@@ -345,7 +348,7 @@ io.on('connection', (socket) => {
     if (room.players.length < 2) { socket.emit('err', 'Need at least 2 players.'); return; }
     room.started = true;
     clearTimeout(room.botTimer); room.botTimer = null;
-    room.game = E.newGame(room.players.map(p => ({ id: p.id, name: p.name, bot: p.bot }))); assignPersonas(room.game);
+    room.game = E.newGame(room.players.map(p => ({ id: p.id, name: p.name, bot: p.bot }))); room.game._room = room.players.map(p => ({ id: p.id, hard: !!p.hard })); assignPersonas(room.game);
     room.game._evOn = true; EV.mark(room.game);
     setCap(room);
     io.to(myRoom).emit('begin', {});
@@ -363,7 +366,7 @@ io.on('connection', (socket) => {
     const room = rooms[myRoom]; if (!room) return;
     // rebuild a fresh game with the same seated players
     clearTimeout(room.botTimer); room.botTimer = null;
-    room.game = E.newGame(room.players.map(p => ({ id: p.id, name: p.name, bot: p.bot }))); assignPersonas(room.game);
+    room.game = E.newGame(room.players.map(p => ({ id: p.id, name: p.name, bot: p.bot }))); room.game._room = room.players.map(p => ({ id: p.id, hard: !!p.hard })); assignPersonas(room.game);
     room.game._evOn = true; EV.mark(room.game);
     setCap(room);
     io.to(myRoom).emit('begin', {});
