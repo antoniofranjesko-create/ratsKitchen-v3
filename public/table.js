@@ -101,7 +101,7 @@ function marks(r) {
 }
 function ratHTML(r, cls = '') {
   const mk = marks(r);
-  return `<div class="rat ${cls}" data-rid="${esc(r.id || '')}" title="${esc(r.name)} · ${breedName(r.col)}">
+  return `<div class="rat ${cls}" data-rid="${esc(r.id || '')}"${HOVER ? '' : ` title="${esc(r.name)} · ${breedName(r.col)}"`}>
     <div class="ra">${ratArt(r)}</div><span class="w">${r.w}</span><span class="h">${r.heat}</span>
     ${mk.length ? `<div class="mk">${mk.join('')}</div>` : ''}<div class="rb">${bsym(r.col)}${esc((r.name || '').replace(/ Rat$/, ''))}</div></div>`;
 }
@@ -270,6 +270,7 @@ function placesUsed(rats) {
 }
 function cardActs(c) { return (S.yourActions || []).filter(a => a.id === c.id && !a.disabled); }
 function renderHand() {
+  unpeek();
   const p = me(), box = $('hand');
   const hand = (p && p.hand) || [];
   if (!hand.length) { box.innerHTML = '<div class="empty">No cards in hand</div>'; return; }
@@ -283,8 +284,38 @@ function renderHand() {
     const x = -span / 2 + i * step - cw / 2, y = Math.abs(off) * Math.abs(off) * (n > 6 ? 0.9 : 2.2) + 4;
     el.style.transform = `translate(${x}px,${y}px) rotate(${rot}deg)`;
     el.style.zIndex = i + 1;
-    el.onclick = () => openCard(hand[i]);
+    el.onclick = () => { unpeek(); openCard(hand[i]); };
+    if (HOVER) {
+      const base = el.style.transform;
+      el.onmouseenter = () => { el.style.transform = `translate(${x}px,${y - 22}px) rotate(0deg) scale(1.12)`; el.style.zIndex = 200; peek(cardHTML(hand[i], 'lg'), el); };
+      el.onmouseleave = () => { el.style.transform = base; el.style.zIndex = i + 1; unpeek(); };
+    }
   });
+}
+// ---------- hover to read (mouse only; phones keep tap-to-zoom) ----------
+const HOVER = !!(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches);
+let PEEK = null;
+function peek(html, el) {
+  if (!PEEK) { PEEK = document.createElement('div'); PEEK.className = 'peek'; document.body.appendChild(PEEK); }
+  PEEK.innerHTML = html; PEEK.style.display = 'block';
+  const r = el.getBoundingClientRect(), pw = PEEK.offsetWidth, ph = PEEK.offsetHeight, vw = innerWidth, vh = innerHeight, g = 12;
+  let left = r.left + r.width / 2 - pw / 2, top = r.top - ph - g;                 // above (hand cards)
+  if (top < 8) { top = r.top + r.height / 2 - ph / 2; left = r.right + g; if (left + pw > vw - 8) left = r.left - pw - g; }   // else beside
+  PEEK.style.left = Math.max(8, Math.min(vw - pw - 8, left)) + 'px';
+  PEEK.style.top = Math.max(8, Math.min(vh - ph - 8, top)) + 'px';
+}
+function unpeek() { if (PEEK) PEEK.style.display = 'none'; }
+function ratById(id) { for (const p of (S && S.players) || []) for (const r of p.rats || []) if (r.id === id) return r; return null; }
+if (HOVER) {
+  document.addEventListener('mouseover', e => {
+    if (e.target.closest('.hand, .peek, .sheet')) return;
+    const rt = e.target.closest('.rat[data-rid]');
+    if (rt) { const r = ratById(rt.dataset.rid); if (r) return peek(`<div class="ratinfo">${ratHTML(r, 'big')}<div>${ratText(r)}</div></div>`, rt); }
+    const dy = e.target.closest('#dayTop .card');
+    if (dy && S && S.market) { const m = S.market; return peek(`<div class="card s-day lg"><div class="bd">Market Day</div><div class="tt">${esc(m.name)}</div><div class="ar">${ART.days[m.event] || ''}</div><div class="tx">${DAY[m.event] || esc(m.desc)}</div></div>`, dy); }
+    if (!e.target.closest('.hand')) unpeek();
+  });
+  document.addEventListener('mousedown', unpeek);
 }
 function freeActs() { return (S.yourActions || []).filter(a => !a.id); }
 function renderBar() {

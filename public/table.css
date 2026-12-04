@@ -285,3 +285,10 @@ input{width:100%;min-height:44px;border-radius:10px;border:1px solid #4a3a2c;bac
   .table{margin:0 40px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* hover-to-read popup (mouse only) */
+.peek{position:fixed;z-index:900;display:none;pointer-events:none;filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))}
+.peek .card.lg{--cw:250px;animation:pop .16s cubic-bezier(.2,.9,.3,1.2)}
+.peek .card.lg .ar{height:120px}
+.peek .ratinfo{margin:0;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;padding:12px;width:300px;animation:pop .16s cubic-bezier(.2,.9,.3,1.2)}
+.peek .ratinfo h3{margin:0 0 4px}.peek .ratinfo p{margin:0 0 6px;font-size:13px;line-height:1.35}
