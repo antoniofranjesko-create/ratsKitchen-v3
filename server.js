@@ -53,6 +53,8 @@ function project(g, viewerId, room) {
     turn: g.turn, threshold: E.THRESHOLD, maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
     lastPlayed: g.lastPlayed || null,
     events: EV.forViewer((g._ev || []).slice(-40), viewerId),
+    speed: (room && room.speed) || 0.5,
+    roulette: room && room.rr ? { waiting: [...room.rr.need], until: room.rr.until } : null,
     evSeq: g._evSeq || 0,
     awaitingStep: (() => {
       // a step is available when the game isn't over, it's a bot's turn coming up,
@@ -111,6 +113,7 @@ function project(g, viewerId, room) {
       const p = g.players.find(x => x.id === viewerId);
       if (!p || !p.alive || g.over) return [];
       if (g.players[g.active].id !== viewerId) return [];
+      if ((room && room.rr) || !p._v5) return [];   // turn not started yet (e.g. waiting on Russian Roulette picks)
       return A.legalActions(g, p).map(a => ({
         type: a.type, id: a.id, label: a.label, disabled: !!a.disabled,   // hint-only entries (e.g. inspection not ready) render as text, not buttons
         needsTarget: !!a.needsTarget, needsRat: !!a.needsRat, needsColour: a.needsColour || 0,
@@ -131,12 +134,31 @@ function broadcast(room) {
 // advance any bot turns until it's a human's turn or game over
 // Advance the game to the next actor. If it's a HUMAN, start their turn and wait.
 // If it's a BOT, start+play+end its turn, then STOP and wait for the human to step.
+// Russian Roulette asks every person which card to put in before it resolves.
+// The Market Day pile is face-down to players, but the server can see that the next
+// flip is Russian Roulette and collects the picks first (bots and late players: random).
+const ROULETTE_WAIT_MS = 30000;
+function rouletteGate(room) {
+  const g = room.game;
+  if (room.rr) return true;                                   // still waiting
+  if ((g._roundCounter || 0) > 0 || !g.marketDeck || !g.marketDeck.length) return false;
+  const next = g.marketDeck[g.marketDeck.length - 1];
+  if (!next || next.event !== 'roulette' || g._rrAsked === g._round) return false;
+  const need = g.players.filter(p => p.alive && !p.bot && p.hand.length && room.players.some(rp => rp.id === p.id && rp.connected));
+  g._rrAsked = g._round;
+  if (!need.length) return false;
+  room.rr = { need: new Set(need.map(p => p.id)), until: Date.now() + ROULETTE_WAIT_MS };
+  room.rr.timer = setTimeout(() => { if (room.rr) { room.rr = null; advance(room); } }, ROULETTE_WAIT_MS);
+  broadcast(room);
+  return true;
+}
 function advance(room) {
   const g = room.game; if (!g) return;
   clearTimeout(room.botTimer); room.botTimer = null;
   let guard = 0;
   while (!g.over && guard++ < 5000) {
     const actor = g.players[g.active];
+    if (rouletteGate(room)) return;
     A.startTurn(g);
     if (g.over) break;
     if (!actor.bot) { broadcast(room); return; }   // human's turn — wait for input
@@ -149,6 +171,7 @@ function advance(room) {
     // before we hand control back — otherwise they get no draw, stale flags, and
     // their armed inspection never becomes ready to fire.
     if (!g.players[g.active].bot) {
+      if (rouletteGate(room)) return;
       A.startTurn(g);
       broadcast(room);
       return;
@@ -176,7 +199,8 @@ function scheduleBot(room) {
     const waited = Date.now() - t0;
     const watching = room.players.filter(p => !p.bot && p.connected && p.socket && p.animated);
     const caughtUp = watching.every(p => (p.idleSeq || 0) >= seq);
-    if (waited >= BOT_MAX_WAIT_MS || (waited >= BOT_DELAY_MS && caughtUp)) { advance(room); return; }
+    const sp = room.speed || 0.5;
+    if (waited >= BOT_MAX_WAIT_MS / Math.min(1, sp) || (waited >= BOT_DELAY_MS / sp && caughtUp)) { advance(room); return; }
     room.botTimer = setTimeout(tick, 150);
   };
   room.botTimer = setTimeout(tick, Math.min(BOT_DELAY_MS, 400));
@@ -383,6 +407,22 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('roulettePick', ({ cardId } = {}) => {
+    const room = rooms[myRoom]; if (!room || !room.rr || !room.game) return;
+    const gp = room.game.players.find(p => p.id === myId); if (!gp) return;
+    if (!gp.hand.some(c => c.id === cardId)) return;
+    gp._rrPick = cardId; room.rr.need.delete(myId);
+    if (!room.rr.need.size) { clearTimeout(room.rr.timer); room.rr = null; advance(room); }
+    else broadcast(room);
+  });
+
+  // bot speed for the whole table: 0.2×, 0.5×, 1× or 2×
+  socket.on('setSpeed', ({ speed } = {}) => {
+    const room = rooms[myRoom]; if (!room) return;
+    const v = +speed; if (![0.2, 0.5, 1, 2].includes(v)) return;
+    room.speed = v; if (room.game) broadcast(room); else emitRoom(room);
+  });
+
   // the table client has finished animating up to this event
   socket.on('idle', ({ seq } = {}) => {
     const room = rooms[myRoom]; if (!room) return;
@@ -422,7 +462,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = 'L2.0';
+const VERSION = 'L2.1';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {

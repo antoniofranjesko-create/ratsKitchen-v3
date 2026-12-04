@@ -225,7 +225,14 @@ function flipMarketDay(g) {
     case 'roulette': {
       const a = alive();
       const pool = [];
-      for (const q of a) { if (q.hand.length) { const i = Math.floor(Math.random() * q.hand.length); pool.push(q.hand.splice(i, 1)[0]); } }
+      for (const q of a) {
+        if (!q.hand.length) continue;
+        // a player's own choice (online prompt) if they made one, else a random card
+        let i = q._rrPick ? q.hand.findIndex(c => c.id === q._rrPick) : -1;
+        if (i < 0) i = Math.floor(Math.random() * q.hand.length);
+        pool.push(q.hand.splice(i, 1)[0]);
+      }
+      for (const q of a) q._rrPick = null;
       const mole = { id: E.rid(), card: 'mole', _rr: true };
       pool.push(mole);
       E.shuffle(pool);

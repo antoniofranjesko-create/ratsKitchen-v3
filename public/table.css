@@ -67,6 +67,8 @@ input{width:100%;min-height:44px;border-radius:10px;border:1px solid #4a3a2c;bac
 .mdchip .t{font-size:12px;line-height:1.15;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .mdchip .t small{display:block;color:var(--dim);font-size:10px}
 .round{margin-left:auto;font:400 18px/1 var(--display);letter-spacing:1px;color:var(--dim)}
+.speed{min-width:52px;min-height:36px;padding:4px 10px;border-radius:18px;background:#2c221c;border:1px solid #4a3a2c;font:400 17px/1 var(--display);letter-spacing:.5px;color:var(--lamp)}
+.speed small{font-family:var(--body);font-size:9px;color:var(--dim);display:block;letter-spacing:0}
 .iconbtn{width:44px;height:44px;display:grid;place-content:center;gap:4px;border-radius:10px}
 .iconbtn span{display:block;width:20px;height:2px;background:var(--bone);border-radius:2px}
 
@@ -142,6 +144,12 @@ input{width:100%;min-height:44px;border-radius:10px;border:1px solid #4a3a2c;bac
   font-size:13px;line-height:1.3;padding:7px 12px;border-radius:12px;background:rgba(22,17,14,.9);border:1px solid #4a3a2c;opacity:0;transition:opacity .25s}
 .banner.on{opacity:1}
 .banner .who{color:var(--lamp);font-weight:600}
+.banner .res{display:block;margin-top:3px;color:#cfe2d9;font-size:12.5px}
+.banner .res:empty{display:none}
+.rr .hint{color:var(--dim);font-size:13px;margin:4px 0 12px}
+.rr .cards{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.rr .cards .card{cursor:pointer}
+.rr .cards .card.sel{outline:3px solid var(--lamp);outline-offset:2px}
 
 /* ---------- my stall ---------- */
 .mine{position:relative;margin:0 8px;padding:13px 10px 8px;border-radius:12px;background:var(--wood2);border:1px solid #47301f}

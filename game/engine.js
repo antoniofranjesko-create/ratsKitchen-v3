@@ -30,7 +30,7 @@ const RATS = {
   scav:   { name: 'Scavenger Rat', w: 1, heat: 1, prop: 'scavenge', col: true, desc: 'FEED 1 Food: take a card from a shut-down stall.' },
   hog:    { name: 'Hog Rat',    w: 1, heat: 1, prop: 'feed_grow',   col: true,  desc: 'FEED 1 Food: tuck it under — +1 weight (max 3). The food stays with the rat.' },
   breeder:{ name: 'Breeder Rat',w: 1, heat: 1, prop: 'breed',       col: true,  desc: 'FREE, once per turn: take any rat from the alley.' },
-  ratato: { name: 'Ratato Rat', w: 0, heat: 1, prop: null,        col: true,  desc: 'Weight 0, heat 1. Drawn straight into YOUR kitchen — worthless stock that still draws the inspector eye.' },
+  ratato: { name: 'Ratato', w: 0, heat: 1, prop: null,        col: true,  desc: 'Weight 0, heat 1. Drawn straight into YOUR kitchen — worthless stock that still draws the inspector eye.' },
   hotrat: { name: 'Hot Ratato', w: 0, heat: 1, prop: 'sabotage',  col: true,  desc: 'Weight 0, heat 1. Held in hand, then thrown into a RIVAL kitchen — all heat, no value. Never your own.' },
 };
 
@@ -362,7 +362,7 @@ function newGame(playerDefs) {
     // Separate pool. One card flipped at the START of each round, applies that
     // round, then discards. 6 events, 1 copy each, cycling deck (reshuffled
     // when empty). g.market holds the currently-active round modifier.
-    marketDeck: shuffle(buildMarketDeck()),
+    marketDeck: (() => { const d = shuffle(buildMarketDeck()); const t = process.env.MDTOP && d.findIndex(m => m.event === process.env.MDTOP); if (t >= 0 && t !== false) d.push(d.splice(t, 1)[0]); return d; })(),   // MDTOP: test lever, first Market Day
     marketDiscard: [],
     market: null,        // { event, ... } — the active round's modifier
     _roundCounter: 0,    // counts down alive-players; 0 → flip next market day

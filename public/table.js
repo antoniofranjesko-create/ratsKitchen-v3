@@ -8,6 +8,8 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { ret
 const TOKEN = (() => { let t = store.get('rk_token'); if (!t) { t = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('rk_token', t); } return t; })();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SPEEDS = [0.2, 0.5, 1, 2];
+const animMul = () => { const v = (S && S.speed) || 0.5; return v >= 1 ? 1 / v : Math.min(3, 1 / v); };
 
 let YOU = null, S = null, NEXT = null, lastSeq = null, LOBBY = null;
 let MODE = null;          // targeting: {kind:'target'|'myrat', act, then, msg, eligible}
@@ -148,12 +150,33 @@ function render() {
   if (!S) return;
   renderTop(); renderSeats(); renderCentre(); renderMine(); renderHand(); renderBar();
   if (S.over) showWinner();
+  else showRoulette();
+}
+let rrOpen = false;
+function showRoulette() {
+  const rr = S.roulette, mine = rr && rr.waiting.includes(YOU);
+  if (!mine) { if (rrOpen) { rrOpen = false; closeOverlay(); } return; }
+  if (rrOpen) return;
+  rrOpen = true;
+  const hand = (me() || {}).hand || [];
+  showOverlay(`<div class="sheet rr" role="dialog"><h2>Russian Roulette</h2>
+    <p class="hint">Market Day is Russian Roulette. Pick one card to put in. Everyone's cards and the spare Mole are shuffled and one card is dealt back to each player; whoever gets the Mole loses 1 star.</p>
+    <div class="cards">${hand.map(c => cardHTML(c)).join('')}</div>
+    <p class="small" style="margin-top:10px">If you don't pick within 30 seconds, a random card goes in.</p></div>`, ov => {
+    ov.onclick = null;
+    ov.querySelectorAll('.cards .card').forEach(el => el.onclick = () => {
+      el.classList.add('sel'); socket.emit('roulettePick', { cardId: el.dataset.cid });
+      ov.querySelector('.hint').textContent = 'Card in. Waiting for the others…';
+    });
+  });
 }
 function renderTop() {
   const m = S.market;
   $('mdChip').innerHTML = m ? `<span class="mdart">${ART.days[m.event] || ''}</span><span class="t">${esc(m.name)}<small>Market Day · tap to read</small></span>` : '<span class="t">No Market Day yet</span>';
   $('roundTxt').textContent = 'Round ' + (S.round || 1);
+  $('speedBtn').innerHTML = `${S.speed || 0.5}×<small>bots</small>`;
 }
+$('speedBtn').onclick = () => { const v = (S && S.speed) || 0.5; socket.emit('setSpeed', { speed: SPEEDS[(SPEEDS.indexOf(v) + 1) % SPEEDS.length] }); };
 function rivals() {
   const i = S.players.findIndex(p => p.id === YOU);
   const list = i < 0 ? S.players.slice() : S.players.slice(i + 1).concat(S.players.slice(0, i));
@@ -262,6 +285,10 @@ function renderBar() {
     return;
   }
   if (S.over) { bar.innerHTML = '<div class="msg">Game over.</div>'; return; }
+  if (S.roulette) {
+    bar.innerHTML = `<div class="msg"><b>Russian Roulette:</b> waiting for ${S.roulette.waiting.map(id => id === YOU ? "you" : esc(nameOf(id))).join(', ')} to put a card in.</div>`;
+    return;
+  }
   if (!myTurn()) {
     const a = P(S.active);
     bar.innerHTML = `<div class="msg">${a ? `<b>${esc(a.name)}</b> is playing.` : ''} Grease the Palm and Wok Block play for you automatically.</div>
@@ -425,10 +452,12 @@ $('pileDiscard').onclick = () => { const d = (S.lastDiscards || []).slice(-1)[0]
 $('menuBtn').onclick = () => {
   showSheet(`<h2>Menu</h2><div class="menu">
     <button class="btn" id="mRules">How a turn works</button><button class="btn" id="mLog">Table log</button>
+    <button class="btn" id="mSpeed">Bot speed: ${S.speed || 0.5}× (tap to change)</button>
     <button class="btn" id="mStep">${S.stepMode ? 'Bots: wait for Next player' : 'Bots: play on their own'}</button>
     <a class="btn" href="/classic.html">Classic view</a><button class="btn" id="mLeave">Leave table</button></div>`, sh => {
     sh.querySelector('#mRules').onclick = showRules;
     sh.querySelector('#mLog').onclick = showLog;
+    sh.querySelector('#mSpeed').onclick = () => { $('speedBtn').click(); closeOverlay(); };
     sh.querySelector('#mStep').onclick = () => { socket.emit('setStep', { on: !S.stepMode }); closeOverlay(); };
     const lv = sh.querySelector('#mLeave'); lv.onclick = () => { if (lv.dataset.sure) return leaveTable(); lv.dataset.sure = 1; lv.textContent = 'Tap again to leave'; };
   });
@@ -501,7 +530,7 @@ function cardRect() { const c = document.querySelector('#hand .card') || documen
 function centreStage() { const t = $('table').getBoundingClientRect(), c = cardRect(); return { left: t.left + t.width / 2 - c.w * .75, top: t.top + t.height * .28 - c.h * .75, width: c.w * 1.5, height: c.h * 1.5 }; }
 let bannerTimer = null;
 function banner(html, ms) {
-  const b = $('banner'); b.innerHTML = html; b.classList.add('on');
+  const b = $('banner'); b.innerHTML = `<span class="act">${html}</span><span class="res"></span>`; b.classList.add('on');
   clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.classList.remove('on'), ms || 2600);
 }
 function floatAt(r, text, cls) {
@@ -509,12 +538,36 @@ function floatAt(r, text, cls) {
   f.style.left = (r.left + r.width / 2 - 20) + 'px'; f.style.top = (r.top + r.height / 3) + 'px';
   f.animate([{ transform: 'translateY(0) scale(.6)', opacity: 0 }, { transform: 'translateY(-14px) scale(1.15)', opacity: 1, offset: .25 }, { transform: 'translateY(-44px) scale(1)', opacity: 0 }], { duration: 1400, easing: 'ease-out' }).finished.then(() => f.remove());
 }
-const vb = (id, v) => id === YOU ? v.replace(/s$/, '').replace(/^take$/, 'take').replace(/^draw$/, 'draw') : v;
+const vb = (id, v) => id === YOU ? ({ loses: 'lose', gains: 'gain', gets: 'get', takes: 'take', draws: 'draw', feeds: 'feed', fires: 'fire', arms: 'arm', plays: 'play' }[v] || v) : v;
+function ratName(rid) {
+  for (const p of (S && S.players) || []) { const r = p.rats.find(x => x.id === rid); if (r) return { name: r.name, owner: p.id }; }
+  return null;
+}
+const ratLabel = r => esc((r && r.name) || 'rat');
+const an = w => (/^[aeiou]/i.test(String(w).replace(/<[^>]+>/g, '')) ? 'an ' : 'a ') + w;
+// The result line under a play: what actually moved, in words.
+function results(e) {
+  const out = [];
+  for (const m of e.moves) {
+    if (m.t === 'rat') {
+      const n = ratLabel(m.rat), f = m.from, t = m.to;
+      if (f === 'ratdeck' && t.startsWith('k:')) out.push(`${who(t.slice(2))} ${vb(t.slice(2), 'gets')} ${an(n)} from the rat deck`);
+      else if (t === 'ratdeck' && f.startsWith('k:')) out.push(`${whose(f.slice(2))} ${n} goes back into the rat deck`);
+      else if (f.startsWith('k:') && t.startsWith('k:')) out.push(`${n} moves from ${whoL(f.slice(2))} to ${whoL(t.slice(2))}`);
+    } else if (m.t === 'card' && m.from.startsWith('h:') && m.to.startsWith('h:') && e.k === 'play') {
+      out.push(`${who(m.to.slice(2))} ${vb(m.to.slice(2), 'takes')} a card from ${whoL(m.from.slice(2))}`);
+    } else if (m.t === 'stars') {
+      out.push(`${who(m.pid)} ${m.d < 0 ? vb(m.pid, 'loses') + ' ' + -m.d : vb(m.pid, 'gains') + ' ' + m.d} star${Math.abs(m.d) === 1 ? '' : 's'}`);
+    }
+  }
+  return out;
+}
+const whoL = id => id === YOU ? '<span class="who">you</span>' : who(id);
 const who = id => `<span class="who">${esc(nameOf(id))}</span>`;
 const whose = id => id === YOU ? '<span class="who">Your</span>' : `<span class="who">${esc(nameOf(id))}'s</span>`;
 const whose_ = id => id === YOU ? '<span class="who">your</span>' : `<span class="who">${esc(nameOf(id))}'s</span>`;
 function describe(e) {
-  const k = e.key, t = e.target && e.target !== e.by ? ` on ${who(e.target)}` : '';
+  const k = e.key, t = e.target && e.target !== e.by ? ` on ${whoL(e.target)}` : '';
   const greased = e.moves.some(m => m.t === 'card' && m.key === 'grease' && e.target && m.from === 'h:' + e.target);
   switch (e.k) {
     case 'play': {
@@ -523,9 +576,11 @@ function describe(e) {
       if (e.type === 'v5food') return `${who(e.by)} ${vb(e.by,'takes')} 1 Food`;
       if (e.type === 'feed') return `${who(e.by)} ${vb(e.by,'feeds')} a rat`;
       if (e.type === 'end') return null;
-      if (e.type === 'fire') return `${who(e.by)} ${vb(e.by,'fires')} an inspection at ${who(e.target)}${greased ? ': Grease the Palm cancels it' : ''}`;
+      if (e.type === 'fire') return `${who(e.by)} ${vb(e.by,'fires')} an inspection at ${whoL(e.target)}${greased ? ': Grease the Palm cancels it' : ''}`;
       if (e.type === 'sched1' || e.type === 'sched2') return `${who(e.by)} ${vb(e.by,'arms')} a Scheduled Inspection`;
-      return `${who(e.by)} ${vb(e.by,'plays')} <b>${esc(title(k || e.type))}</b>${t}${greased ? ': Grease the Palm cancels it' : ''}`;
+      const tr = e.ratId ? ratName(e.ratId) : null;
+      const on = tr && e.target && tr.owner === e.target ? ` on ${whose_(e.target)} ${esc(tr.name)}` : t;
+      return `${who(e.by)} ${vb(e.by,'plays')} <b>${esc(title(k || e.type))}</b>${on}${greased ? ': Grease the Palm cancels it' : ''}`;
     }
     case 'wok': return `${whose(e.target)} Wok Block stops ${whose_(e.by)} <b>${esc(title(e.key || e.type))}</b>`;
     case 'market': { const m = e.moves.find(x => x.t === 'market'); return m ? `Market Day: <b>${esc(m.name)}</b>` : null; }
@@ -536,7 +591,7 @@ function describe(e) {
 }
 async function animateEvent(e, backlog) {
   if (!S) return;
-  const sp = backlog > 6 ? .35 : backlog > 2 ? .6 : 1, D = ms => Math.round(ms * sp);
+  const sp = (backlog > 6 ? .35 : backlog > 2 ? .6 : 1) * animMul(), D = ms => Math.round(ms * sp);
   const txt = describe(e); if (txt) banner(txt, D(2600));
   const jobs = [];
   // a turn starting: light the seat
@@ -588,6 +643,10 @@ async function animateEvent(e, backlog) {
     jobs.push(fly(n, src, m.to === 'ratdeck' ? rectOf('ratdeck') : rectOf(m.to), D(600), { lift: true }).then(() => n.remove()));
   }
   await Promise.all(jobs);
+  // the result line: what moved, in words
+  const res = results(e);
+  if (res.length && $('banner').classList.contains('on') && txt) { $('banner').querySelector('.res').innerHTML = res.join(' · '); clearTimeout(bannerTimer); bannerTimer = setTimeout(() => $('banner').classList.remove('on'), D(2600)); await sleep(D(900)); }
+  else if (res.length && !txt && e.moves.some(m => m.t === 'rat')) { banner(res.join(' · '), D(2200)); await sleep(D(700)); }
   // stars lost or won, and stalls shutting down
   for (const m of e.moves.filter(m => m.t === 'stars' || m.t === 'out')) {
     const seat = m.pid === YOU ? $('mine') : document.querySelector(`#seats [data-pid="${m.pid}"]`);
