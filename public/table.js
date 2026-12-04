@@ -114,6 +114,7 @@ $('name').value = store.get('rk_name') || '';
 const nm = () => { const v = $('name').value.trim(); store.set('rk_name', v); return v; };
 $('btnCreate').onclick = () => socket.emit('create', { name: nm(), token: TOKEN });
 $('btnJoin').onclick = () => socket.emit('join', { code: $('code').value.trim().toUpperCase(), name: nm(), token: TOKEN });
+$('roundTxt').onclick = () => { if (S) showLog(); }; $('roundTxt').title = 'Table log';
 $('btnBot').onclick = () => socket.emit('addBot');
 $('btnBotHard').onclick = () => socket.emit('addBot', 'hard');
 $('btnStart').onclick = () => socket.emit('start');
@@ -474,7 +475,9 @@ function showKitchen(pid) {
     <p>${p.stars} of ${p.maxStars || S.maxStars} stars · weight ${p.weight}/${S.threshold} · heat ${p.heat} · ${p.handCount} cards in hand${S.kcap ? ` · ${placesUsed(p.rats)}/${S.kcap} places` : ''}</p>
     ${p.armed ? `<p>Inspector ${p.armed.ready ? 'ready to fire' : 'arming'}.</p>` : ''}${fl}
     <h3>Rats</h3><div class="ratgrid">${p.rats.map(r => ratHTML(r, 'big')).join('') || '<p class="small">No rats.</p>'}</div><div id="ratDesc"></div>
+    <div class="menu"><button class="btn small" id="bKLog">Kitchen log</button></div>
     ${(!p.bot && p.connected === false && p.alive) ? '<div class="menu"><button class="btn" id="bBotify">Hand this seat to a bot</button></div>' : ''}`, sh => {
+    sh.querySelector('#bKLog').onclick = () => showLog(pid);
     sh.querySelectorAll('.rat').forEach(e => e.onclick = () => { const r = p.rats.find(x => x.id === e.dataset.rid); sh.querySelector('#ratDesc').innerHTML = ratText(r); });
     const b = sh.querySelector('#bBotify'); if (b) b.onclick = () => { socket.emit('botify', { playerId: pid }); closeOverlay(); };
   });
@@ -513,14 +516,21 @@ function showRules() {
     <h3>Winning</h3><p>Start your turn with ${S.threshold} rat weight to be Rat King, or be the last stall standing. <b>Healing: 1 Food restores 1 star</b> (counts as playing cards; never above your starting stars). Last Resort also wins stars back.</p>
     <h3>Reactions</h3><p>Grease the Palm cancels an inspection aimed at you; Wok Block cancels any other attack. They play for you automatically.</p>`);
 }
-function showLog() {
-  const lines = (S.log || []).map(l => {
+function showLog(only) {
+  const names = (S.players || []).map(p => ({ id: p.id, name: p.name }));
+  const who = only ? names.find(n => n.id === only) : null;
+  const src = (S.log || []).filter(l => !who || String(l).includes(who.name) || String(l).startsWith('─') || (who.id === YOU && /\bYou\b|\byou\b/.test(String(l))));
+  const chips = `<div class="logf"><button class="btn small${!only ? ' on' : ''}" data-f="">Everyone</button>${names.map(n => `<button class="btn small${only === n.id ? ' on' : ''}" data-f="${esc(n.id)}">${esc(n.id === YOU ? 'My kitchen' : n.name)}</button>`).join('')}</div>`;
+  const lines = src.map(l => {
     const t = String(l).replace(/\bred\b/gi, 'Rex').replace(/\bblue\b/gi, 'Hairless').replace(/\bgreen\b/gi, 'Dumbo');
     if (t.startsWith('▸')) return `<div class="lt">${esc(t.slice(1).trim())}</div>`;
     if (t.startsWith('─')) return `<div class="lm">${esc(t.replace(/^─+\s*/, ''))}</div>`;
     return `<div>${esc(t)}</div>`;
   }).join('');
-  showSheet(`<h2>Table log</h2><div class="log" id="logBox">${lines}</div>`, sh => { const b = sh.querySelector('#logBox'); b.scrollTop = b.scrollHeight; });
+  showSheet(`<h2>${who ? esc(who.id === YOU ? 'My kitchen' : who.name + "'s kitchen") + ' log' : 'Table log'}</h2>${chips}<div class="log" id="logBox">${lines || '<p class="small">Nothing yet.</p>'}</div>`, sh => {
+    const b = sh.querySelector('#logBox'); b.scrollTop = b.scrollHeight;
+    sh.querySelectorAll('.logf [data-f]').forEach(x => x.onclick = () => showLog(x.dataset.f || null));
+  });
 }
 function showWinner() {
   const w = P(S.winner);
@@ -664,7 +674,18 @@ async function animateEvent(e, backlog) {
       const via = (e.type === 'sched1' || e.type === 'sched2') ? bigRect(rectOf('k:' + e.by), .9)
         : tr ? bigRect(tr, 2.2) : e.target ? bigRect(rectOf('k:' + e.target), .9) : centreStage();
       await fly(n, from, via, D(520), { lift: true });
-      await sleep(D(m.key === 'food' ? 150 : 520));
+      if (m.key === 'food') await sleep(D(150));
+      else {
+        // show it big with its text, so everyone can read what was played, then it goes to the discard
+        const rd = flyer(cardHTML({ card: m.key, id: m.id }, 'lg reading'));
+        const t = $('table').getBoundingClientRect(), rw = rd.offsetWidth, rh = rd.offsetHeight;
+        const spot = { left: t.left + t.width / 2 - rw / 2, top: Math.max(8, Math.min(innerHeight - rh - 8, t.top + t.height / 2 - rh / 2)), width: rw, height: rh };
+        n.style.opacity = '0';
+        await rd.animate([{ transform: place(rd, via) , opacity: .6 }, { transform: place(rd, spot), opacity: 1 }], { duration: REDUCED ? 1 : D(260), easing: 'cubic-bezier(.2,.9,.3,1.1)', fill: 'forwards' }).finished;
+        await sleep(D(e.by === YOU ? 500 : 1000));
+        await rd.animate([{ transform: place(rd, spot), opacity: 1 }, { transform: place(rd, rectOf(m.to)), opacity: .3 }], { duration: REDUCED ? 1 : D(600), easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished;
+        rd.remove(); n.remove(); continue;
+      }
       await fly(n, via, rectOf(m.to), D(380));
     } else if (m.from === 'deck' && m.to === 'discard' && (e.p || e.by)) {
       // a Snap Inspection: drawn, shown, fired, discarded

@@ -292,3 +292,12 @@ input{width:100%;min-height:44px;border-radius:10px;border:1px solid #4a3a2c;bac
 .peek .card.lg .ar{height:120px}
 .peek .ratinfo{margin:0;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;padding:12px;width:300px;animation:pop .16s cubic-bezier(.2,.9,.3,1.2)}
 .peek .ratinfo h3{margin:0 0 4px}.peek .ratinfo p{margin:0 0 6px;font-size:13px;line-height:1.35}
+
+/* log filter chips */
+.logf{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.logf .btn.on{background:var(--paper);color:var(--ink)}
+/* a played card shown big for reading on its way to the discard */
+.card.reading{--cw:min(240px,66vw);box-shadow:0 14px 40px rgba(0,0,0,.6)}
+.card.reading .ar{height:min(110px,28vw)}
+
+#roundTxt{cursor:pointer}
