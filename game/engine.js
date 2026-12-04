@@ -40,7 +40,8 @@ const CARDS = {
   sched1:      { name: 'Health Inspection', sub: process.env.V5 ? 'Scheduled — 1 Breed' : 'Scheduled — 1 Colour', cls: 'attack', desc: process.env.V5 ? 'Names one breed. Arm it, then on your next turn fire at a rival — damage = the heat of their rats of that breed. Whiffs if they have none.' : 'Has one fixed colour. Arm it, then on a later turn fire at a rival — damage = their heat in that colour. Whiffs if they hold none.' },
   sched2:      { name: 'Health Inspection', sub: process.env.V5 ? 'Scheduled — 2 Breeds' : 'Scheduled — 2 Colour', cls: 'attack', desc: process.env.V5 ? 'Names two breeds. Arm it, then on your next turn fire at a rival — pick one of its breeds; damage = the heat of their rats of that breed.' : 'Has two fixed colours. Arm it, then on a later turn fire at a rival — damage = their heat in those two colours. Whiffs if they hold neither.' },
   poach:       { name: 'Poach',           cls: 'attack', desc: 'Steal one weight-1 rat from a rival. You choose which.' },
-  switch:      { name: 'Switcheroo',      cls: 'attack', desc: 'Swap one of your rats for a rival-s, regardless of weight.' },
+  switch:      { name: 'Switcheroo',      cls: 'attack', desc: process.env.SWAPEQ ? 'Swap one of your rats for a rival\'s rat of the same weight (a fed Hog counts its weight; its Food goes with it).' : 'Swap one of your rats for a rival-s, regardless of weight.' },
+  snatch:      { name: 'Rat Snatcher',    cls: 'attack', desc: 'Pay Food equal to a rival rat\'s weight (at least 1) and take that rat into your kitchen.' },
   chilli:      { name: 'Hot Chilli',      cls: 'attack', desc: process.env.TARGETTIMING ? 'Place on a rival-s rat. At the start of that player-s next turn it goes off: the rat goes back into the rat deck.' : 'Place on a rival-s rat. It explodes at the start of your next turn — rat to the bins.' },
   hotratato:   { name: 'Ratata Quente',   cls: 'attack', desc: 'Dump any one of your rats into a rival kitchen — offload its heat onto them.' },
   grease:      process.env.BLOCKSWAP
@@ -250,6 +251,7 @@ function assignScheduledColours(cards) {
 // no percentages. Colours are assigned to equalise BOTH count and heat per
 // colour (33 colourable rats = exactly 11 each). Sewer is colourless.
 function buildAllRats(ratMaster) {
+  if (process.env.ALLBREED) RATS.sewer.col = true;   // test lever: every rat has a breed
   // RATADJ / RATW (test levers, 30 Nov): 'fat:8,plain:2' sets copy counts; 'plain:2,grub:2' sets weights
   for (const kv of (process.env.RATADJ || '').split(',').filter(Boolean)) { const [k, n] = kv.split(':'); ratMaster[k] = +n; }
   for (const kv of (process.env.RATW || '').split(',').filter(Boolean)) { const [k, n] = kv.split(':'); if (RATS[k]) RATS[k].w = +n; }
@@ -429,8 +431,20 @@ function logAdd(g, msg) { g.log.push(msg); if (g.log.length > 60) g.log.shift();
 const weight = p => p.rats.reduce((s, r) => s + r.w, 0);
 const winWeight = (p) => weight(p);   // Alpha has no special win role; weight is weight
 const heat   = p => p.rats.reduce((s, r) => s + r.heat, 0);
+// TRIB (test lever, 4 Dec): a bonus per breed while you hold 3+ of it, e.g. 'red:a,blue:c,green:d'
+//  a: the 'draw another card' option draws 2 · b: Food heals 2 stars · c: those rats can't be stolen or nerfed
+//  d: an inspection of that breed counts only its 2 hottest rats
+const TRIB = {}; for (const kv of (process.env.TRIB || '').split(',').filter(Boolean)) { const [c, l] = kv.split(':'); TRIB[c] = l; }
+const tribCols = (p, letter) => { const n = {}; for (const r of p.rats) if (r.col) n[r.col] = (n[r.col] || 0) + 1; return Object.keys(n).filter(c => n[c] >= 3 && TRIB[c] === letter); };
 const ratOnCol = (r, cols) => r.cols ? r.cols.some(c => cols.includes(c)) : cols.includes(r.col);
-const heatOf = (p, cols) => p.rats.reduce((s, r) => s + (ratOnCol(r, cols) ? r.heat : 0), 0);
+const heatOf = (p, cols) => {
+  const two = tribCols(p, 'd');
+  if (!two.length) return p.rats.reduce((s, r) => s + (ratOnCol(r, cols) ? r.heat : 0), 0);
+  let s = 0; const by = {};
+  for (const r of p.rats) if (ratOnCol(r, cols)) { if (r.col && two.includes(r.col)) (by[r.col] = by[r.col] || []).push(r.heat); else s += r.heat; }
+  for (const c in by) s += by[c].sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0);
+  return s;
+};
 const hasCol = (p, cols) => p.rats.some(r => ratOnCol(r, cols));
 
 function opponents(g, p) { return g.players.filter(o => o.alive && o.id !== p.id); }
@@ -594,7 +608,7 @@ function checkWin(g, p) {
 module.exports = {
   foodVal: c => c.card === 'food' ? 1 : c.card === 'feast' ? 2 : 0,
   COLOURS, THRESHOLD, STARS, HAND, RATS, CARDS,
-  newGame, drawCard, weight, winWeight, heat, heatOf, hasCol, opponents,
+  newGame, drawCard, weight, winWeight, heat, heatOf, hasCol, opponents, tribCols, TRIB,
   refillAlley, takeFromAlley, ALLEY_SIZE,
   ratEnters, ratToBins, fireMole, fireScheduled, tryCat, damage,
   eliminate, checkWin, logAdd, shuffle, rid, makeRat, deckConfig,
