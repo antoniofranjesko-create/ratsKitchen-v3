@@ -48,7 +48,7 @@ const T = {
   territorial: ['Territorial', 'Place on a rival\'s kitchen: it <b>can\'t receive rats</b> until the end of their next turn. They discard it then.'],
   inherit: ['Inheritance', 'Place on a rival. If they\'re shut down, <b>take 2 of their cards</b> first.'],
   boardup: ['Board Up', 'Your kitchen <b>can\'t be attacked</b> until your next turn.'],
-  lastresort: ['Last Resort', 'Put one of your rats back into the rat deck; <b>regain stars</b> equal to its weight.'],
+  lastresort: ['Last Resort', 'Put one of your rats back into the rat deck. <b>Regain 1 star per point of its weight</b> (weight 2 = 2 stars; a weight-0 rat gives none).'],
   backdoor: ['Back Door', 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then <b>take the top rat</b>. Not while a Territorial is on you.'],
   cat: ['Cat', 'Place on one of your rats: it\'s <b>shielded</b> from the next card aimed at it.'],
   deepclean: ['Deep Clean', 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial.'],
@@ -331,7 +331,7 @@ function send(a, target, ratId, extra) {
 }
 const VERB = { mole: 'Inspect a rival', sched1: 'Arm the inspection', sched2: 'Arm the inspection', poach: 'Poach a rat', fight: 'Start a Scrap Fight', klepto: 'Take a card from a rival',
   hotratato: 'Dump one of your rats on a rival', play_ratato: 'Throw it into a rival kitchen', muzzle: 'Muzzle a rival rat', disease: 'Infect a rival rat', stink: 'Stink-bomb a rival rat', eartag: 'Ear-tag a rival rat',
-  chilli: 'Plant it on a rival rat', territorial: 'Place it on a rival kitchen', inherit: 'Place it on a rival', boardup: 'Board up your kitchen', eat_lastresort: 'Eat one of your rats for stars',
+  chilli: 'Plant it on a rival rat', territorial: 'Place it on a rival kitchen', inherit: 'Place it on a rival', boardup: 'Board up your kitchen', eat_lastresort: 'Trade a rat for stars (1 per weight)',
   cat: 'Shield one of your rats', backdoor: 'Swap one of your rats', deepclean: 'Clean your kitchen', delivery: 'Deliver a rat to a kitchen' };
 function openCard(c) {
   const acts = myTurn() ? cardActs(c) : [];
@@ -361,7 +361,7 @@ function choose(a) {
   if (a.type === 'cat' || a.type === 'eat_lastresort' || a.type === 'backdoor') {
     const mine = (me() || {}).rats || [];
     const el = mine.filter(r => a.type !== 'cat' || !r.shielded).map(r => r.id);
-    MODE = { kind: 'myrat', act: a, eligible: el, msg: a.type === 'cat' ? 'Shield which rat? Tap it.' : a.type === 'backdoor' ? 'Swap which rat? Tap it; the top rat of the rat deck comes in.' : 'Eat which rat? You regain stars equal to its weight.' };
+    MODE = { kind: 'myrat', act: a, eligible: el, msg: a.type === 'cat' ? 'Shield which rat? Tap it.' : a.type === 'backdoor' ? 'Swap which rat? Tap it; the top rat of the rat deck comes in.' : 'Which rat? You regain 1 star per point of its weight.' };
     return render();
   }
   if (a.needsTarget) {

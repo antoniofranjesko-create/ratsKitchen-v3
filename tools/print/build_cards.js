@@ -39,7 +39,7 @@ add(4, { key: 'chilli', side: 'rival', title: 'Hot Chilli', icon: '🌶️', tex
 add(3, { key: 'territorial', side: 'rival', title: 'Territorial', icon: '🚧', text: 'Place on a rival\'s kitchen: it <b>can\'t receive rats</b> until the end of their next turn. They discard it then.' });
 add(3, { key: 'inherit', side: 'rival', title: 'Inheritance', icon: '📜', text: 'Place on a rival. If they\'re shut down, <b>take 2 of their cards</b> first.' });
 add(5, { key: 'boardup', side: 'you', title: 'Board Up', icon: '🔨', text: 'Your kitchen <b>can\'t be attacked</b> until your next turn.' });
-add(5, { key: 'lastresort', side: 'you', title: 'Last Resort', icon: '🍽️', text: 'Put one of your rats back into the rat deck; <b>regain stars</b> equal to its weight.' });
+add(5, { key: 'lastresort', side: 'you', title: 'Last Resort', icon: '🍽️', text: 'Put one of your rats back into the rat deck. <b>Regain 1 star per point of its weight</b> (weight 2 = 2 stars; a weight-0 rat gives none).' });
 add(5, { key: 'backdoor', side: 'you', title: 'Back Door', icon: '🚪', text: 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then <b>take the top rat</b>. Not while a Territorial is on you.' });
 add(5, { key: 'cat', side: 'you', title: 'Cat', icon: '🐱', text: 'Place on one of your rats: it\'s <b>shielded</b> from the next card aimed at it.' });
 add(2, { key: 'deepclean', side: 'you', title: 'Deep Clean', icon: '🧽', text: 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial.' });
