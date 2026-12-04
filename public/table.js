@@ -20,6 +20,15 @@ fetch('/cardart.json').then(r => r.json()).then(a => { ART = a; if (S) render();
 // ---------- card and rat words (as printed) ----------
 const SEATCOL = ['#d9553f', '#e0b13a', '#3fa37a', '#4a8fc9', '#9a5bb5', '#e98a6b', '#9cc23d', '#d96f9a'];
 const BREED = { red: 'Rex', blue: 'Hairless', green: 'Dumbo' };
+// breeds are told apart by symbol (curl, egg, filled ear), not by colour — matches the print set
+const BSYM = {
+  red: '<svg viewBox="0 0 24 24"><path d="M12 12m-1.2 0a1.2 1.2 0 1 0 2.4 0a3.4 3.4 0 1 0-6.8 0a5.6 5.6 0 1 0 11.2 0a7.8 7.8 0 1 0-15.6 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  blue: '<svg viewBox="0 0 24 24"><path d="M12 2.8c4.6 0 7.4 6.2 7.4 10.4a7.4 7.4 0 0 1-14.8 0C4.6 9 7.4 2.8 12 2.8z" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M8.8 8.6c.8-1.7 1.9-2.6 3.2-2.8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>',
+  green: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6" fill="currentColor"/><circle cx="13.4" cy="11.2" r="4.6" fill="var(--hole,#fff)"/></svg>',
+  none: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3" stroke-dasharray="3 2.4"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.6v.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg>',
+};
+const bsym = c => `<i class="bsym">${BSYM[c || 'none']}</i>`;
+const breedName = c => c ? BREED[c] : 'Undiscovered';
 const SIDE = { att: 'Attack', def: 'Defend', either: 'Attack or Defend', react: 'Reaction · free', snap: 'Fires when drawn', food: 'Food', day: 'Market Day' };
 const SIDEOF = {};
 for (const [s, ks] of Object.entries({
@@ -37,9 +46,9 @@ const T = {
   poach: ['Poach', 'Steal a <b>weight-1</b> rat from a rival\'s kitchen. You choose which.'],
   fight: ['Scrap Fight', 'Challenge a rival (you both need a rat). Each secretly picks one of their own rats; reveal together. <b>Longer Teeth wins</b>; the winning rat goes back into the rat deck. If <b>you</b> win, they lose 1 star.'],
   klepto: ['Kleptomaniac', 'Take a random card from a rival\'s hand.'],
-  hotratato: ['Ratata Quente', 'Dump one of <b>your</b> rats into a rival\'s kitchen.'],
-  hotrat: ['Hot Ratato', 'Throw this junk rat into a rival\'s kitchen, where it stays as a rat (weight 0, heat 1, no breed).'],
-  ratato_rat: ['Hot Ratato', 'Throw this junk rat into a rival\'s kitchen, where it stays as a rat (weight 0, heat 1, no breed).'],
+  hotratato: ['Ratata Quente', 'Dump one of <b>your</b> rats into a rival\'s kitchen (not into a full kitchen).'],
+  hotrat: ['Hot Ratato', 'Throw this junk rat into a rival\'s kitchen (not into a full kitchen), where it stays as a rat (weight 0, heat 1).'],
+  ratato_rat: ['Hot Ratato', 'Throw this junk rat into a rival\'s kitchen (not into a full kitchen), where it stays as a rat (weight 0, heat 1).'],
   muzzle: ['Muzzle', 'Tuck under a rival\'s rat: it <b>loses its ability</b> while the Muzzle stays.'],
   stink: ['Stink Bomb', 'Tuck under a rival\'s rat. It stays with the rat wherever it goes. On <b>Stink Inspection</b>, its owner loses <b>1 star</b>.'],
   eartag: ['Ear Tag', 'Clip onto a rival\'s rat. It stays with the rat wherever it goes. On <b>Pest Control</b>, the rat goes back into the rat deck.'],
@@ -52,7 +61,7 @@ const T = {
   backdoor: ['Back Door', 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then <b>take the top rat</b>. Not while a Territorial is on you.'],
   cat: ['Cat', 'Place on one of your rats: it\'s <b>shielded</b> from the next card aimed at it.'],
   deepclean: ['Deep Clean', 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial.'],
-  delivery: ['Special Delivery', 'Put the top rat of the rat deck into <b>any</b> kitchen. Counts as Attack or Defend, by where it goes.'],
+  delivery: ['Special Delivery', 'Put the top rat of the rat deck into <b>any</b> kitchen (not into a full kitchen). Counts as Attack or Defend, by where it goes.'],
   grease: ['Grease the Palm', 'On another player\'s turn: <b>cancel one inspection</b> aimed at you. Played for you automatically.'],
   wok: ['Wok Block', 'On another player\'s turn: <b>cancel any other attack</b> aimed at you. Played for you automatically.'],
   food: ['Food', 'Spend it to feed a rat (each rat once a turn).'],
@@ -80,7 +89,7 @@ const awning = c => `<div class="awning" style="--c:${c}"></div>`;
 function cardHTML(c, cls = '') {
   const k = c.card || c.key;
   const s = sideOf(k);
-  const nests = (c.cols || []).length ? `<div class="nests">${c.cols.map(x => `<i class="${x}">${BREED[x] || x}</i>`).join('')}</div>` : '';
+  const nests = (c.cols || []).length ? `<div class="nests">${c.cols.map(x => `<i>${bsym(x)}${BREED[x] || x}</i>`).join('')}</div>` : '';
   return `<div class="card s-${s} ${cls}" data-cid="${esc(c.id || '')}">
     <div class="bd">${SIDE[s]}</div><div class="tt">${esc(title(k))}</div>${nests}
     <div class="ar">${ART.cards[k] || ''}</div><div class="tx">${(T[k] && T[k][1]) || esc(c.desc || '')}</div></div>`;
@@ -92,9 +101,9 @@ function marks(r) {
 }
 function ratHTML(r, cls = '') {
   const mk = marks(r);
-  return `<div class="rat ${r.col || ''} ${cls}" data-rid="${esc(r.id || '')}" title="${esc(r.name)}">
+  return `<div class="rat ${cls}" data-rid="${esc(r.id || '')}" title="${esc(r.name)} · ${breedName(r.col)}">
     <div class="ra">${ratArt(r)}</div><span class="w">${r.w}</span><span class="h">${r.heat}</span>
-    ${mk.length ? `<div class="mk">${mk.join('')}</div>` : ''}<div class="rb">${esc((r.name || '').replace(/ Rat$/, ''))}</div></div>`;
+    ${mk.length ? `<div class="mk">${mk.join('')}</div>` : ''}<div class="rb">${bsym(r.col)}${esc((r.name || '').replace(/ Rat$/, ''))}</div></div>`;
 }
 
 // ---------- lobby ----------
@@ -194,7 +203,7 @@ function seatHTML(p) {
   for (const k of p.kitchenCards || []) if (k.key !== 'hit') flags.push(`<span class="flag">${esc(k.name)}</span>`);
   if (!p.bot && p.connected === false) flags.push('<span class="flag">Offline</span>');
   const wide = $('table').clientWidth >= 900;
-  const chips = wide ? p.rats.map(r => ratHTML(r, 'mini')).join('') : p.rats.map(r => `<span class="chip ${r.col || ''} ${r.chilli || r.stink || r.tagged ? 'nerf hot' : (r.muzzled || r.diseased) ? 'nerf' : ''}" data-rid="${esc(r.id)}">${r.w}</span>`).join('');
+  const chips = wide ? p.rats.map(r => ratHTML(r, 'mini')).join('') : p.rats.map(r => `<span class="chip ${r.chilli || r.stink || r.tagged ? 'nerf hot' : (r.muzzled || r.diseased) ? 'nerf' : ''}" data-rid="${esc(r.id)}" title="${breedName(r.col)}">${bsym(r.col)}<b>${r.w}</b></span>`).join('');
   return `<button class="${cls.join(' ')}" data-pid="${p.id}" aria-label="${esc(p.name)}'s kitchen">${awning(colOf(p.id))}
     <div class="nm">${esc(p.name)}${p.bot ? '<i>bot</i>' : ''}<span class="hc" data-hand="${p.id}">${p.handCount}</span></div>
     <div class="lamps">${lamps(p.stars, p.maxStars || S.maxStars)}</div>
@@ -440,7 +449,7 @@ function showKitchen(pid) {
 function ratText(r) {
   const m = { shielded: 'Shielded by a Cat', chilli: 'Hot Chilli: goes off at the start of its owner\'s turn', muzzled: 'Muzzled: ability off', diseased: 'Diseased: +1 heat', stink: 'Stink Bomb: costs a star on Stink Inspection', tagged: 'Ear Tag: goes on Pest Control' };
   const on = Object.keys(m).filter(k => r[k]).map(k => m[k]);
-  return `<h3>${esc(r.name)}</h3><p>Weight ${r.w} · heat ${r.heat}${r.teeth ? ` · teeth ${r.teeth}` : ''} · ${r.col ? BREED[r.col] : 'no breed'}</p><p>${esc(r.desc || 'No ability.')}</p>${on.map(x => `<p class="small">${esc(x)}</p>`).join('')}`;
+  return `<h3>${esc(r.name)}</h3><p>Weight ${r.w} · heat ${r.heat}${r.teeth ? ` · teeth ${r.teeth}` : ''} · ${breedName(r.col)} ${bsym(r.col)}</p><p>${esc(r.desc || 'No ability.')}</p>${on.map(x => `<p class="small">${esc(x)}</p>`).join('')}`;
 }
 function showRat(r) { showSheet(`<div class="ratinfo">${ratHTML(r, 'big')}<div>${ratText(r)}</div></div>`); }
 $('mdChip').onclick = () => {
@@ -467,7 +476,7 @@ function showRules() {
     <p>1. Cards on your rats resolve (a Hot Chilli goes off).</p><p>2. Draw 1 market card. A Snap Inspection fires on you.</p>
     <p>3. Make one choice: <b>play cards</b> (as many as you like; each rival kitchen can be attacked once per round, by anyone), or <b>take a rat</b>, or <b>draw another card</b>, or <b>take 1 Food</b>.</p>
     <p>Free any time on your turn: fire an inspection you armed last turn; feed rats (each once).</p>
-    <h3>Kitchen</h3><p>${S.kcap ? `6 places; 3 rats of one breed take 2. Over the limit, your least useful rat goes back to the rat deck.` : 'No limit.'}</p>
+    <h3>Kitchen</h3><p>${S.kcap ? `6 places; 3 rats of one breed take 2. A full kitchen can't take in a rat: no taking one, and nobody can deliver or dump one into it. If Pied Piper leaves you over 6, your least useful rat goes back to the rat deck.` : 'No limit.'}</p>
     <h3>Winning</h3><p>Start your turn with ${S.threshold} rat weight to be Rat King, or be the last stall standing. There is no healing: Last Resort is the only way to win stars back.</p>
     <h3>Reactions</h3><p>Grease the Palm cancels an inspection aimed at you; Wok Block cancels any other attack. They play for you automatically.</p>`);
 }

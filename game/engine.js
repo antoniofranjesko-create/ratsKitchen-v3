@@ -19,6 +19,7 @@ const RATS = {
   fat:    process.env.CATFAT ? { name: 'Fat Rat', w: 2, heat: 2, prop: null, col: true, desc: 'Heavy stock — weight 2.' }
         : { name: 'Fat Rat',    w: 2, heat: 2, prop: 'no_cat',      col: true,  desc: 'Heavy stock — weight 2. Cannot be shielded by a Cat.' },
   sow:    { name: 'Sow Rat',    w: 2, heat: 2, prop: 'feed_draw2',  col: true,  desc: 'FEED 1 Food: draw 2 cards. Once per turn.' },
+  megafat: { name: 'Mega Fat Rat', w: 3, heat: 2, prop: process.env.CATFAT ? null : 'no_cat', col: true, desc: 'Very heavy stock — weight 3.' },
   alpha:  { name: 'Alpha Rat',  w: 2, heat: 2, prop: 'alpha_guard', col: true,  desc: 'While Alpha is in your kitchen, none of your rats can be Poached. Cannot be Cat-shielded.' },
   sewer:  { name: 'Sewer Rat',  w: 1, heat: 0, prop: null,          col: false, desc: 'Colourless and heat 0 — invisible to inspection.' },
   toll:   { name: 'Toll Rat',   w: 1, heat: 1, prop: 'tax',         col: true,  desc: 'If inspected while you hold it, the inspector gives you a card.' },
@@ -159,6 +160,7 @@ function deckConfig(P) {
     Object.assign(ratMaster, { plain: +(process.env.STREET ?? 4), fat: +(process.env.FATN ?? 6), runner: 3, sow: 3, toll: 3, feral: +(process.env.IMM ?? 3), spice: +(process.env.IMM ?? 3),
       boiler: +(process.env.IMM ?? 3), larder: 3, grub: 3, breeder: 2, alpha: 1, sewer: 2, hog: +(process.env.HOG ?? 3) });
     // rat sheet v2 (21 Nov): Sow and Larder cut, Scavenger x2; STREETADD tops the deck back up with Street rats
+    if (process.env.MEGAFAT) { const k = Math.min(ratMaster.fat, +process.env.MEGAFAT); ratMaster.fat -= k; ratMaster.megafat = k; }   // 4 Dec: some Fat Rats become Mega Fat (weight 3)
     if (process.env.NOBOILER) ratMaster.boiler = 0;   // 22 Nov: Boiler cut — Feral covers it
     if (process.env.SHEET) Object.assign(ratMaster, { sow: 0, larder: 0, scav: 2, plain: ratMaster.plain + +(process.env.STREETADD || 0) });
     return { actions, ratMaster, deckRats: 0, ratatoRats, hotratRats, reshuffleRats: 0 };
@@ -195,7 +197,7 @@ function makeRat(kind, colour) {
   return makeRat0(kind, colour);
 }
 // Teeth (rat sheet v2): every card its own number; weak inverse link to weight, with outliers
-const TEETH = { ratato: [3, 5, 23, 29], fat: [1, 2, 8, 12, 13, 30], hog: [6, 9, 19], plain: [10, 15, 18, 21], sewer: [26, 38],
+const TEETH = { ratato: [3, 5, 23, 29], fat: process.env.MEGAFAT ? [1, 2, 8, 12, 13, 30].slice(0, 6 - +process.env.MEGAFAT) : [1, 2, 8, 12, 13, 30], megafat: [1, 2, 8, 12, 13, 30].slice(6 - +(process.env.MEGAFAT || 0)), hog: [6, 9, 19], plain: [10, 15, 18, 21], sewer: [26, 38],
   runner: [7, 16, 31], breeder: [20, 27], toll: [11, 17, 28], spice: [14, 32], grub: [35, 36, 37], boiler: [4, 22],
   feral: [25, 39], alpha: [24], scav: [33, 34] };
 const _tc = {};

@@ -7,7 +7,14 @@ const { art } = require('./art');
 const ART = path.join(__dirname, 'art'), OUT = path.join(__dirname, 'out');
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(ART, { recursive: true });
 
-const NEST = { grill: ['➰', 'Rex', '#c4552f'], cold: ['🥚', 'Hairless', '#c75c8a'], pantry: ['👂', 'Dumbo', '#3a74b0'] };
+// Breeds are told apart by a symbol in ink (no colour), so they never clash with the card-type colours.
+const BSVG = {
+  grill: '<svg viewBox="0 0 24 24"><path d="M12 12m-1.2 0a1.2 1.2 0 1 0 2.4 0a3.4 3.4 0 1 0-6.8 0a5.6 5.6 0 1 0 11.2 0a7.8 7.8 0 1 0-15.6 0" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>',
+  cold: '<svg viewBox="0 0 24 24"><path d="M12 2.8c4.6 0 7.4 6.2 7.4 10.4a7.4 7.4 0 0 1-14.8 0C4.6 9 7.4 2.8 12 2.8z" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M8.8 8.6c.8-1.7 1.9-2.6 3.2-2.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>',
+  pantry: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6" fill="currentColor"/><circle cx="13.4" cy="11.2" r="4.6" fill="#fff"/></svg>',
+  none: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3" stroke-dasharray="3 2.4"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.6v.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg>',
+};
+const NEST = { grill: [BSVG.grill, 'Rex'], cold: [BSVG.cold, 'Hairless'], pantry: [BSVG.pantry, 'Dumbo'], none: [BSVG.none, 'Undiscovered'] };
 const SIDE = {
   rival: ['Attack', '#b8322a'], you: ['Defend', '#2e8a55'], either: ['Attack or Defend', '#7a4ea3'],
   react: ['Reaction · free', '#2b62a0'], snap: ['Fires when drawn', '#7d4a1e'], day: ['Market Day', '#5b5b5b'],
@@ -29,8 +36,8 @@ add(2, { key: 'snapmole', side: 'snap', title: 'Snap Inspection', sub: 'Mole', i
 add(5, { key: 'poach', side: 'rival', title: 'Poach', icon: '🎣', text: 'Steal a <b>weight-1</b> rat from a rival\'s kitchen. You choose which.' });
 add(2, { key: 'fight', side: 'rival', title: 'Scrap Fight', icon: '🥊', text: 'Challenge a rival (you both need a rat). Each secretly picks one of their own rats; reveal together. <b>Longer Teeth wins</b>; the winning rat goes back into the rat deck. If <b>you</b> win, they lose 1 star.' });
 add(3, { key: 'klepto', side: 'rival', title: 'Kleptomaniac', icon: '🧤', text: 'Take a random card from a rival\'s hand.' });
-add(4, { key: 'quente', side: 'rival', title: 'Ratata Quente', icon: '🌡️', text: 'Dump one of <b>your</b> rats into a rival\'s kitchen.' });
-add(4, { key: 'hotratato', side: 'rival', title: 'Hot Ratato', icon: '🥔', stats: [0, 1, null], text: 'Throw this junk rat into a rival\'s kitchen, where it stays as a rat (weight 0, heat 1, no breed).' });
+add(6, { key: 'quente', side: 'rival', title: 'Ratata Quente', icon: '🌡️', text: 'Dump one of <b>your</b> rats into a rival\'s kitchen (not into a full kitchen).' });
+for (const n of ['grill', 'cold', 'pantry', 'grill']) add(1, { key: 'hotratato', side: 'rival', title: 'Hot Ratato', icon: '🥔', nests: [n], stats: [0, 1, null], text: 'Throw this junk rat into a rival\'s kitchen (not into a full kitchen), where it stays as a rat of this breed.' });
 add(3, { key: 'muzzle', side: 'rival', title: 'Muzzle', icon: '🤐', text: 'Tuck under a rival\'s rat: it <b>loses its ability</b> while the Muzzle stays.' });
 add(3, { key: 'stink', side: 'rival', title: 'Stink Bomb', icon: '💨', text: 'Tuck under a rival\'s rat. It stays with the rat wherever it goes. On <b>Stink Inspection</b>, its owner loses <b>1 star</b>.' });
 add(2, { key: 'eartag', side: 'rival', title: 'Ear Tag', icon: '🏷️', text: 'Clip onto a rival\'s rat. It stays with the rat wherever it goes. On <b>Pest Control</b>, the rat goes back into the rat deck.' });
@@ -43,7 +50,7 @@ add(5, { key: 'lastresort', side: 'you', title: 'Last Resort', icon: '🍽️', 
 add(5, { key: 'backdoor', side: 'you', title: 'Back Door', icon: '🚪', text: 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then <b>take the top rat</b>. Not while a Territorial is on you.' });
 add(5, { key: 'cat', side: 'you', title: 'Cat', icon: '🐱', text: 'Place on one of your rats: it\'s <b>shielded</b> from the next card aimed at it.' });
 add(2, { key: 'deepclean', side: 'you', title: 'Deep Clean', icon: '🧽', text: 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial.' });
-add(6, { key: 'delivery', side: 'either', title: 'Special Delivery', icon: '🚚', text: 'Put the top rat of the rat deck into <b>any</b> kitchen. Counts as Attack or Defend, by where it goes.' });
+add(8, { key: 'delivery', side: 'either', title: 'Special Delivery', icon: '🚚', text: 'Put the top rat of the rat deck into <b>any</b> kitchen (not into a full kitchen). Counts as Attack or Defend, by where it goes.' });
 add(5, { key: 'grease', side: 'react', title: 'Grease the Palm', icon: '💰', text: 'On another player\'s turn: <b>cancel one inspection</b> aimed at you.' });
 add(5, { key: 'wok', side: 'react', title: 'Wok Block', icon: '🍳', text: 'On another player\'s turn: <b>cancel any other attack</b> aimed at you.' });
 
@@ -62,7 +69,8 @@ const POKER = [...M, ...P2];
 // ---------- rat deck (37) ----------
 const RATS = [
   ['plain', 'Street Rat', 1, 1, [10, 15, 18, 21], 'None.'],
-  ['fat', 'Fat Rat', 2, 2, [1, 2, 8, 12, 13, 30], 'None.'],
+  ['fat', 'Fat Rat', 2, 2, [1, 2, 8], 'None.'],
+  ['megafat', 'Mega Fat Rat', 3, 2, [12, 13, 30], 'None: very heavy.'],
   ['hog', 'Hog Rat', '1–3', 1, [6, 9, 19], '<b>Feed 1:</b> tuck the Food under it for +1 weight (max 3).'],
   ['runner', 'Runner Rat', 1, 1, [7, 16, 31], '<b>Feed 1:</b> draw a market card.'],
   ['breeder', 'Breeder Rat', 1, 1, [20, 27], '<b>Feed 3:</b> take the top rat of the rat deck.'],
@@ -72,7 +80,7 @@ const RATS = [
   ['feral', 'Feral Rat', 1, 1, [25, 39], 'Rivals can\'t Poach it or Hot Chilli it.'],
   ['spice', 'Spice Rat', 1, 1, [14, 32], 'Can\'t be debuffed (Hot Chilli, Muzzle, Disease).'],
   ['grub', 'Grub Rat', 1, 2, [35, 36, 37], 'None: cheap but runs hot.'],
-  ['sewer', 'Sewer Rat', 1, 0, [26, 38], 'No breed (a mongrel): no inspection can touch it.'],
+  ['sewer', 'Sewer Rat', 1, 0, [26, 38], 'Breed undiscovered: no inspection can touch it.'],
   ['ratato', 'Ratato', 0, 1, [3, 5, 23, 29], 'None: junk.'],
 ];
 const NESTS = ['grill', 'cold', 'pantry']; let rot = 0;
@@ -83,7 +91,7 @@ for (let i = 0; i < 27; i++) MINI.push({ key: 'food', side: 'food', title: 'Food
 
 // ---------- rendering ----------
 const artFor = key => { for (const ext of ['png', 'jpg', 'jpeg', 'webp']) { const f = path.join(ART, `${key}.${ext}`); if (fs.existsSync(f)) return 'file://' + f; } return null; };
-const nestBadge = n => `<span class="nest" style="background:${NEST[n][2]}">${NEST[n][0]} ${NEST[n][1]}</span>`;
+const nestBadge = n => `<span class="nest"><i class="bsym">${NEST[n][0]}</i>${NEST[n][1]}</span>`;
 let WEB = false;
 const artFile = c => c.key === 'sewer' ? 'sewer' : c.breed ? `${c.key}_${c.breed}` : c.key;
 const artBox = (c, h) => {
@@ -101,7 +109,7 @@ function poker(c) {
     <li><b>One choice:</b> play <b>any cards</b> (each rival kitchen can be <span style="color:${SIDE.rival[1]}">attacked</span> once per round) · or take the top rat · or draw another card · or take 1 Food.</li>
     <li><b>End:</b> a Territorial on you ends.</li></ol>
     <div class="small"><b>Free on your turn:</b> fire your armed inspection; feed rats (each once).<br>
-    <b>Kitchen:</b> max 6 places; 3 rats of one breed take 2. Over 6, send rats back to the rat deck.<br><b>Three of a kind:</b> first time, take 1 Food, then turn this card over.<br><b>Stars:</b> ${STARS}.</div></div>`;
+    <b>Kitchen:</b> 6 places; 3 rats of one breed take 2. A <b>full</b> kitchen can't take in a rat (no taking, delivering or dumping one into it).<br><b>Three of a kind:</b> first time, take 1 Food, then turn this card over.<br><b>Stars:</b> ${STARS}.</div></div>`;
   const nests = c.nests ? `<div class="nests">${c.nests.map(nestBadge).join(c.nests.length > 1 ? '<span class="or">or</span>' : '')}</div>` : '';
   const stats = c.stats ? `<div class="stats">${stat('Weight', c.stats[0])}${stat('Heat', c.stats[1])}</div>` : '';
   return `<div class="card poker" style="--c:${col}"><div class="band">${label}</div><div class="title">${c.title}</div>${c.sub ? `<div class="sub">${c.sub}</div>` : ''}
@@ -110,9 +118,9 @@ function poker(c) {
 const stat = (l, v) => `<div class="stat"><div class="sv">${v}</div><div class="sl">${l}</div></div>`;
 function mini(c) {
   if (c.rat) {
-    const col = c.nest ? NEST[c.nest][2] : '#6b6b6b';
-    return `<div class="card mini" style="--c:${col}"><div class="mband"><span>${c.title}</span><span>${c.nest ? NEST[c.nest][0] : '🚫'}</span></div>
-      ${artBox({ key: c.key, icon: '🐀', breed: c.nest }, 17)}<div class="mnest">${c.nest ? NEST[c.nest][1] : 'No breed'}</div>
+    const b = NEST[c.nest || 'none'];
+    return `<div class="card mini rat" style="--c:#2b2622"><div class="mband"><span>${c.title}</span><i class="bsym">${b[0]}</i></div>
+      ${artBox({ key: c.key, icon: '🐀', breed: c.nest }, 17)}<div class="mnest"><i class="bsym">${b[0]}</i>${b[1]}</div>
       <div class="stats m">${stat('Weight', c.w)}${stat('Heat', c.h)}${stat('Teeth', c.teeth)}</div><div class="mtext">${c.text}</div></div>`;
   }
   const [label, col] = SIDE[c.side];
@@ -145,18 +153,20 @@ i.v{position:absolute;width:0;height:5mm;border-left:.2mm solid #000}i.h{positio
 .art{margin:1.6mm 0 1.2mm;border-radius:1.5mm;background-size:cover;background-position:center;border:.3mm solid var(--c)}
 .vec{overflow:hidden;line-height:0}.vec svg{display:block}.ph{display:flex;flex-direction:column;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#fafafa 0 2mm,#f1f1f1 2mm 4mm)}
 .emo{font-family:'Noto Color Emoji';font-size:28pt;line-height:1}.mini .emo{font-size:15pt}.artkey{font-size:5pt;color:#aaa;margin-top:.8mm}
-.nests{display:flex;align-items:center;gap:1mm;margin-bottom:1.2mm}.nest{color:#fff;border-radius:1mm;padding:.5mm 1.5mm;font:600 7pt Poppins,sans-serif}.or{font-size:6.5pt;color:#666}
+.nests{display:flex;align-items:center;gap:1mm;margin-bottom:1.2mm}.nest{display:inline-flex;align-items:center;gap:.8mm;color:#1d1b19;background:#fff;border:.35mm solid #1d1b19;border-radius:1mm;padding:.3mm 1.4mm .3mm .8mm;font:600 7pt Poppins,sans-serif}
+.bsym{display:inline-block;width:3.2mm;height:3.2mm;font-style:normal;line-height:0}.bsym svg{width:100%;height:100%}
+.mband .bsym{width:3.6mm;height:3.6mm;color:#fff}.mnest{display:flex;align-items:center;gap:.8mm}.mnest .bsym{width:3.4mm;height:3.4mm}.or{font-size:6.5pt;color:#666}
 .text{font-size:9.2pt;line-height:1.28;flex:1}.foot{font-size:5pt;color:#aaa;text-align:right}
 .stats{display:flex;gap:1.2mm;margin-bottom:1.2mm}.stat{flex:1;border:.3mm solid var(--c);border-radius:1mm;text-align:center;padding:.4mm 0}
 .sv{font:600 11pt/1 Poppins,sans-serif}.sl{font-size:5pt;text-transform:uppercase;letter-spacing:.06em;color:#555}
 .mini{padding:0 2.2mm 1.6mm;border-top:0}.mband{margin:0 -2.2mm;background:var(--c);color:#fff;font:600 7pt Poppins,sans-serif;padding:1mm 2.2mm;display:flex;justify-content:space-between;align-items:center}
-.mband span:last-child{font-family:'Noto Color Emoji',Poppins;font-size:7pt}.mini .art{margin:1.2mm 0 .8mm}.mnest{font:600 6pt Poppins,sans-serif;color:var(--c);margin-bottom:.8mm}
+.mband span:last-child{font-family:'Noto Color Emoji',Poppins;font-size:7pt}.mini .art{margin:1.2mm 0 .8mm}.mnest{font:600 6pt Poppins,sans-serif;color:#1d1b19;margin-bottom:.8mm}
 .stats.m .sv{font-size:9.5pt}.mtext{font-size:7.2pt;line-height:1.2}.mtext.big{font-size:7.6pt}
 .rules{padding:12mm 13mm}.rcols{columns:2;column-gap:7mm;font-size:8.1pt;line-height:1.3}.rcols h1{column-span:all;font:600 16pt Poppins,sans-serif;margin:0 0 2mm}.rcols h2{font:600 10.2pt Poppins,sans-serif;margin:2.4mm 0 .8mm;color:#b8322a;break-after:avoid}.rcols p,.rcols li{margin:0 0 1.2mm}.rcols ol,.rcols ul{margin:0 0 1.5mm;padding-left:4.5mm}.rcols ul ul{margin-top:.8mm}.tag{text-align:center;margin-top:3mm!important}
 .rot{position:relative;width:63mm;height:44mm;overflow:hidden}.rot>.card{position:absolute;width:44mm;height:63mm;left:9.5mm;top:-9.5mm;transform:rotate(-90deg)}
 .grid.mini .poker{padding:0 2.2mm 1.4mm}.grid.mini .band{margin:0 -2.2mm;font-size:5.6pt;padding:.8mm 2.2mm;letter-spacing:.05em}
 .grid.mini .title{font-size:8.2pt;margin-top:.9mm}.grid.mini .sub{font-size:5.6pt}.grid.mini .art{margin:1mm 0 .8mm}.grid.mini .emo{font-size:14pt}
-.grid.mini .text{font-size:7.4pt;line-height:1.18}.grid.mini .nests{margin-bottom:.7mm;gap:.6mm}.grid.mini .nest{font-size:5.4pt;padding:.3mm 1mm}.grid.mini .or{font-size:5pt}
+.grid.mini .text{font-size:7.4pt;line-height:1.18}.grid.mini .nests{margin-bottom:.7mm;gap:.6mm}.grid.mini .nest{font-size:5.4pt;padding:.2mm 1mm .2mm .6mm}.grid.mini .nest .bsym{width:2.6mm;height:2.6mm}.grid.mini .or{font-size:5pt}
 .grid.mini .stats{margin-bottom:.7mm}.grid.mini .sv{font-size:8.5pt}.grid.mini .foot{display:none}
 .grid.mini .ref{font-size:5.9pt;line-height:1.16;padding-left:3mm;margin:.6mm 0}.grid.mini .ref li{margin-bottom:.2mm}.grid.mini .small{font-size:5.5pt;line-height:1.15}
 .ref{font-size:7.9pt;line-height:1.26;padding-left:4mm;margin:1.2mm 0}.ref li{margin-bottom:.5mm}.small{font-size:7pt;line-height:1.25;color:#333}`;
@@ -169,7 +179,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <p><b>Rat King:</b> start your own turn with <b>10 or more rat weight</b> in your kitchen. Reaching 10 isn't enough on its own: you must still hold it when your next turn begins, so everyone gets one round to knock you down.<br>
 <b>Last stall standing:</b> every other stall has been shut down.</p>
 <h2>Components</h2>
-<p>Market deck: 97 cards + 4 Hot Ratato · Rat deck: 37 rats · Market Day: 5 cards + 1 spare Mole · Food pile: 27 Food cards · 6 reference cards. <b>Also needed:</b> star tokens (coins or beads; up to 9 per player), and a few markers for kitchens attacked this round and a first-player marker.</p>
+<p>Market deck: 101 cards + 4 Hot Ratato · Rat deck: 37 rats (3 Fat, 3 Mega Fat) · Market Day: 5 cards + 1 spare Mole · Food pile: 27 Food cards · 6 reference cards. <b>Also needed:</b> star tokens (coins or beads; up to 9 per player), and a few markers for kitchens attacked this round and a first-player marker.</p>
 <h2>Setup</h2>
 <ol><li>Shuffle the <b>market deck</b> and the <b>rat deck</b> separately, side by side.</li>
 <li>Each player takes stars: <b>${STARS}</b>.</li>
@@ -179,7 +189,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <li>Give the starting player the first-player marker. Play passes left.</li></ol>
 <h2>The table</h2>
 <ul><li><b>Your kitchen</b> (your rats and anything on them) is public. <b>Your hand</b> is secret. There is <b>no hand limit</b>.</li>
-<li><b>Breeds:</b> every rat is a <b>Rex</b> ➰, <b>Hairless</b> 🥚 or <b>Dumbo</b> 👂. Sewer Rats have no breed. Inspections check one breed.</li>
+<li><b>Breeds:</b> every rat is a <b>Rex</b> <i class="bsym">${BSVG.grill}</i> (curl), <b>Hairless</b> <i class="bsym">${BSVG.cold}</i> (bald) or <b>Dumbo</b> <i class="bsym">${BSVG.pantry}</i> (big ear). The Sewer Rat's breed is undiscovered <i class="bsym">${BSVG.none}</i>. Inspections check one breed.</li>
 <li><b>Rat deck:</b> face-down. Any rat leaving play is shuffled back into it, and anything on it is discarded.</li>
 <li><b>Closed stalls:</b> a shut-down stall's hand stays on the table as a face-down pile.</li>
 <li><b>Food</b> is a card in your hand. Spent Food goes back to the Food pile.</li>
@@ -196,7 +206,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <li><b>End:</b> a Territorial on your kitchen ends; discard it.</li></ol>
 <p><b>Free at any point in your turn:</b> fire an inspection you armed last turn; feed rats (each rat once per turn). There is no healing: Last Resort is the only way to win stars back.</p>
 <p><b>Reactions</b> are played free on someone else's turn: <b>Grease the Palm</b> cancels an inspection aimed at you; <b>Wok Block</b> cancels any other attack aimed at you.</p>
-<p><b>Kitchen size:</b> your kitchen has <b>6 places</b>; 3 rats of the same breed take only 2. Whenever you're over, send rats of your choice back into the rat deck.<br><b>Three of a kind:</b> the first time you hold 3 rats of the same breed, take 1 Food, then turn your reference card over. Once per game.</p>
+<p><b>Kitchen size:</b> your kitchen has <b>6 places</b>; 3 rats of the same breed take only 2. A <b>full</b> kitchen can't take in a rat: you can't take one from the rat deck, and nobody can deliver or dump one into it (Special Delivery, Ratata Quente, Hot Ratato, Poach, Breeder). Pied Piper still passes rats, one in, one out; if a kitchen ends up over 6, its owner sends rats of their choice back into the rat deck.<br><b>Three of a kind:</b> the first time you hold 3 rats of the same breed, take 1 Food, then turn your reference card over. Once per game.</p>
 <p><b>A round</b> is one pass round the table. At the start of each round, flip the top <b>Market Day</b> (nobody knows what's next); it lasts that round. When the pile runs out, shuffle it.</p>
 <p><b>Cards on rats</b> (Muzzle, Disease, Stink Bomb, Ear Tag, Cat, Hot Chilli) stay with the rat wherever it goes: poached, dumped, passed. When the rat goes back into the rat deck, they're discarded. Stink Bombs cost a star on <b>Stink Inspection</b>; Ear-Tagged rats go back to the rat deck on <b>Pest Control</b>. Spice Rats can't take them; Feral Rats can't be tagged. <b>Deep Clean</b> clears every one of them from your kitchen.</p>
 <h2>Rats</h2>

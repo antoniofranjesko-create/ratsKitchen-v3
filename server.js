@@ -1,7 +1,7 @@
 // ── LONG MODE (branch long-mode): this server runs long mode v1 by default ──
 // Any of these can still be overridden with an environment variable.
 const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '10',
-  KIND3: '1', FOODCARD: '1', FOODSTART: '2', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '999', STARSBYP: '9,8,8,8', KROUND: '1', KCAP: '6', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:5,grease:5,wok:5' };
+  KIND3: '1', FOODCARD: '1', FOODSTART: '2', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '999', STARSBYP: '9,8,8,8', KROUND: '1', KCAP: '6', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:5,grease:5,wok:5,hotratato:6,delivery:8', MEGAFAT: '3', KFULL: '1' };
 for (const [k, v] of Object.entries(LONG_DEFAULTS)) if (process.env[k] === undefined) process.env[k] = v;
 // RAT'S KITCHEN v3 — SERVER
 'use strict';
@@ -462,7 +462,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = 'L2.1';
+const VERSION = 'L2.2';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {
@@ -476,7 +476,7 @@ const VERSION = 'L2.1';
     const dayKey = { stink: 'day_stink', pest: 'day_pest', pied_piper: 'day_piper', roulette: 'day_roulette', day_off: 'day_dayoff', rat_release: 'day_release', frenzy: 'day_frenzy', blackout: 'day_blackout' };
     for (const [ev, k] of Object.entries(dayKey)) { const a = art(k); if (a) days[ev] = a; }
     const rats = {};
-    const kindArt = { plain: 'plain', runner: 'runner', fat: 'fat', hog: 'hog', breeder: 'breeder', scav: 'scav', toll: 'toll', alpha: 'alpha', feral: 'feral', spice: 'spice', grub: 'grub', sewer: 'sewer', ratato: 'ratato', hotrat: 'ratato', sow: 'plain', boiler: 'plain', larder: 'plain' };
+    const kindArt = { megafat: 'megafat', plain: 'plain', runner: 'runner', fat: 'fat', hog: 'hog', breeder: 'breeder', scav: 'scav', toll: 'toll', alpha: 'alpha', feral: 'feral', spice: 'spice', grub: 'grub', sewer: 'sewer', ratato: 'ratato', hotrat: 'ratato', sow: 'plain', boiler: 'plain', larder: 'plain' };
     const breed = { red: 'grill', blue: 'cold', green: 'pantry', none: 'none' };
     for (const kind of Object.keys(E.RATS)) for (const [col, b] of Object.entries(breed)) { const a = art(kindArt[kind] || 'plain', { breed: b }); if (a) rats[kind + '_' + col] = a; }
     return JSON.stringify({ cards, days, rats });

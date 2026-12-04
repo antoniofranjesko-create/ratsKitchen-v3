@@ -287,7 +287,9 @@ function flipMarketDay(g) {
 function refreshGuard(g) {
   for (const q of g.players) { const c = E.tribCols(q, 'c'); for (const r of q.rats) r._g = !!(r.col && c.includes(r.col)); }
 }
-function canGainRat(p) { return process.env.V5 ? true : p._ratsIn < 1; }
+// KFULL (4 Dec): a kitchen using all its places can't take in another rat (taking one, Delivery, dumps, Poach, Breeder)
+const isFull = p => !!(process.env.KFULL && process.env.KCAP && kitchenSlots(p) >= +process.env.KCAP);
+function canGainRat(p) { return process.env.V5 ? !isFull(p) : p._ratsIn < 1; }
 const foodTotal = p => (p.food || 0) + p.hand.reduce((s, c) => s + E.foodVal(c), 0);
 const HEALCOST = +(process.env.HEALCOST || 2);
 const COSTLY = process.env.CARDCOST ? { exterm: 1, delivery: 1, poach: 1 } : {};
@@ -362,7 +364,7 @@ function legalActions(g, p) {
     const t = c.card;
     // ---- Ratato Rat held in hand → play into a rival kitchen (attack) ----
     if (c.ratcard && c.ratcard.kind === 'hotrat' && true && !p._playedRat) {
-      const tg = freeZones(opps);
+      const tg = freeZones(opps).filter(o => !isFull(o));
       if (tg.length) push({ id: c.id, type: 'play_ratato', needsTarget: true, targets: tg.map(o => o.id), label: 'Throw Hot Ratato into a rival' });
       continue;
     }
@@ -419,7 +421,7 @@ function legalActions(g, p) {
     }
     // ---- territorial: place on a rival kitchen ----
     if (t === 'territorial' && true) { const tg=freeZones(opps); if(tg.length) push({ id: c.id, type: t, needsTarget: true, targets: tg.map(o => o.id), label: 'Territorial' }); }
-    if (t === 'hotratato' && true && p.rats.length) { const tg=freeZones(opps); if(tg.length) push({ id: c.id, type: t, needsTarget: true, needsRat: true, targets: tg.map(o => o.id), label: 'Ratata Quente (dump a rat)' }); }
+    if (t === 'hotratato' && true && p.rats.length) { const tg=freeZones(opps).filter(o => !isFull(o)); if(tg.length) push({ id: c.id, type: t, needsTarget: true, needsRat: true, targets: tg.map(o => o.id), label: 'Ratata Quente (dump a rat)' }); }
     // ---- grease an armed rival ----
     if (t === 'grease' && !process.env.BLOCKSWAP) {
       const armed = opps.filter(o => o.armed);
@@ -455,7 +457,7 @@ function legalActions(g, p) {
     // Your own kitchen needs the usual one-rat-in-per-turn room; a rival's
     // counts as touching that kitchen.
     if (t === 'delivery' && g.alley.length) {
-      const tg = freeZones(opps).filter(o => o.territorial === 0).map(o => o.id);
+      const tg = freeZones(opps).filter(o => o.territorial === 0 && !isFull(o)).map(o => o.id);
       if (canGainRat(p) && !p._playedRat) tg.unshift(p.id);
       if (tg.length) push({ id: c.id, type: t, needsAlleyRat: true, needsTarget: true, targets: tg, label: 'Special Delivery (alley rat → any kitchen)' });
     }
@@ -522,7 +524,7 @@ function legalActions(g, p) {
     if (hasLR && p.rats.length) push({ id: hasLR.id, type: 'eat_lastresort', needsRat: true, label: 'Last Resort — eat a rat (+stars = weight)' });
   }
   // Breeder Rat: FREE once per turn — take any rat from the Alley
-  if (!p._bredThisTurn && p.rats.some(r => r.prop === 'breed')
+  if (!p._bredThisTurn && canGainRat(p) && p.rats.some(r => r.prop === 'breed')
       && g.alley.length && canGainRat(p) && !p._playedRat && (!process.env.SHEET || foodTotal(p) >= 3))
     push({ type: 'breed', needsAlleyRat: true, label: 'Breeder: take an alley rat (free)' });
 
@@ -553,9 +555,9 @@ function legalActions(g, p) {
   if (process.env.V5) {
     const m = process.env.V5TURN || 'one', u = p._v5;
     const canDraw = !u.drew && (m === 'plus' || u.total === 0);
-    if (canDraw && (g.bins.length || g.alley.length)) push({ type: 'v5rat', label: 'Take a rat from the rat deck' });
-    if (canDraw) push({ type: 'v5card', label: 'Draw another card' });
-    if (canDraw && process.env.FOODOPT) push({ type: 'v5food', label: `Take ${process.env.FOODTAKE || 1} Food from the Food pile` });
+    if (canDraw && (g.bins.length || g.alley.length) && (process.env.V5MARKET || canGainRat(p))) push({ type: 'v5rat', label: process.env.V5MARKET ? 'Go to market: take a rat and draw a card' : 'Take a rat from the rat deck' });
+    if (canDraw && !process.env.V5MARKET) push({ type: 'v5card', label: 'Draw another card' });
+    if (canDraw && process.env.FOODOPT && !process.env.MKFOOD) push({ type: 'v5food', label: `Take ${process.env.FOODTAKE || 1} Food from the Food pile` });
     for (let i = acts.length - 1; i >= 0; i--) if (!v5ok(p, v5cat(p, acts[i]))) {
       // delivery/exterm: keep if either side of its targets is allowed
       const a = acts[i];
@@ -652,7 +654,14 @@ function apply0(g, p, act, targetId, ratId) {
     const S = global.__v5 = global.__v5 || { rat: 0, card: 0, att: 0, def: 0, turns: 0 };
     if (act.type === 'v5rat' || act.type === 'v5card' || act.type === 'v5food') p._v5.drew = true;
     if (act.type === 'v5food') { S.food = (S.food || 0) + 1; for (let k = 0; k < +(process.env.FOODTAKE || 1); k++) p.hand.push({ id: E.rid(), card: 'food', ...(Math.random() < +(process.env.TONIC || 0) ? { tonic: true } : {}) }); E.logAdd(g, `${p.name} takes Food from the Food pile.`); return; }
-    if (act.type === 'v5rat') { S.rat++; const b = E.takeFromAlley(g, null); if (b) { if (E.ratEnters(g, p, b.rat)) E.logAdd(g, `${p.name} takes a ${b.rat.name} from the rat deck.`); else E.logAdd(g, `${p.name}'s kitchen is closed to rats — it goes back.`); } return; }
+    if (act.type === 'v5rat') {
+      S.rat++;
+      // V5MARKET (trial): 'go to market' = take a rat (if there's room) and draw a card; MKFOOD adds 1 Food
+      if (!process.env.V5MARKET || canGainRat(p)) { const b = E.takeFromAlley(g, null); if (b) { if (E.ratEnters(g, p, b.rat)) E.logAdd(g, `${p.name} takes a ${b.rat.name} from the rat deck.`); else E.logAdd(g, `${p.name}'s kitchen is closed to rats — it goes back.`); } }
+      if (process.env.V5MARKET && p.alive && !g.over) { const c = E.drawCard(g); if (c) resolveDraw(g, p, c, true); }
+      if (process.env.MKFOOD && p.alive) p.hand.push({ id: E.rid(), card: 'food' });
+      return;
+    }
     if (act.type === 'v5card') {
       S.card++; const c = E.drawCard(g); if (c) resolveDraw(g, p, c, true);
       if (E.tribCols(p, 'a').length && p.alive && !g.over) { const c2 = E.drawCard(g); if (c2) resolveDraw(g, p, c2, true); if (global.__v5) global.__v5.tribA = (global.__v5.tribA || 0) + 1; }

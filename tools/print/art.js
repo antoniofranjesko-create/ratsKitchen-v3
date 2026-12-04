@@ -138,6 +138,7 @@ S.kind3 = () => svg(WASH.token, ground(120) + rat({ x: 75, y: 120, s: .4, breed:
 const RATART = {
   plain: o => rat(o),
   fat: o => rat({ ...o, fat: 1.35 }),
+  megafat: o => rat({ ...o, fat: 1.6, s: (o.s || 1) * 1.05 }),
   hog: o => rat({ ...o, fat: 1.2, extra: `<ellipse cx="${1.2 * 48 * .95 + 52}" cy="-30" rx="10" ry="8" fill="#f3a3a8" ${sw}/><circle cx="${1.2 * 48 * .95 + 49}" cy="-30" r="1.8" fill="${INK}"/><circle cx="${1.2 * 48 * .95 + 55}" cy="-30" r="1.8" fill="${INK}"/>` }) + bowl(250, 150, .4),
   runner: o => `<path d="M30 70 h50 M20 92 h60 M40 114 h40" stroke="${INK}" stroke-width="4" stroke-linecap="round" opacity=".5"/>` + rat({ ...o, legs: 'run' }),
   breeder: o => rat({ ...o, x: 130 }) + rat({ ...o, x: 238, y: 140, s: .32 }) + rat({ ...o, x: 270, y: 150, s: .28 }),
@@ -152,7 +153,7 @@ const RATART = {
 };
 function art(key, o = {}) {
   if (RATART[key]) {
-    const bg = { grill: '#f3dccf', cold: '#f5d9e6', pantry: '#d9e6f3' }[o.breed] || '#dfe3da';
+    const bg = '#ece6da';   // one neutral tone for every breed (breeds are shown by symbol, not colour)
     return svg(bg, ground(134) + RATART[key]({ x: 172, y: 142, s: 1.3, breed: o.breed || 'none' }), 150);
   }
   return S[key] ? S[key]() : null;
