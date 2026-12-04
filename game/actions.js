@@ -508,7 +508,7 @@ function legalActions(g, p) {
   }
   // 2 Food -> 1 star
   if (!capped && foodTotal(p) >= HEALCOST && p.stars < (p.maxStars || E.STARS))
-    push({ type: 'food_heal', label: `Spend ${HEALCOST} Food (+1 star)` });
+    push({ type: 'food_heal', label: `Heal: spend ${HEALCOST} Food for 1 star` });
   // TONIC: a Tonic Food card can be eaten on its own for 1 star (counts as your Defend card)
   if (process.env.TONIC && !capped && p.hand.some(c => c.tonic) && p.stars < (p.maxStars || E.STARS))
     push({ type: 'tonic_heal', label: 'Eat a Tonic (+1 star)' });

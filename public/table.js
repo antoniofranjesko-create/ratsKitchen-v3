@@ -313,19 +313,20 @@ function renderBar() {
   if (fire) msg.push('<span class="warn">Your inspection is ready. Fire it this turn or it expires.</span>');
   if (u.drew) msg.push('Done for this turn. Fire or feed if you can, then end your turn.');
   else if (u.total) msg.push(`You've played ${u.total} card${u.total > 1 ? 's' : ''}. Play more, or end your turn.${S.kround ? ' Each rival kitchen can be attacked once a round.' : ''}`);
-  else msg.push('<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food.');
+  else msg.push('<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food. Healing (1 Food = 1 star) counts as playing cards.');
   const btn = (id, label, cls = '') => `<button class="btn ${cls}" id="${id}">${label}</button>`;
   let h = '';
   if (fire) h += btn('bFire', 'Fire inspection', 'primary');
   if (by('v5rat')) h += btn('bRat', 'Take a rat');
   if (by('v5card')) h += btn('bCard', 'Draw a card');
   if (by('v5food')) h += btn('bFood', 'Take Food');
+  if (by('food_heal')) h += btn('bHeal', 'Heal: 1 Food → 1 ★');
   if (feeds.length) h += btn('bFeed', 'Feed a rat');
   if (by('end')) h += btn('bEnd', 'End turn', fire || u.total || u.drew ? '' : 'quiet');
   bar.innerHTML = `<div class="msg">${msg.join(' ')}</div><div class="btns">${h}</div>`;
   const on = (id, f) => { if ($(id)) $(id).onclick = f; };
   on('bFire', () => choose(fire));
-  on('bRat', () => send(by('v5rat'))); on('bCard', () => send(by('v5card'))); on('bFood', () => send(by('v5food')));
+  on('bRat', () => send(by('v5rat'))); on('bCard', () => send(by('v5card'))); on('bFood', () => send(by('v5food'))); on('bHeal', () => send(by('food_heal')));
   on('bEnd', () => send(by('end')));
   on('bFeed', () => {
     if (feeds.length === 1) return send(feeds[0], null, feeds[0].ratId);
@@ -478,7 +479,7 @@ function showRules() {
     <p>3. Make one choice: <b>play cards</b> (as many as you like; each rival kitchen can be attacked once per round, by anyone), or <b>take a rat</b>, or <b>draw another card</b>, or <b>take 1 Food</b>.</p>
     <p>Free any time on your turn: fire an inspection you armed last turn; feed rats (each once).</p>
     <h3>Kitchen</h3><p>${S.kcap ? `6 places; 3 rats of one breed take 2. A full kitchen can't take in a rat: no taking one, and nobody can deliver or dump one into it. If Pied Piper leaves you over 6, your least useful rat goes back to the rat deck.` : 'No limit.'}</p>
-    <h3>Winning</h3><p>Start your turn with ${S.threshold} rat weight to be Rat King, or be the last stall standing. There is no healing: Last Resort is the only way to win stars back.</p>
+    <h3>Winning</h3><p>Start your turn with ${S.threshold} rat weight to be Rat King, or be the last stall standing. <b>Healing: 1 Food restores 1 star</b> (counts as playing cards; never above your starting stars). Last Resort also wins stars back.</p>
     <h3>Reactions</h3><p>Grease the Palm cancels an inspection aimed at you; Wok Block cancels any other attack. They play for you automatically.</p>`);
 }
 function showLog() {
@@ -583,6 +584,7 @@ function describe(e) {
     case 'play': {
       if (e.type === 'v5rat') return `${who(e.by)} ${vb(e.by,'takes')} a rat from the rat deck`;
       if (e.type === 'v5card') return `${who(e.by)} ${vb(e.by,'draws')} another card`;
+      if (e.type === 'food_heal') return `${who(e.by)} ${vb(e.by,'spends')} 1 Food and ${vb(e.by,'wins')} back 1 star`;
       if (e.type === 'v5food') return `${who(e.by)} ${vb(e.by,'takes')} 1 Food`;
       if (e.type === 'feed') return `${who(e.by)} ${vb(e.by,'feeds')} a rat`;
       if (e.type === 'end') return null;

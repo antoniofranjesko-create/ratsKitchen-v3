@@ -20,7 +20,7 @@ const SIDE = {
   react: ['Reaction · free', '#2b62a0'], snap: ['Fires when drawn', '#7d4a1e'], day: ['Market Day', '#5b5b5b'],
   ref: ['Reference', '#333'], food: ['Pile', '#4f8a2e'], token: ['Token', '#555'],
 };
-const STARS = '9 with 3 players, 8 with 4–6';
+const STARS = '5 each';
 
 // ---------- market deck (81 + 4 Hot Ratato) ----------
 const M = [];
@@ -108,7 +108,7 @@ function poker(c) {
     <li><b>Draw 1</b> market card.</li>
     <li><b>One choice:</b> play <b>any cards</b> (each rival kitchen can be <span style="color:${SIDE.rival[1]}">attacked</span> once per round) · or take the top rat · or draw another card · or take 1 Food.</li>
     <li><b>End:</b> a Territorial on you ends.</li></ol>
-    <div class="small"><b>Free on your turn:</b> fire your armed inspection; feed rats (each once).<br>
+    <div class="small"><b>Free on your turn:</b> fire your armed inspection; feed rats (each once).<br><b>Heal:</b> 1 Food = 1 star back (part of playing cards; max 5 stars).<br>
     <b>Kitchen:</b> 6 places; 3 rats of one breed take 2. A <b>full</b> kitchen can't take in a rat (no taking, delivering or dumping one into it).<br><b>Three of a kind:</b> first time, take 1 Food, then turn this card over.<br><b>Stars:</b> ${STARS}.</div></div>`;
   const nests = c.nests ? `<div class="nests">${c.nests.map(nestBadge).join(c.nests.length > 1 ? '<span class="or">or</span>' : '')}</div>` : '';
   const stats = c.stats ? `<div class="stats">${stat('Weight', c.stats[0])}${stat('Heat', c.stats[1])}</div>` : '';
@@ -124,7 +124,7 @@ function mini(c) {
       <div class="stats m">${stat('Weight', c.w)}${stat('Heat', c.h)}${stat('Teeth', c.teeth)}</div><div class="mtext">${c.text}</div></div>`;
   }
   const [label, col] = SIDE[c.side];
-  const body = c.food ? 'Spend on <b>feeding</b> rats (and the Alpha Rat\'s guard). Spent Food goes back to the Food pile.'
+  const body = c.food ? 'Spend on <b>feeding</b> rats, or <b>heal: 1 Food = 1 star</b> (max 5). Spent Food goes back to the Food pile.'
     : 'The first time you hold <b>3 rats of one breed</b>, hand this in and take 1 Food. Once per game.';
   return `<div class="card mini" style="--c:${col}"><div class="mband"><span>${c.title}</span><span>${label}</span></div>${artBox(c, 24)}<div class="mtext big">${body}</div></div>`;
 }
@@ -179,7 +179,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <p><b>Rat King:</b> start your own turn with <b>10 or more rat weight</b> in your kitchen. Reaching 10 isn't enough on its own: you must still hold it when your next turn begins, so everyone gets one round to knock you down.<br>
 <b>Last stall standing:</b> every other stall has been shut down.</p>
 <h2>Components</h2>
-<p>Market deck: 101 cards + 4 Hot Ratato · Rat deck: 37 rats (3 Fat, 3 Mega Fat) · Market Day: 5 cards + 1 spare Mole · Food pile: 27 Food cards · 6 reference cards. <b>Also needed:</b> star tokens (coins or beads; up to 9 per player), and a few markers for kitchens attacked this round and a first-player marker.</p>
+<p>Market deck: 101 cards + 4 Hot Ratato · Rat deck: 37 rats (3 Fat, 3 Mega Fat) · Market Day: 5 cards + 1 spare Mole · Food pile: 27 Food cards · 6 reference cards. <b>Also needed:</b> star tokens (coins or beads; 5 per player), and a few markers for kitchens attacked this round and a first-player marker.</p>
 <h2>Setup</h2>
 <ol><li>Shuffle the <b>market deck</b> and the <b>rat deck</b> separately, side by side.</li>
 <li>Each player takes stars: <b>${STARS}</b>.</li>
@@ -204,7 +204,8 @@ const RULES = `<section class="page rules"><div class="rcols">
  <li><b>Draw</b> another market card.</li>
  <li><b>Take 1 Food</b> from the Food pile.</li></ul></li>
 <li><b>End:</b> a Territorial on your kitchen ends; discard it.</li></ol>
-<p><b>Free at any point in your turn:</b> fire an inspection you armed last turn; feed rats (each rat once per turn). There is no healing: Last Resort is the only way to win stars back.</p>
+<p><b>Free at any point in your turn:</b> fire an inspection you armed last turn; feed rats (each rat once per turn). </p>
+<p><b>Healing — 1 Food restores 1 star.</b> When you choose <b>Play cards</b>, you may also discard Food cards to win stars back: <b>each Food = 1 star</b>. Heal as many times as you have Food, but never above your starting <b>5 stars</b>. Healing is something you do for yourself, not an attack. Last Resort is the other way to win stars back.</p>
 <p><b>Reactions</b> are played free on someone else's turn: <b>Grease the Palm</b> cancels an inspection aimed at you; <b>Wok Block</b> cancels any other attack aimed at you.</p>
 <p><b>Kitchen size:</b> your kitchen has <b>6 places</b>; 3 rats of the same breed take only 2. A <b>full</b> kitchen can't take in a rat: you can't take one from the rat deck, and nobody can deliver or dump one into it (Special Delivery, Ratata Quente, Hot Ratato, Poach, Breeder). Pied Piper still passes rats, one in, one out; if a kitchen ends up over 6, its owner sends rats of their choice back into the rat deck.<br><b>Three of a kind:</b> the first time you hold 3 rats of the same breed, take 1 Food, then turn your reference card over. Once per game.</p>
 <p><b>A round</b> is one pass round the table. At the start of each round, flip the top <b>Market Day</b> (nobody knows what's next); it lasts that round. When the pile runs out, shuffle it.</p>
