@@ -24,7 +24,7 @@ const BREED = { red: 'Rex', blue: 'Hairless', green: 'Dumbo' };
 const BSYM = {
   red: '<svg viewBox="0 0 24 24"><path d="M12 12m-1.2 0a1.2 1.2 0 1 0 2.4 0a3.4 3.4 0 1 0-6.8 0a5.6 5.6 0 1 0 11.2 0a7.8 7.8 0 1 0-15.6 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   blue: '<svg viewBox="0 0 24 24"><path d="M12 2.8c4.6 0 7.4 6.2 7.4 10.4a7.4 7.4 0 0 1-14.8 0C4.6 9 7.4 2.8 12 2.8z" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M8.8 8.6c.8-1.7 1.9-2.6 3.2-2.8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>',
-  green: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6" fill="currentColor"/><circle cx="13.4" cy="11.2" r="4.6" fill="var(--hole,#fff)"/></svg>',
+  green: '<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.4a9.6 9.6 0 1 0 0 19.2a9.6 9.6 0 1 0 0-19.2zM13.4 6.6a4.6 4.6 0 1 1 0 9.2a4.6 4.6 0 1 1 0-9.2z" fill="currentColor"/></svg>',
   none: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3" stroke-dasharray="3 2.4"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.6v.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg>',
 };
 const bsym = c => `<i class="bsym">${BSYM[c || 'none']}</i>`;

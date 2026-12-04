@@ -11,7 +11,7 @@ fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(ART, { recursive: true });
 const BSVG = {
   grill: '<svg viewBox="0 0 24 24"><path d="M12 12m-1.2 0a1.2 1.2 0 1 0 2.4 0a3.4 3.4 0 1 0-6.8 0a5.6 5.6 0 1 0 11.2 0a7.8 7.8 0 1 0-15.6 0" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>',
   cold: '<svg viewBox="0 0 24 24"><path d="M12 2.8c4.6 0 7.4 6.2 7.4 10.4a7.4 7.4 0 0 1-14.8 0C4.6 9 7.4 2.8 12 2.8z" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M8.8 8.6c.8-1.7 1.9-2.6 3.2-2.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>',
-  pantry: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6" fill="currentColor"/><circle cx="13.4" cy="11.2" r="4.6" fill="#fff"/></svg>',
+  pantry: '<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.4a9.6 9.6 0 1 0 0 19.2a9.6 9.6 0 1 0 0-19.2zM13.4 6.6a4.6 4.6 0 1 1 0 9.2a4.6 4.6 0 1 1 0-9.2z" fill="currentColor"/></svg>',
   none: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3" stroke-dasharray="3 2.4"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.6v.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg>',
 };
 const NEST = { grill: [BSVG.grill, 'Rex'], cold: [BSVG.cold, 'Hairless'], pantry: [BSVG.pantry, 'Dumbo'], none: [BSVG.none, 'Undiscovered'] };
@@ -120,7 +120,7 @@ function mini(c) {
   if (c.rat) {
     const b = NEST[c.nest || 'none'];
     return `<div class="card mini rat" style="--c:#2b2622"><div class="mband"><span>${c.title}</span><i class="bsym">${b[0]}</i></div>
-      ${artBox({ key: c.key, icon: '🐀', breed: c.nest }, 17)}<div class="mnest"><i class="bsym">${b[0]}</i>${b[1]}</div>
+      ${artBox({ key: c.key, icon: '🐀', breed: c.nest }, 16)}<div class="mnest"><i class="bsym">${b[0]}</i>${b[1]}</div>
       <div class="stats m">${stat('Weight', c.w)}${stat('Heat', c.h)}${stat('Teeth', c.teeth)}</div><div class="mtext">${c.text}</div></div>`;
   }
   const [label, col] = SIDE[c.side];
@@ -155,19 +155,19 @@ i.v{position:absolute;width:0;height:5mm;border-left:.2mm solid #000}i.h{positio
 .emo{font-family:'Noto Color Emoji';font-size:28pt;line-height:1}.mini .emo{font-size:15pt}.artkey{font-size:5pt;color:#aaa;margin-top:.8mm}
 .nests{display:flex;align-items:center;gap:1mm;margin-bottom:1.2mm}.nest{display:inline-flex;align-items:center;gap:.8mm;color:#1d1b19;background:#fff;border:.35mm solid #1d1b19;border-radius:1mm;padding:.3mm 1.4mm .3mm .8mm;font:600 7pt Poppins,sans-serif}
 .bsym{display:inline-block;width:3.2mm;height:3.2mm;font-style:normal;line-height:0}.bsym svg{width:100%;height:100%}
-.mband .bsym{width:3.6mm;height:3.6mm;color:#fff}.mnest{display:flex;align-items:center;gap:.8mm}.mnest .bsym{width:3.4mm;height:3.4mm}.or{font-size:6.5pt;color:#666}
+.mband .bsym{width:5.6mm;height:5.6mm;color:#fff}.mnest{display:flex;align-items:center;gap:1.2mm}.mnest .bsym{width:6.2mm;height:6.2mm}.or{font-size:6.5pt;color:#666}
 .text{font-size:9.2pt;line-height:1.28;flex:1}.foot{font-size:5pt;color:#aaa;text-align:right}
 .stats{display:flex;gap:1.2mm;margin-bottom:1.2mm}.stat{flex:1;border:.3mm solid var(--c);border-radius:1mm;text-align:center;padding:.4mm 0}
 .sv{font:600 11pt/1 Poppins,sans-serif}.sl{font-size:5pt;text-transform:uppercase;letter-spacing:.06em;color:#555}
-.mini{padding:0 2.2mm 1.6mm;border-top:0}.mband{margin:0 -2.2mm;background:var(--c);color:#fff;font:600 7pt Poppins,sans-serif;padding:1mm 2.2mm;display:flex;justify-content:space-between;align-items:center}
-.mband span:last-child{font-family:'Noto Color Emoji',Poppins;font-size:7pt}.mini .art{margin:1.2mm 0 .8mm}.mnest{font:600 6pt Poppins,sans-serif;color:#1d1b19;margin-bottom:.8mm}
-.stats.m .sv{font-size:9.5pt}.mtext{font-size:7.2pt;line-height:1.2}.mtext.big{font-size:7.6pt}
+.mini{padding:0 2mm 1.4mm;border-top:0}.mband{margin:0 -2mm;background:var(--c);color:#fff;font:600 8.6pt Poppins,sans-serif;padding:.8mm 2mm;display:flex;justify-content:space-between;align-items:center}
+.mband span:last-child{font-family:'Noto Color Emoji',Poppins;font-size:7pt}.mini .art{margin:1.2mm 0 .8mm}.mnest{font:600 9pt Poppins,sans-serif;color:#1d1b19;margin-bottom:.8mm}
+.stats.m .sv{font-size:12pt}.stats.m .sl{font-size:5.6pt}.mtext{font-size:8pt;line-height:1.18}.mtext.big{font-size:8.4pt}
 .rules{padding:12mm 13mm}.rcols{columns:2;column-gap:7mm;font-size:8.1pt;line-height:1.3}.rcols h1{column-span:all;font:600 16pt Poppins,sans-serif;margin:0 0 2mm}.rcols h2{font:600 10.2pt Poppins,sans-serif;margin:2.4mm 0 .8mm;color:#b8322a;break-after:avoid}.rcols p,.rcols li{margin:0 0 1.2mm}.rcols ol,.rcols ul{margin:0 0 1.5mm;padding-left:4.5mm}.rcols ul ul{margin-top:.8mm}.tag{text-align:center;margin-top:3mm!important}
 .rot{position:relative;width:63mm;height:44mm;overflow:hidden}.rot>.card{position:absolute;width:44mm;height:63mm;left:9.5mm;top:-9.5mm;transform:rotate(-90deg)}
 .grid.mini .poker{padding:0 2.2mm 1.4mm}.grid.mini .band{margin:0 -2.2mm;font-size:5.6pt;padding:.8mm 2.2mm;letter-spacing:.05em}
-.grid.mini .title{font-size:8.2pt;margin-top:.9mm}.grid.mini .sub{font-size:5.6pt}.grid.mini .art{margin:1mm 0 .8mm}.grid.mini .emo{font-size:14pt}
-.grid.mini .text{font-size:7.4pt;line-height:1.18}.grid.mini .nests{margin-bottom:.7mm;gap:.6mm}.grid.mini .nest{font-size:5.4pt;padding:.2mm 1mm .2mm .6mm}.grid.mini .nest .bsym{width:2.6mm;height:2.6mm}.grid.mini .or{font-size:5pt}
-.grid.mini .stats{margin-bottom:.7mm}.grid.mini .sv{font-size:8.5pt}.grid.mini .foot{display:none}
+.grid.mini .title{font-size:9pt;margin-top:.8mm}.grid.mini .sub{font-size:5.6pt}.grid.mini .art{margin:1mm 0 .8mm}.grid.mini .emo{font-size:14pt}
+.grid.mini .text{font-size:7.8pt;line-height:1.16}.grid.mini .nests{margin-bottom:.7mm;gap:.6mm}.grid.mini .nest{font-size:6.6pt;padding:.2mm 1.2mm .2mm .6mm}.grid.mini .nest .bsym{width:4mm;height:4mm}.grid.mini .or{font-size:5pt}
+.grid.mini .stats{margin-bottom:.7mm}.grid.mini .sv{font-size:10pt}.grid.mini .foot{display:none}
 .grid.mini .ref{font-size:5.9pt;line-height:1.16;padding-left:3mm;margin:.6mm 0}.grid.mini .ref li{margin-bottom:.2mm}.grid.mini .small{font-size:5.5pt;line-height:1.15}
 .ref{font-size:7.9pt;line-height:1.26;padding-left:4mm;margin:1.2mm 0}.ref li{margin-bottom:.5mm}.small{font-size:7pt;line-height:1.25;color:#333}`;
 
