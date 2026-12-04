@@ -124,7 +124,7 @@ function mini(c) {
       <div class="stats m">${stat('Weight', c.w)}${stat('Heat', c.h)}${stat('Teeth', c.teeth)}</div><div class="mtext">${c.text}</div></div>`;
   }
   const [label, col] = SIDE[c.side];
-  const body = c.food ? 'Spend on <b>feeding</b> rats, or <b>heal: 1 Food = 1 star</b> (max 5). Spent Food goes back to the Food pile.'
+  const body = c.food ? 'Spend on a rat\'s <b>Feed</b> ability (only rats that say Feed), the Alpha\'s guard, or <b>heal: 1 Food = 1 star</b> (max 5). Spent Food goes back to the Food pile.'
     : 'The first time you hold <b>3 rats of one breed</b>, hand this in and take 1 Food. Once per game.';
   return `<div class="card mini" style="--c:${col}"><div class="mband"><span>${c.title}</span><span>${label}</span></div>${artBox(c, 24)}<div class="mtext big">${body}</div></div>`;
 }
@@ -212,7 +212,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <p><b>Cards on rats</b> (Muzzle, Disease, Stink Bomb, Ear Tag, Cat, Hot Chilli) stay with the rat wherever it goes: poached, dumped, passed. When the rat goes back into the rat deck, they're discarded. Stink Bombs cost a star on <b>Stink Inspection</b>; Ear-Tagged rats go back to the rat deck on <b>Pest Control</b>. Spice Rats can't take them; Feral Rats can't be tagged. <b>Deep Clean</b> clears every one of them from your kitchen.</p>
 <h2>Rats</h2>
 <p>Every rat has a <b>breed</b>, a <b>weight</b> (counts towards Rat King), a <b>heat</b> (damage when its breed is inspected) and <b>Teeth</b> (for Scrap Fights; every rat has a different number, so fights never tie). Some have an ability.<br>
-<b>Feeding:</b> pay the Food shown to use a Feed ability. Each rat can be fed once per turn: turn it sideways, and straighten it at the start of your next turn.</p>
+<b>Feeding:</b> only rats with a <b>Feed</b> ability can be fed (Hog, Runner, Breeder, Scavenger); pay the Food shown to use it. Each rat can be fed once per turn: turn it sideways, and straighten it at the start of your next turn.</p>
 <h2>Inspections</h2>
 <p>An inspection names a breed. The target loses stars equal to the <b>total heat of their rats of that breed</b>; no rats of that breed, nothing happens. Rats are never removed by an inspection.</p>
 <ul><li><b>Scheduled Inspection:</b> arm it in front of you (your Attack). On your <b>next</b> turn fire it at a rival for free; if you don't, it expires at the end of that turn. Two-breed cards: pick one breed when you fire. Only one armed at a time.</li>

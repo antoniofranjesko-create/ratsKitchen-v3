@@ -64,7 +64,7 @@ const T = {
   delivery: ['Special Delivery', 'Put the top rat of the rat deck into <b>any</b> kitchen (not into a full kitchen). Counts as Attack or Defend, by where it goes.'],
   grease: ['Grease the Palm', 'On another player\'s turn: <b>cancel one inspection</b> aimed at you. Played for you automatically.'],
   wok: ['Wok Block', 'On another player\'s turn: <b>cancel any other attack</b> aimed at you. Played for you automatically.'],
-  food: ['Food', 'Spend it to feed a rat (each rat once a turn).'],
+  food: ['Food', 'Spend it on: a <b>Feed</b> ability (only rats that say Feed: Hog, Runner, Breeder, Scavenger; each once a turn), the Alpha Rat\'s guard, or <b>healing: 1 Food = 1 star</b> (never above 5).'],
 };
 const DAY = {
   stink: 'Every player loses <b>1 star</b> for each Stink Bomb on their rats. The bombs stay.',
