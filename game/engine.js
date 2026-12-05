@@ -33,6 +33,7 @@ const RATS = {
   breeder:{ name: 'Breeder Rat',w: 1, heat: 1, prop: 'breed',       col: true,  desc: 'FREE, once per turn: take any rat from the alley.' },
   ratato: { name: 'Ratato', w: 0, heat: 1, prop: null,        col: true,  desc: 'Weight 0, heat 1. Drawn straight into YOUR kitchen — worthless stock that still draws the inspector eye.' },
   trap:   { name: 'Rat Trap', w: 0, heat: 0, prop: 'trap', col: false, desc: 'Not a rat. Takes one of your kitchen places. On your turn, bait it with one of your rats: both go back into the rat deck.' },
+  pouch:  { name: 'Pouch Rat', w: 1, heat: +(process.env.POUCHHEAT || 1), prop: 'pouch', col: true, desc: 'Pouch: one weight-1 rat can ride inside. It takes no kitchen place, its weight counts, its heat doesn\'t, and it has no ability while inside. It goes wherever the Pouch Rat goes.' },
   lookout:{ name: 'Lookout Rat', w: 1, heat: +(process.env.LOOKHEAT || 1), prop: 'lookout', col: true, desc: 'Once on your turn: look at the top card of the market deck or the rat deck.' },
   hotrat: { name: 'Hot Ratato', w: 0, heat: 1, prop: 'sabotage',  col: true,  desc: 'Weight 0, heat 1. Held in hand, then thrown into a RIVAL kitchen — all heat, no value. Never your own.' },
 };
@@ -165,6 +166,7 @@ function deckConfig(P) {
     if (process.env.MEGAFAT) { const k = Math.min(ratMaster.fat, +process.env.MEGAFAT); ratMaster.fat -= k; ratMaster.megafat = k; }   // 4 Dec: some Fat Rats become Mega Fat (weight 3)
     if (process.env.NOBOILER) ratMaster.boiler = 0;   // 22 Nov: Boiler cut — Feral covers it
     if (process.env.SHEET) Object.assign(ratMaster, { sow: 0, larder: 0, scav: 2, plain: ratMaster.plain + +(process.env.STREETADD || 0) });
+    if (process.env.POUCH) ratMaster.pouch = +process.env.POUCH;   // 5 Dec: Pouch Rat
     if (process.env.RTRAP) ratMaster.trap = +process.env.RTRAP;   // 5 Dec: Rat Traps in the rat deck
     if (process.env.LOOKOUT) { const k = Math.min(ratMaster.plain, +process.env.LOOKOUT); ratMaster.plain -= k; ratMaster.lookout = k; }   // 5 Dec: Lookout Rats replace Street Rats
     return { actions, ratMaster, deckRats: 0, ratatoRats, hotratRats, reshuffleRats: 0 };
@@ -201,7 +203,7 @@ function makeRat(kind, colour) {
   return makeRat0(kind, colour);
 }
 // Teeth (rat sheet v2): every card its own number; weak inverse link to weight, with outliers
-const TEETH = { ratato: [3, 5, 23, 29], fat: process.env.MEGAFAT ? [1, 2, 8, 12, 13, 30].slice(0, 6 - +process.env.MEGAFAT) : [1, 2, 8, 12, 13, 30], megafat: [1, 2, 8, 12, 13, 30].slice(6 - +(process.env.MEGAFAT || 0)), hog: [6, 9, 19], plain: process.env.LOOKOUT ? [10, 15, 18, 21].slice(0, 4 - +process.env.LOOKOUT) : [10, 15, 18, 21], lookout: [21, 18, 15, 10], sewer: [26, 38],
+const TEETH = { pouch: [40], ratato: [3, 5, 23, 29], fat: process.env.MEGAFAT ? [1, 2, 8, 12, 13, 30].slice(0, 6 - +process.env.MEGAFAT) : [1, 2, 8, 12, 13, 30], megafat: [1, 2, 8, 12, 13, 30].slice(6 - +(process.env.MEGAFAT || 0)), hog: [6, 9, 19], plain: process.env.LOOKOUT ? [10, 15, 18, 21].slice(0, 4 - +process.env.LOOKOUT) : [10, 15, 18, 21], lookout: [21, 18, 15, 10], sewer: [26, 38],
   runner: [7, 16, 31], breeder: [20, 27], toll: [11, 17, 28], spice: [14, 32], grub: [35, 36, 37], boiler: [4, 22],
   feral: [25, 39], alpha: [24], scav: [33, 34] };
 const _tc = {};
@@ -434,7 +436,7 @@ function drawCard(g) {
 function logAdd(g, msg) { g.log.push(msg); if (g.log.length > 60) g.log.shift(); }
 
 // ── stat helpers ───────────────────────────────────────────────────────────
-const weight = p => p.rats.reduce((s, r) => s + r.w, 0);
+const weight = p => p.rats.reduce((s, r) => s + r.w + (r._pouch ? r._pouch.w : 0), 0);   // a rat in a pouch counts its weight
 const winWeight = (p) => weight(p);   // Alpha has no special win role; weight is weight
 const heat   = p => p.rats.reduce((s, r) => s + r.heat, 0);
 // TRIB (test lever, 4 Dec): a bonus per breed while you hold 3+ of it, e.g. 'red:a,blue:c,green:d'
@@ -495,6 +497,7 @@ function refillAlley(g) {
     else for (let i = g.bins.length - 1; i >= 0; i--) { if (g.bins[i].rat) { idx = i; break; } }
     if (idx < 0) break;                       // bins exhausted
     const got = g.bins.splice(idx, 1)[0];
+    if (got.rat && got.rat._pouch) { g.bins.push({ id: got.rat._pouch.id, rat: got.rat._pouch }); got.rat._pouch = null; }   // a pouched rat went back into the deck with its Pouch Rat
     if (got.rat && got.rat.kind === 'hog') got.rat.w = 1;
     if (got.rat) { got.rat._chilliBy = null; got.rat._catShield = false; got.rat._stink = 0; got.rat._tag = 0; }   // placed cards (Hot Chilli, Cat) are discarded when a rat leaves play
     if (got.rat && got.rat._muzzled) { got.rat.prop = got.rat._muzzled; got.rat._muzzled = null; }   // tucked nerfs are discarded when a rat leaves play

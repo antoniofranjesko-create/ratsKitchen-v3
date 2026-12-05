@@ -310,3 +310,7 @@ input{width:100%;min-height:44px;border-radius:10px;border:1px solid #4a3a2c;bac
 .rat.trap.mini .rn,.rat.trap.mini .rs{font-size:7px}
 .chip.trapchip{background:#d9cdb6;border-style:dashed;padding:1px}
 .chip.trapchip svg{width:15px;height:15px}
+
+/* Pouch Rat: a rat riding in the pouch */
+.rat .joey{position:absolute;left:50%;transform:translateX(-50%);bottom:22%;background:#f3d36b;color:#2b2622;border:1.5px solid #2b2622;border-radius:10px;font-weight:800;font-size:11px;padding:0 5px;line-height:15px}
+.rat.mini .joey{font-size:8px;line-height:11px;padding:0 3px}

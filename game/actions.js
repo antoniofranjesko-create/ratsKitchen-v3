@@ -309,7 +309,7 @@ function payFood(g, p, n) {
 //   V5TURN=one  : play 1 card | take a rat | draw a card
 //   V5TURN=ad   : play 1 attack and/or 1 defence | take a rat | draw a card
 //   V5TURN=plus : play 1 card AND then take a rat or draw a card
-const V5FREE = { bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
+const V5FREE = { pouch: 1, bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
 const V5DEF = { deepclean: 1, tonic_heal: 1, food_heal: 1, eat_lastresort: 1, boardup: 1, cat: 1, gambit: 1, copycat: 1, backdoor: 1 };
 // ARMDEF: arming an inspection names no rival yet, so it counts as a card on yourself
 if (process.env.ARMDEF) { V5DEF.sched1 = 1; V5DEF.sched2 = 1; }
@@ -530,6 +530,11 @@ function legalActions(g, p) {
 
   // ── RAT TRAP (5 Dec): bait it with one of your rats, both go back into the rat deck ──
   if ((p.traps || []).length && p.rats.length) push({ type: 'bait', needsRat: true, label: 'Bait the Rat Trap (a rat and the trap go back into the rat deck)' });
+  // ── POUCH RAT (5 Dec): tuck a weight-1 rat into an empty pouch (free); it leaves the kitchen line ──
+  {
+    const mama = p.rats.find(r => r.prop === 'pouch' && !r._pouch && !r._muzzled);
+    if (mama && p.rats.some(r => r !== mama && r.w === 1 && r.prop !== 'pouch' && r.kind !== 'hog')) push({ type: 'pouch', needsRat: true, mamaId: mama.id, label: 'Pouch: put a weight-1 rat in the Pouch Rat\'s pouch' });
+  }
   // ── LOOKOUT RAT (5 Dec): once a turn, look at the top of the market deck or the rat deck ──
   if (!p._lookedThisTurn && p.rats.some(r => r.prop === 'lookout')) {
     push({ type: 'lookout', deck: 'market', label: 'Lookout: peek at the top market card' });
@@ -1037,6 +1042,15 @@ function apply0(g, p, act, targetId, ratId) {
       if (global.__v5) global.__v5.baits = (global.__v5.baits || 0) + 1;
       break;
     }
+    case 'pouch': {
+      const mama = p.rats.find(r => r.id === act.mamaId && r.prop === 'pouch' && !r._pouch);
+      const r = p.rats.find(x => x.id === ratId && x !== mama && x.w === 1 && x.prop !== 'pouch' && x.kind !== 'hog');
+      if (!mama || !r) break;
+      p.rats = p.rats.filter(x => x !== r); mama._pouch = r;
+      E.logAdd(g, `${p.name} tucks a ${r.name} into the Pouch Rat's pouch.`);
+      if (global.__v5) global.__v5.pouches = (global.__v5.pouches || 0) + 1;
+      break;
+    }
     case 'lookout': {
       if (p._lookedThisTurn) break;
       p._lookedThisTurn = true;
@@ -1171,6 +1185,8 @@ function botTurnV5(g, p) {
     if (acts.some(a => a.type === 'lookout' && a.deck === 'rat')) { apply(g, p, acts.find(a => a.type === 'lookout' && a.deck === 'rat')); continue; }
     if (p._peek && p._peek.deck === 'rat' && p._peek.kind === 'trap') acts = acts.filter(a => a.type !== 'v5rat');
     // Rat Trap: bait it with the lightest rat when the kitchen is full or a junk / nerfed rat is going spare
+    const pch = acts.find(a => a.type === 'pouch');
+    if (pch) { const c = p.rats.filter(r => r.id !== pch.mamaId && r.w === 1 && r.prop !== 'pouch' && r.kind !== 'hog').sort((x, y) => (y.heat - x.heat) || ((x.prop ? 1 : 0) - (y.prop ? 1 : 0)))[0]; if (c) { apply(g, p, pch, null, c.id); continue; } }
     const bait = acts.find(a => a.type === 'bait');
     if (bait) {
       const junk = p.rats.slice().sort((x, y) => (x.w - y.w) || (!!y._tag - !!x._tag) || (!!y._chilliBy - !!x._chilliBy) || (y.heat - x.heat))[0];

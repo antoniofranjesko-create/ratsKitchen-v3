@@ -69,6 +69,7 @@ const POKER = [...M, ...P2];
 // ---------- rat deck (37 rats + 3 Rat Traps) ----------
 const RATS = [
   ['plain', 'Street Rat', 1, 1, [10, 15], 'None.'],
+  ['pouch', 'Pouch Rat', 1, 1, [40], '<b>Pouch:</b> one weight-1 rat can ride inside (free, on your turn). It takes <b>no place</b>; its weight counts, its <b>heat doesn\'t</b>; no ability while inside. It goes wherever the Pouch Rat goes.'],
   ['lookout', 'Lookout Rat', 1, 1, [18, 21], 'Once on your turn: look at the top card of the <b>market deck</b> or the <b>rat deck</b>, then put it back.'],
   ['fat', 'Fat Rat', 2, 2, [1, 2, 8], 'None.'],
   ['megafat', 'Mega Fat Rat', 3, 2, [12, 13, 30], 'None: very heavy.'],
@@ -183,7 +184,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <p><b>Rat King:</b> start your own turn with <b>9 or more rat weight</b> in your kitchen. Reaching 9 isn't enough on its own: you must still hold it when your next turn begins, so everyone gets one round to knock you down.<br>
 <b>Last stall standing:</b> every other stall has been shut down.</p>
 <h2>Components</h2>
-<p>Market deck: 101 cards + 4 Hot Ratato · Rat deck: 40 cards (37 rats, incl. 3 Fat, 3 Mega Fat, 2 Lookout; and 3 Rat Traps) · Market Day: 5 cards + 1 spare Mole · Food pile: 27 Food cards · 6 reference cards. <b>Also needed:</b> star tokens (coins or beads; 5 per player), and a few markers for kitchens attacked this round and a first-player marker.</p>
+<p>Market deck: 101 cards + 4 Hot Ratato · Rat deck: 41 cards (38 rats, incl. 3 Fat, 3 Mega Fat, 2 Lookout, 1 Pouch; and 3 Rat Traps) · Market Day: 5 cards + 1 spare Mole · Food pile: 27 Food cards · 6 reference cards. <b>Also needed:</b> star tokens (coins or beads; 5 per player), and a few markers for kitchens attacked this round and a first-player marker.</p>
 <h2>Setup</h2>
 <ol><li>Shuffle the <b>market deck</b> and the <b>rat deck</b> separately, side by side.</li>
 <li>Each player takes stars: <b>${STARS}</b>.</li>
@@ -208,7 +209,7 @@ const RULES = `<section class="page rules"><div class="rcols">
  <li><b>Draw</b> another market card.</li>
  <li><b>Take 1 Food</b> from the Food pile.</li></ul></li>
 <li><b>End:</b> a Territorial on your kitchen ends; discard it.</li></ol>
-<p><b>Free at any point in your turn:</b> fire an inspection you armed last turn; feed rats (each rat once per turn); bait a Rat Trap; use a Lookout Rat.</p>
+<p><b>Free at any point in your turn:</b> fire an inspection you armed last turn; feed rats (each rat once per turn); bait a Rat Trap; use a Lookout Rat; fill a Pouch Rat's pouch.</p>
 <p><b>Healing — 1 Food restores 1 star.</b> When you choose <b>Play cards</b>, you may also discard Food cards to win stars back: <b>each Food = 1 star</b>. Heal as many times as you have Food, but never above your starting <b>5 stars</b>. Healing is something you do for yourself, not an attack. Last Resort is the other way to win stars back.</p>
 <p><b>Reactions</b> are played free on someone else's turn: <b>Grease the Palm</b> cancels an inspection aimed at you; <b>Wok Block</b> cancels any other attack aimed at you.</p>
 <p><b>Kitchen size:</b> your kitchen has <b>6 places</b>; 3 rats of the same breed take only 2. A <b>full</b> kitchen can't take in a rat: you can't take one from the rat deck, and nobody can deliver or dump one into it (Special Delivery, Ratata Quente, Hot Ratato, Poach, Breeder). Pied Piper still passes rats, one in, one out; if a kitchen ends up over 6, its owner sends rats of their choice back into the rat deck.<br><b>Three of a kind:</b> the first time you hold 3 rats of the same breed, take 1 Food, then turn your reference card over. Once per game.</p>
@@ -216,7 +217,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <p><b>Cards on rats</b> (Muzzle, Disease, Stink Bomb, Ear Tag, Cat, Hot Chilli) stay with the rat wherever it goes: poached, dumped, passed. When the rat goes back into the rat deck, they're discarded. Stink Bombs cost a star on <b>Stink Inspection</b>; Ear-Tagged rats go back to the rat deck on <b>Pest Control</b>. Spice Rats can't take them; Feral Rats can't be tagged. <b>Deep Clean</b> clears every one of them from your kitchen.</p>
 <h2>Rats</h2>
 <p>Every rat has a <b>breed</b>, a <b>weight</b> (counts towards Rat King), a <b>heat</b> (damage when its breed is inspected) and <b>Teeth</b> (for Scrap Fights; every rat has a different number, so fights never tie). Some have an ability.<br>
-<b>Rat Trap</b> (3 in the rat deck): not a rat (no weight, heat, breed or Teeth). Whenever it comes off the rat deck — taking a rat, Breeder, Back Door, Special Delivery — it goes into the kitchen the rat was heading for and <b>takes one of the 6 places</b>. It can't be moved, fed or targeted. On your turn, free, <b>bait it</b> with one of your rats: the rat and the trap both go back into the rat deck. A weight-0 Ratato makes good bait.<br><b>Lookout Rat:</b> once on your turn, free, look at the top card of the market deck <b>or</b> the rat deck, and put it back.<br><b>Feeding:</b> only rats with a <b>Feed</b> ability can be fed (Hog, Runner, Breeder, Scavenger); pay the Food shown to use it. Each rat can be fed once per turn: turn it sideways, and straighten it at the start of your next turn.</p>
+<b>Rat Trap</b> (3 in the rat deck): not a rat (no weight, heat, breed or Teeth). Whenever it comes off the rat deck — taking a rat, Breeder, Back Door, Special Delivery — it goes into the kitchen the rat was heading for and <b>takes one of the 6 places</b>. It can't be moved, fed or targeted. On your turn, free, <b>bait it</b> with one of your rats: the rat and the trap both go back into the rat deck. A weight-0 Ratato makes good bait.<br><b>Pouch Rat:</b> on your turn, free, tuck one of your weight-1 rats into its pouch (one at a time; not a Hog). The pouched rat takes <b>no kitchen place</b>, its weight still counts, its heat is ignored by inspections, and it has no ability while inside. It goes wherever the Pouch Rat goes; if the Pouch Rat goes back into the rat deck, so does the rat in its pouch.<br><b>Lookout Rat:</b> once on your turn, free, look at the top card of the market deck <b>or</b> the rat deck, and put it back.<br><b>Feeding:</b> only rats with a <b>Feed</b> ability can be fed (Hog, Runner, Breeder, Scavenger); pay the Food shown to use it. Each rat can be fed once per turn: turn it sideways, and straighten it at the start of your next turn.</p>
 <h2>Inspections</h2>
 <p>An inspection names a breed. The target loses stars equal to the <b>total heat of their rats of that breed</b>; no rats of that breed, nothing happens. Rats are never removed by an inspection.</p>
 <ul><li><b>Scheduled Inspection:</b> arm it in front of you (your Attack). On your <b>next</b> turn fire it at a rival for free; if you don't, it expires at the end of that turn. Two-breed cards: pick one breed when you fire. Only one armed at a time.</li>
