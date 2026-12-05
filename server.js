@@ -1,7 +1,7 @@
 // ── LONG MODE (branch long-mode): this server runs long mode v1 by default ──
 // Any of these can still be overridden with an environment variable.
-const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '10',
-  KIND3: '1', FOODCARD: '1', FOODSTART: '2', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '1', KCAP: '6', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:5,grease:5,wok:5,hotratato:6,delivery:8', MEGAFAT: '3', KFULL: '1' };
+const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '9',
+  KIND3: '1', FOODCARD: '1', FOODSTART: '2', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '1', KCAP: '6', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:5,grease:5,wok:5,hotratato:6,delivery:8', MEGAFAT: '3', KFULL: '1', RTRAP: '3', LOOKOUT: '2' };
 for (const [k, v] of Object.entries(LONG_DEFAULTS)) if (process.env[k] === undefined) process.env[k] = v;
 // RAT'S KITCHEN v3 — SERVER
 'use strict';
@@ -77,7 +77,8 @@ function project(g, viewerId, room) {
     players: g.players.map(p => ({
       id: p.id, name: p.name, bot: p.bot, alive: p.alive,
       connected: p.bot || !!(seat(p.id) && seat(p.id).connected),
-      stars: p.stars, maxStars: p.maxStars || E.STARS, food: p.food || 0, weight: E.weight(p), heat: E.heat(p), count: p.rats.length,
+      stars: p.stars, maxStars: p.maxStars || E.STARS, food: p.food || 0, weight: E.weight(p), heat: E.heat(p), count: p.rats.length, traps: (p.traps || []).length,
+      peek: (p.id === viewerId && p._peek) ? p._peek : null,
       // rats are public (zones are public) — show kind + colour, no ids to others
       rats: p.rats.map(r => ({ id: r.id, kind: r.kind, name: r.name, w: r.w, heat: r.heat, col: r.col, cols: r.cols||null, prop: r.prop || r._muzzled || null, teeth: r.teeth || 0, muzzled: !!r._muzzled, diseased: !!r._dis, stink: !!r._stink, tagged: !!r._tag, desc: (E.RATS[r.kind]&&E.RATS[r.kind].desc)||"", shielded: !!r._catShield, chilli: !!r._chilliBy })),
       armed: p.armed ? { cap: p.armed.cap, ready: p.armed.age >= 1, cols: (p.id === viewerId ? (p.armed.cols||null) : null) } : null,
@@ -389,13 +390,13 @@ io.on('connection', (socket) => {
     socket.emit('gambitPeek', { cardId: id, options: top });
   });
 
-  socket.on('act', ({ type, id, target, ratId, theirRatId, cols, named, pickId, keepId }) => {
+  socket.on('act', ({ type, id, target, ratId, theirRatId, cols, named, pickId, keepId, deck }) => {
     const room = rooms[myRoom]; if (!room || !room.game || room.game.over) return;
     const g = room.game;
     if (g.players[g.active].id !== myId) return;
     const p = g.players[g.active];
     const acts = A.legalActions(g, p);
-    const act = acts.find(a => a.type === type && (id ? a.id === id : true) && (type === 'feed' && ratId ? a.ratId === ratId : true));
+    const act = acts.find(a => a.type === type && (id ? a.id === id : true) && (type === 'feed' && ratId ? a.ratId === ratId : true) && (type === 'lookout' ? a.deck === deck : true));
     if (!act) return;
     // attach pick metadata to the act for apply()
     if (cols) act.cols = cols;
@@ -472,7 +473,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = 'L2.4';
+const VERSION = 'L2.5';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {
@@ -486,7 +487,7 @@ const VERSION = 'L2.4';
     const dayKey = { stink: 'day_stink', pest: 'day_pest', pied_piper: 'day_piper', roulette: 'day_roulette', day_off: 'day_dayoff', rat_release: 'day_release', frenzy: 'day_frenzy', blackout: 'day_blackout' };
     for (const [ev, k] of Object.entries(dayKey)) { const a = art(k); if (a) days[ev] = a; }
     const rats = {};
-    const kindArt = { megafat: 'megafat', plain: 'plain', runner: 'runner', fat: 'fat', hog: 'hog', breeder: 'breeder', scav: 'scav', toll: 'toll', alpha: 'alpha', feral: 'feral', spice: 'spice', grub: 'grub', sewer: 'sewer', ratato: 'ratato', hotrat: 'ratato', sow: 'plain', boiler: 'plain', larder: 'plain' };
+    const kindArt = { trap: 'trap', lookout: 'lookout', megafat: 'megafat', plain: 'plain', runner: 'runner', fat: 'fat', hog: 'hog', breeder: 'breeder', scav: 'scav', toll: 'toll', alpha: 'alpha', feral: 'feral', spice: 'spice', grub: 'grub', sewer: 'sewer', ratato: 'ratato', hotrat: 'ratato', sow: 'plain', boiler: 'plain', larder: 'plain' };
     const breed = { red: 'grill', blue: 'cold', green: 'pantry', none: 'none' };
     for (const kind of Object.keys(E.RATS)) for (const [col, b] of Object.entries(breed)) { const a = art(kindArt[kind] || 'plain', { breed: b }); if (a) rats[kind + '_' + col] = a; }
     return JSON.stringify({ cards, days, rats });

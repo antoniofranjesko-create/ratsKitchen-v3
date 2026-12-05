@@ -161,7 +161,7 @@ function render() {
   if (!S) return;
   renderTop(); renderSeats(); renderCentre(); renderMine(); renderHand(); renderBar();
   if (S.over) showWinner();
-  else showRoulette();
+  else { showRoulette(); showPeek(); }
 }
 let rrOpen = false;
 function showRoulette() {
@@ -205,7 +205,9 @@ function seatHTML(p) {
   for (const k of p.kitchenCards || []) if (k.key !== 'hit') flags.push(`<span class="flag">${esc(k.name)}</span>`);
   if (!p.bot && p.connected === false) flags.push('<span class="flag">Offline</span>');
   const wide = $('table').clientWidth >= 900;
-  const chips = wide ? p.rats.map(r => ratHTML(r, 'mini')).join('') : p.rats.map(r => `<span class="chip ${r.chilli || r.stink || r.tagged ? 'nerf hot' : (r.muzzled || r.diseased) ? 'nerf' : ''}" data-rid="${esc(r.id)}" title="${breedName(r.col)}">${bsym(r.col)}<b>${r.w}</b></span>`).join('');
+  const tr = p.traps || 0;
+  const chips = wide ? p.rats.map(r => ratHTML(r, 'mini')).join('') + trapHTML('mini').repeat(tr)
+    : p.rats.map(r => `<span class="chip ${r.chilli || r.stink || r.tagged ? 'nerf hot' : (r.muzzled || r.diseased) ? 'nerf' : ''}" data-rid="${esc(r.id)}" title="${breedName(r.col)}">${bsym(r.col)}<b>${r.w}</b></span>`).join('') + `<span class="chip trapchip" title="Rat Trap">${TRAPSVG}</span>`.repeat(tr);
   return `<button class="${cls.join(' ')}" data-pid="${p.id}" aria-label="${esc(p.name)}'s kitchen">${awning(colOf(p.id))}
     <div class="nm">${esc(p.name)}${p.bot ? '<i>bot</i>' : ''}<span class="hc" data-hand="${p.id}">${p.handCount}</span></div>
     <div class="lamps">${lamps(p.stars, p.maxStars || S.maxStars)}</div>
@@ -246,15 +248,16 @@ function renderMine() {
   if (p.weight >= S.threshold) flags.push('<span class="flag king">Hold on: Rat King at the start of your turn</span>');
   if (p.armed) flags.push(`<span class="flag arm">Your inspector ${p.armed.ready ? 'is ready: fire it this turn' : 'is arming'}${(p.armed.cols || []).length ? ' · ' + p.armed.cols.map(c => BREED[c]).join(' or ') : ''}</span>`);
   for (const k of p.kitchenCards || []) flags.push(`<span class="flag ${k.key === 'hit' ? 'hit' : ''}">${esc(k.name)}</span>`);
-  const used = S.kcap ? placesUsed(p.rats) : null;
+  const used = S.kcap ? placesUsed(p.rats, p.traps || 0) : null;
   const pick = MODE && MODE.kind === 'myrat' ? MODE.eligible : null;
   box.innerHTML = `${awning(colOf(YOU))}
     <div class="row"><span class="who">${esc(p.name)}</span><span class="lamps">${lamps(p.stars, p.maxStars || S.maxStars)}</span>
       <span class="wtbig">${p.weight}<small>/${S.threshold}</small></span></div>
     <div class="row"><span class="places">${used != null ? `Kitchen ${used}/${S.kcap} places · heat ${p.heat}` : 'Heat ' + p.heat}</span></div>
-    <div class="myrats">${p.rats.length ? p.rats.map(r => ratHTML(r, pick ? (pick.includes(r.id) ? 'pick' : 'dim') : '')).join('') : '<span class="empty">No rats yet. Take one from the rat deck.</span>'}</div>
+    <div class="myrats">${p.rats.length ? p.rats.map(r => ratHTML(r, pick ? (pick.includes(r.id) ? 'pick' : 'dim') : '')).join('') : (p.traps ? '' : '<span class="empty">No rats yet. Take one from the rat deck.</span>')}${trapHTML(pick ? 'dim' : '').repeat(p.traps || 0)}</div>
     ${flags.length ? `<div class="flags">${flags.join('')}</div>` : ''}`;
   box.onclick = e => {
+    if (e.target.closest('.rat.trap')) { const b = (S.yourActions || []).find(x => x.type === 'bait'); return b ? startBait(b) : showTrapInfo(); }
     const rEl = e.target.closest('.rat');
     if (MODE && MODE.kind === 'target' && MODE.act.targets.includes(YOU) && !rEl) return pickTarget(YOU);
     if (!rEl) return;
@@ -263,10 +266,10 @@ function renderMine() {
     showRat(r, YOU);
   };
 }
-function placesUsed(rats) {
-  if (!S.kset) return rats.length;
+function placesUsed(rats, traps = 0) {
+  if (!S.kset) return rats.length + traps;
   const by = {}; for (const r of rats) if (r.col) by[r.col] = (by[r.col] || 0) + 1;
-  let n = rats.length; for (const c in by) n -= Math.floor(by[c] / 3);
+  let n = rats.length + traps; for (const c in by) n -= Math.floor(by[c] / 3);
   return n;
 }
 function cardActs(c) { return (S.yourActions || []).filter(a => a.id === c.id && !a.disabled); }
@@ -318,6 +321,24 @@ if (HOVER) {
   });
   document.addEventListener('mousedown', unpeek);
 }
+// ---------- Rat Trap and Lookout Rat ----------
+const TRAPSVG = '<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><rect x="2" y="13" width="20" height="7" rx="1.5" fill="#8a6a43" stroke="#2b2622" stroke-width="1.2"/><path d="M5 13 V9 a7 4 0 0 1 14 0 V13" fill="none" stroke="#2b2622" stroke-width="1.8"/><circle cx="12" cy="16.5" r="1.6" fill="#f3d36b" stroke="#2b2622" stroke-width=".8"/></svg>';
+function trapHTML(cls) { return `<div class="rat trap ${cls || ''}" title="Rat Trap"><div class="rn">Rat Trap</div><div class="ti">${TRAPSVG}</div><div class="rs">takes a place</div></div>`; }
+function showTrapInfo() { showSheet(`<h2>Rat Trap</h2><p>Not a rat: no weight, heat or breed. It takes one of your kitchen places.</p><p><b>On your turn</b> (free), bait it with one of your rats: the rat and the trap both go back into the rat deck.</p>`); }
+function startBait(a) {
+  const p = me(); if (!a || !p) return;
+  MODE = { kind: 'myrat', act: a, eligible: p.rats.map(r => r.id), msg: 'Bait the trap with which rat? Tap it: the rat and the trap go back into the rat deck.' }; render();
+}
+let LOOKED = false, PEEKSEEN = null;
+function showPeek() {
+  const p = me(); const k = p && p.peek; if (!k || !LOOKED) return;
+  const key = JSON.stringify(k); if (key === PEEKSEEN) return; PEEKSEEN = key; LOOKED = false;
+  let body;
+  if (k.none) body = '<p>That deck is empty.</p>';
+  else if (k.deck === 'rat') body = k.kind === 'trap' ? `<div class="ratgrid">${trapHTML('big')}</div><p><b>A Rat Trap is on top.</b> Taking a rat now springs it.</p>` : `<div class="ratgrid">${ratHTML({ id: '', kind: k.kind, name: k.name, w: k.w, heat: k.heat, col: k.col }, 'big')}</div><p>The next rat is a <b>${esc(k.name)}</b>.</p>`;
+  else body = k.card ? `<div class="ratgrid">${cardHTML({ card: k.card, id: 'peek' }, 'lg')}</div><p>The next market card is <b>${esc(k.name)}</b>.</p>` : `<p>The next market card is <b>${esc(k.name)}</b>.</p>`;
+  showSheet(`<h2>Lookout: ${k.deck === 'rat' ? 'rat deck' : 'market deck'}</h2>${body}<p class="small">Only you can see this.</p>`);
+}
 function freeActs() { return (S.yourActions || []).filter(a => !a.id); }
 function renderBar() {
   const bar = $('bar');
@@ -354,12 +375,16 @@ function renderBar() {
   if (by('v5food')) h += btn('bFood', 'Take Food');
   if (by('food_heal')) h += btn('bHeal', 'Heal: 1 Food → 1 ★');
   if (feeds.length) h += btn('bFeed', 'Feed a rat');
+  if (by('bait')) h += btn('bBait', 'Bait the trap');
+  if (acts.some(a => a.type === 'lookout')) h += btn('bLook', 'Lookout: peek');
   if (by('end')) h += btn('bEnd', 'End turn', fire || u.total || u.drew ? '' : 'quiet');
   bar.innerHTML = `<div class="msg">${msg.join(' ')}</div><div class="btns">${h}</div>`;
   const on = (id, f) => { if ($(id)) $(id).onclick = f; };
   on('bFire', () => choose(fire));
   on('bRat', () => send(by('v5rat'))); on('bCard', () => send(by('v5card'))); on('bFood', () => send(by('v5food'))); on('bHeal', () => send(by('food_heal')));
   on('bEnd', () => send(by('end')));
+  on('bBait', () => startBait(by('bait')));
+  on('bLook', () => showSheet(`<h2>Lookout Rat</h2><p>Look at the top card of one deck. Only you see it.</p><div class="menu"><button class="btn" data-d="market">Top market card</button><button class="btn" data-d="rat">Top of the rat deck</button></div>`, sh => sh.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { LOOKED = true; send({ type: 'lookout' }, null, null, { deck: b.dataset.d }); })));
   on('bFeed', () => {
     if (feeds.length === 1) return send(feeds[0], null, feeds[0].ratId);
     MODE = { kind: 'myrat', act: { type: 'feed' }, feeds, eligible: feeds.map(f => f.ratId), msg: 'Feed which rat? Tap it (1 Food).' }; render();
@@ -472,7 +497,7 @@ function showKitchen(pid) {
   const p = P(pid); if (!p) return;
   const fl = (p.kitchenCards || []).map(k => `<p>${esc(k.name)}${k.by ? ` <span class="small">(${esc(k.by)})</span>` : ''}</p>`).join('');
   showSheet(`${awning(colOf(pid))}<h2>${esc(p.name)}${p.bot ? ' <span class="small">bot</span>' : ''}</h2>
-    <p>${p.stars} of ${p.maxStars || S.maxStars} stars · weight ${p.weight}/${S.threshold} · heat ${p.heat} · ${p.handCount} cards in hand${S.kcap ? ` · ${placesUsed(p.rats)}/${S.kcap} places` : ''}</p>
+    <p>${p.stars} of ${p.maxStars || S.maxStars} stars · weight ${p.weight}/${S.threshold} · heat ${p.heat} · ${p.handCount} cards in hand${S.kcap ? ` · ${placesUsed(p.rats, p.traps || 0)}/${S.kcap} places` : ''}</p>${p.traps ? `<p><b>${p.traps} Rat Trap${p.traps > 1 ? 's' : ''}</b> taking ${p.traps > 1 ? 'places' : 'a place'}.</p>` : ''}
     ${p.armed ? `<p>Inspector ${p.armed.ready ? 'ready to fire' : 'arming'}.</p>` : ''}${fl}
     <h3>Rats</h3><div class="ratgrid">${p.rats.map(r => ratHTML(r, 'big')).join('') || '<p class="small">No rats.</p>'}</div><div id="ratDesc"></div>
     <div class="menu"><button class="btn small" id="bKLog">Kitchen log</button></div>
@@ -590,7 +615,7 @@ function floatAt(r, text, cls) {
   f.style.left = (r.left + r.width / 2 - 20) + 'px'; f.style.top = (r.top + r.height / 3) + 'px';
   f.animate([{ transform: 'translateY(0) scale(.6)', opacity: 0 }, { transform: 'translateY(-14px) scale(1.15)', opacity: 1, offset: .25 }, { transform: 'translateY(-44px) scale(1)', opacity: 0 }], { duration: 1400, easing: 'ease-out' }).finished.then(() => f.remove());
 }
-const vb = (id, v) => id === YOU ? ({ loses: 'lose', gains: 'gain', gets: 'get', takes: 'take', draws: 'draw', feeds: 'feed', fires: 'fire', arms: 'arm', plays: 'play' }[v] || v) : v;
+const vb = (id, v) => id === YOU ? ({ loses: 'lose', gains: 'gain', gets: 'get', takes: 'take', draws: 'draw', feeds: 'feed', fires: 'fire', arms: 'arm', plays: 'play', peeks: 'peek', baits: 'bait', spends: 'spend', wins: 'win' }[v] || v) : v;
 function ratName(rid) {
   for (const p of (S && S.players) || []) { const r = p.rats.find(x => x.id === rid); if (r) return { name: r.name, owner: p.id }; }
   return null;
@@ -625,6 +650,8 @@ function describe(e) {
     case 'play': {
       if (e.type === 'v5rat') return `${who(e.by)} ${vb(e.by,'takes')} a rat from the rat deck`;
       if (e.type === 'v5card') return `${who(e.by)} ${vb(e.by,'draws')} another card`;
+      if (e.type === 'bait') return `${who(e.by)} ${vb(e.by,'baits')} the Rat Trap: a rat and the trap go back into the rat deck`;
+      if (e.type === 'lookout') return `${who(e.by)} ${vb(e.by,'peeks')} at a deck with the Lookout Rat`;
       if (e.type === 'food_heal') return `${who(e.by)} ${vb(e.by,'spends')} 1 Food and ${vb(e.by,'wins')} back 1 star`;
       if (e.type === 'v5food') return `${who(e.by)} ${vb(e.by,'takes')} 1 Food`;
       if (e.type === 'feed') return `${who(e.by)} ${vb(e.by,'feeds')} a rat`;

@@ -132,6 +132,7 @@ S.day_piper = () => svg(WASH.day, ground(156) + `<g transform="rotate(-20 120 70
 S.day_roulette = () => svg(WASH.day, `<circle cx="150" cy="88" r="66" fill="#2f6b3a" ${sw}/>` + Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<path d="M150 88 L ${150 + Math.cos(a) * 66} ${88 + Math.sin(a) * 66}" stroke="#f4f0c8" stroke-width="2"/>`; }).join('') + `<circle cx="150" cy="88" r="18" fill="#c08a52" ${sw}/><circle cx="196" cy="50" r="6" fill="#fff" ${sw}/>`);
 S.day_dayoff = () => svg(WASH.day, ground(140, '#f2d999') + `<path d="M100 140 L 120 40" stroke="${INK}" stroke-width="4"/><path d="M60 56 Q 120 0 180 30 Z" fill="#e85d4a" ${sw}/>` + heron(210, 150, .75, `<rect x="-2" y="-100" width="26" height="9" rx="3" fill="${INK}"/>`));
 S.food = () => svg(WASH.food, bowl(150, 108, 1.2), 150);
+S.trap = () => svg('#ece6da', ground(134) + `<g ${sw}><rect x="60" y="104" width="180" height="34" rx="6" fill="#b08a5a"/><path d="M84 104 V 66 Q 150 22 216 66 V 104" fill="none" stroke="${INK}" stroke-width="7"/><path d="M84 104 V 66 Q 150 22 216 66 V 104" fill="none" stroke="#c9ccd1" stroke-width="3"/><rect x="132" y="92" width="36" height="12" rx="2" fill="#9da1a8"/><path d="M150 104 l 14 -20 l 18 6 l -6 14 z" fill="#f3d36b"/></g><circle cx="160" cy="94" r="2" fill="#c9a43a"/>`, 150);
 S.kind3 = () => svg(WASH.token, ground(120) + rat({ x: 75, y: 120, s: .4, breed: 'grill' }) + rat({ x: 160, y: 120, s: .4, breed: 'cold' }) + rat({ x: 245, y: 120, s: .4, breed: 'pantry' }), 150);
 
 // rats: one picture per type, drawn in the card's breed
@@ -150,6 +151,7 @@ const RATART = {
   grub: o => rat(o) + `<g>${[40, 70, 240, 262].map((x, i) => `<path d="M${x} ${140 + (i % 2) * 8} q 6 -8 12 0 q 6 8 12 0" fill="none" stroke="#f3e7c2" stroke-width="6" stroke-linecap="round"/>`).join('')}</g><text x="236" y="40" font-size="16">✕ ✕</text>`,
   sewer: o => `<rect x="0" y="0" width="${W}" height="${H}" fill="#9db08a" opacity=".5"/><g stroke="${INK}" stroke-width="5" opacity=".4">${[40, 80, 120, 160, 200, 240].map(x => `<line x1="${x}" y1="0" x2="${x}" y2="${H}"/>`).join('')}</g>` + rat({ ...o, fur: '#7d8a6a' }),
   ratato: o => potato(160, 110, 1.15),
+  lookout: o => rat({ ...o, x: 150, extra: `<g transform="translate(${48 * .95 + 26} -44) rotate(-14)"><rect x="0" y="-7" width="46" height="14" rx="4" fill="#c08a52" ${sw}/><rect x="40" y="-10" width="12" height="20" rx="3" fill="#8a6a43" ${sw}/><circle cx="52" cy="0" r="6" fill="#cfe6f5" ${sw}/></g>` }) + `<text x="236" y="46" font-size="26" fill="${INK}">?</text>`,
 };
 function art(key, o = {}) {
   if (RATART[key]) {
