@@ -40,7 +40,7 @@ function startTurn(g) {
   p._hitZones = {};
   p._sowUsed = false;
   p._bredThisTurn = false;
-  p._fed = {};             // rats fed this turn (once per rat per turn)
+  p._fed = {}; p._lookedThisTurn = false; p._peek = null;             // rats fed this turn (once per rat per turn)
   p._v5 = { total: 0, att: false, def: false, drew: false };
   p._alphaGuard = false;
   kind3Check(g);
@@ -309,7 +309,7 @@ function payFood(g, p, n) {
 //   V5TURN=one  : play 1 card | take a rat | draw a card
 //   V5TURN=ad   : play 1 attack and/or 1 defence | take a rat | draw a card
 //   V5TURN=plus : play 1 card AND then take a rat or draw a card
-const V5FREE = { ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
+const V5FREE = { bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
 const V5DEF = { deepclean: 1, tonic_heal: 1, food_heal: 1, eat_lastresort: 1, boardup: 1, cat: 1, gambit: 1, copycat: 1, backdoor: 1 };
 // ARMDEF: arming an inspection names no rival yet, so it counts as a card on yourself
 if (process.env.ARMDEF) { V5DEF.sched1 = 1; V5DEF.sched2 = 1; }
@@ -443,7 +443,7 @@ function legalActions(g, p) {
       if (shieldable.length) push({ id: c.id, type: 'cat', needsRat: true, label: 'Cat — shield a rat' });
     }
     // ---- board up ----
-    if (t === 'deepclean' && (p.territorial > 0 || p.rats.some(r => r._muzzled || r._dis || r._stink || r._tag || r._chilliBy)))
+    if (t === 'deepclean' && (p.territorial > 0 || (process.env.TRAPCLEAN && (p.traps || []).length) || p.rats.some(r => r._muzzled || r._dis || r._stink || r._tag || r._chilliBy)))
       push({ id: c.id, type: t, label: 'Deep Clean (clear every rival card off your kitchen)' });
     // ---- back door: swap one of your rats for the top of the rat deck (23 Nov) ----
     if (t === 'backdoor' && p.rats.length && !(p.territorial > 0) && (g.bins.length || g.alley.length))
@@ -528,6 +528,13 @@ function legalActions(g, p) {
       && g.alley.length && canGainRat(p) && !p._playedRat && (!process.env.SHEET || foodTotal(p) >= 3))
     push({ type: 'breed', needsAlleyRat: true, label: 'Breeder: take an alley rat (free)' });
 
+  // ── RAT TRAP (5 Dec): bait it with one of your rats, both go back into the rat deck ──
+  if ((p.traps || []).length && p.rats.length) push({ type: 'bait', needsRat: true, label: 'Bait the Rat Trap (a rat and the trap go back into the rat deck)' });
+  // ── LOOKOUT RAT (5 Dec): once a turn, look at the top of the market deck or the rat deck ──
+  if (!p._lookedThisTurn && p.rats.some(r => r.prop === 'lookout')) {
+    push({ type: 'lookout', deck: 'market', label: 'Lookout: peek at the top market card' });
+    push({ type: 'lookout', deck: 'rat', label: 'Lookout: peek at the top of the rat deck' });
+  }
   // ── FEEDING ───────────────────────────────────────────────────────────────
   // Runner, Sow, Larder and Spice have a FED ability costing 1 Food, once per
   // turn per rat. Immunity rats (Feral/Boiler/Sewer/Alpha, Spice's chilli
@@ -578,9 +585,10 @@ function legalActions(g, p) {
 // KCAP (test lever, 29 Nov): kitchens hold at most KCAP rats. Over the cap, the owner sends rats back into the rat deck
 // (digital auto-pick: the least useful: junk, nerfed, light). KSET: every 3 rats of one breed take only 2 places.
 function kitchenSlots(p) {
-  if (!process.env.KSET) return p.rats.length;
+  const tr = (p.traps || []).length;
+  if (!process.env.KSET) return p.rats.length + tr;
   const c = {}; for (const r of p.rats) { const k = process.env.KSET === 'kind' ? r.kind : r.col; if (k) c[k] = (c[k] || 0) + 1; }   // KSET=kind: same species (Fat, Street...), else same breed
-  return p.rats.length - Object.values(c).reduce((s, n) => s + Math.floor(n / 3), 0);
+  return p.rats.length + tr - Object.values(c).reduce((s, n) => s + Math.floor(n / 3), 0);
 }
 function capCheck(g) {
   const cap = +(process.env.KCAP || 0); if (!cap) return;
@@ -711,6 +719,7 @@ function apply0(g, p, act, targetId, ratId) {
     case 'deepclean': {
       bin(takeCard(act.id));
       let n = 0;
+      if (process.env.TRAPCLEAN && (p.traps || []).length) { for (const tr of p.traps) { g.bins.push({ id: tr.id, rat: tr }); n++; } p.traps = []; }
       for (const r of p.rats) {
         if (r._muzzled) { r.prop = r._muzzled; r._muzzled = null; n++; }
         if (r._dis) { r.heat -= 1; r._dis = 0; n++; }
@@ -1018,6 +1027,25 @@ function apply0(g, p, act, targetId, ratId) {
       } else if (b && process.env.V5) { E.logAdd(g, `${p.name}'s kitchen is closed to rats — the Breeder's rat goes back.`); }   // ratEnters already returned it to the rat deck
       p._bredThisTurn = true; p._actedBuild = true; break;
     }
+    case 'bait': {
+      const r = p.rats.find(x => x.id === ratId); if (!r || !(p.traps || []).length) break;
+      const tr = p.traps.shift();
+      p.rats = p.rats.filter(x => x.id !== r.id);
+      g.bins.push({ id: r.id, rat: r }); g.bins.push({ id: tr.id, rat: tr });
+      while (g.alley.length) g.bins.push(g.alley.pop()); E.refillAlley(g);   // shuffled back in
+      E.logAdd(g, `${p.name} baits the Rat Trap with a ${r.name}: both go back into the rat deck.`);
+      if (global.__v5) global.__v5.baits = (global.__v5.baits || 0) + 1;
+      break;
+    }
+    case 'lookout': {
+      if (p._lookedThisTurn) break;
+      p._lookedThisTurn = true;
+      if (act.deck === 'rat') { const top = g.alley[0]; p._peek = top ? { deck: 'rat', kind: top.rat.kind, name: top.rat.name, w: top.rat.w, heat: top.rat.heat, col: top.rat.col || null } : { deck: 'rat', none: true }; }
+      else { const top = g.deck[g.deck.length - 1]; p._peek = top ? { deck: 'market', card: top.card || null, name: top.card ? ((E.CARDS[top.card] || {}).name || top.card) : (top.rat ? top.rat.name : '?') } : { deck: 'market', none: true }; }
+      E.logAdd(g, `${p.name}'s Lookout Rat peeks at the ${act.deck === 'rat' ? 'rat' : 'market'} deck.`);
+      if (global.__v5) global.__v5.looks = (global.__v5.looks || 0) + 1;
+      break;
+    }
     case 'feed': {
       // pay 1 Food
       if (!payFood(g, p, 1)) break;
@@ -1138,7 +1166,16 @@ function botTurnV5(g, p) {
   const RATP = PP ? PP.ratp : (p.seat === 0 && process.env.B0) ? +process.env.B0 : +(process.env.BOTRAT ?? 0.5);
   let guard = 0;
   while (!g.over && p.alive && guard++ < 12) {
-    const acts = legalActions(g, p);
+    let acts = legalActions(g, p);
+    // Lookout: peek at the rat deck first; a Trap on top means don't take a rat this turn
+    if (acts.some(a => a.type === 'lookout' && a.deck === 'rat')) { apply(g, p, acts.find(a => a.type === 'lookout' && a.deck === 'rat')); continue; }
+    if (p._peek && p._peek.deck === 'rat' && p._peek.kind === 'trap') acts = acts.filter(a => a.type !== 'v5rat');
+    // Rat Trap: bait it with the lightest rat when the kitchen is full or a junk / nerfed rat is going spare
+    const bait = acts.find(a => a.type === 'bait');
+    if (bait) {
+      const junk = p.rats.slice().sort((x, y) => (x.w - y.w) || (!!y._tag - !!x._tag) || (!!y._chilliBy - !!x._chilliBy) || (y.heat - x.heat))[0];
+      if (junk && (isFull(p) || kitchenSlots(p) >= (+process.env.KCAP || 6) - 1 || junk.w === 0 || junk._tag || junk._chilliBy || junk._stink)) { apply(g, p, bait, null, junk.id); continue; }
+    }
     const has = (type) => acts.find(a => a.type === type && !a.disabled);
     const opps = E.opponents(g, p);
     const lead = opps.slice().sort((a, b) => E.weight(b) - E.weight(a))[0];
@@ -1152,7 +1189,7 @@ function botTurnV5(g, p) {
     if (choice && choice.type === 'end') choice = null;
     if (!choice) {
       // urgent defence
-      if (!choice && has('deepclean')) { const nn = p.rats.reduce((s, r) => s + (r._muzzled ? 1 : 0) + (r._dis ? 1 : 0) + (r._stink ? 1 : 0) + (r._tag ? 2 : 0) + (r._chilliBy ? 2 : 0), 0) + (p.territorial ? 1 : 0); if (nn >= 2) choice = has('deepclean'); }
+      if (!choice && has('deepclean')) { const nn = (process.env.TRAPCLEAN ? 2 * (p.traps || []).length : 0) + p.rats.reduce((s, r) => s + (r._muzzled ? 1 : 0) + (r._dis ? 1 : 0) + (r._stink ? 1 : 0) + (r._tag ? 2 : 0) + (r._chilliBy ? 2 : 0), 0) + (p.territorial ? 1 : 0); if (nn >= 2) choice = has('deepclean'); }
       if (!choice && has('food_clean')) { const nr = p.rats.find(r => r._tag || r._chilliBy) || p.rats.find(r => r._stink || r._dis) || p.rats.find(r => r._muzzled); if (nr && (nr._tag || nr._chilliBy || nr._stink || foodTotal(p) >= 4)) { choice = has('food_clean'); choice._own = nr.id; } }
       if (!choice && has('tonic_heal') && p.stars <= (p.maxStars || E.STARS) - 2) choice = has('tonic_heal');
       if (threat >= p.stars || p.stars <= 2) choice = choice || has('tonic_heal') || has('food_heal') || (p.stars <= 2 && has('eat_lastresort')) || (threat >= p.stars && has('boardup'));
