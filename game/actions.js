@@ -219,6 +219,13 @@ function flipMarketDay(g) {
       E.logAdd(g, `Blackout: everyone discards a card.`);
       break;
     }
+    case 'food1': case 'food2': {
+      const n = md.event === 'food2' ? 2 : 1;
+      for (const q of alive()) for (let k = 0; k < n; k++) q.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
+      if (global.__v5) global.__v5.mdFood = (global.__v5.mdFood || 0) + n * alive().length;
+      E.logAdd(g, `${md.name}: everyone takes ${n} Food.`);
+      break;
+    }
     case 'pied_piper': {
       // each player passes ONE chosen rat one seat left, simultaneously.
       const a = alive().slice().sort((x, y) => x.seat - y.seat);
@@ -636,7 +643,37 @@ function capCheck(g) {
     }
   }
 }
+// FORAGE (7 Dec test): a Food sub-ability on some rats. When a rat arrives in a kitchen (any route; again if it moves
+// to another kitchen, or comes back out of the rat deck), its owner takes 1 Food if its condition holds:
+//   mix = the kitchen now has all 3 breeds · light = the kitchen weighed under 4 before it arrived ·
+//   triple = it makes 3+ of its breed · low = its owner is on 2 stars or fewer · fight = it wins a Scrap Fight for the challenger
+// FORAGEMAP overrides which rats carry which condition ("plain:mix,grub:light,…").
+const FORAGEMAP = () => Object.fromEntries((process.env.FORAGEMAP || 'plain:mix,toll:mix,runner:mix,grub:light,ratato:light,lookout:light,fat:triple,feral:triple,spice:triple,sewer:fight,breeder:fight,hog:fight').split(',').map(x => x.split(':')));
+function forageFood(g, q, why) {
+  q.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
+  if (global.__v5) global.__v5.forage = (global.__v5.forage || 0) + 1;
+  E.logAdd(g, `${q.name} takes 1 Food (${why}).`);
+}
+function forageCheck(g) {
+  if (!process.env.FORAGE) return;
+  const M = FORAGEMAP();
+  for (const q of g.players) {
+    if (!q.alive) continue;
+    for (const r of q.rats) {
+      if (r._home === q.id) continue;
+      r._home = q.id;
+      const c = M[r.kind]; if (!c) continue;
+      const cols = new Set(q.rats.map(x => x.col).filter(Boolean));
+      const same = q.rats.filter(x => x.col && x.col === r.col).length;
+      if (c === 'mix' && cols.size >= 3) forageFood(g, q, `${r.name}: all three breeds`);
+      else if (c === 'light' && E.weight(q) - (r.w || 0) < 4) forageFood(g, q, `${r.name}: a light kitchen`);
+      else if (c === 'triple' && same >= 3) forageFood(g, q, `${r.name}: three of a breed`);
+      else if (c === 'low' && q.stars <= 2) forageFood(g, q, `${r.name}: down to ${q.stars} star${q.stars === 1 ? '' : 's'}`);
+    }
+  }
+}
 function kind3Check(g) {
+  forageCheck(g);
   capCheck(g);
   if (!process.env.KIND3) return;
   for (const q of g.players) {
@@ -892,6 +929,7 @@ function apply0(g, p, act, targetId, ratId) {
         // 22 Nov: the loser only loses a star when the challenger wins
         if (win === p || !process.env.FIGHTCH) E.damage(g, lose, 1);
         if (S && win === p) S.fightwin = (S.fightwin || 0) + 1;
+        if (process.env.FORAGE && win === p && FORAGEMAP()[wr.kind] === 'fight') forageFood(g, p, `${wr.name} wins a Scrap Fight`);
         E.logAdd(g, `Scrap Fight: ${p.name}'s ${mine.name} (Teeth ${mine.teeth}) vs ${t.name}'s ${theirs.name} (Teeth ${theirs.teeth}) — ${win.name} wins, ${lose.name} loses a star.`);
       }
       p._actedAttack = true; break;

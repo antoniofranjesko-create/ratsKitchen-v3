@@ -17,4 +17,4 @@ for (let n = 0; n < N; n++) {
   rounds += g.turn / P; const w = g.players.find(x => x.id === g.winner); if (w && E.weight(w) < E.THRESHOLD) last++;
 }
 const S = global.__v5, pg = k => +((S[k] || 0) / N).toFixed(2);
-console.log(JSON.stringify({ P, foodHeldAtTurnStart: +(held / turns).toFixed(2), turnsWithNoFood: Math.round(100 * zero / turns) + '%', takeFood: pg('food'), megaFed: pg('megaFed'), megaLost: pg('megaWander'), giantIn: pg('giantIn'), giantBack: pg('giantOut'), floorFood: pg('floorFood'), lastStanding: Math.round(100 * last / N) + '%', meanRounds: +(rounds / N).toFixed(1) }));
+console.log(JSON.stringify({ P, foodHeldAtTurnStart: +(held / turns).toFixed(2), turnsWithNoFood: Math.round(100 * zero / turns) + '%', takeFood: pg('food'), megaFed: pg('megaFed'), megaLost: pg('megaWander'), giantIn: pg('giantIn'), giantBack: pg('giantOut'), floorFood: pg('floorFood'), forage: pg('forage'), mdFood: pg('mdFood'), lastStanding: Math.round(100 * last / N) + '%', meanRounds: +(rounds / N).toFixed(1) }));

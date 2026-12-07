@@ -189,13 +189,18 @@ const MARKET_EVENTS = [
   { event: 'day_off',      name: "Inspector's Day Off",desc: 'No Health Inspection may be armed this round. Already-armed inspections still fire.' },
 ];
 // MD2 (25 Nov, Koko): cut Rat Release, Frenzy, Blackout; add Stink Inspection and Pest Control (they trigger Stink Bombs and Ear Tags)
+// MDFOOD (7 Dec test): Market Day cards where everyone takes Food (MDFOOD = copies of 'take 1'; NIGHTFEAST=1 adds one 'take 2')
+const FOOD_EVENTS = () => [
+  ...Array.from({ length: +(process.env.MDFOOD || 0) }, () => ({ event: 'food1', name: 'Leftovers', desc: 'Everyone takes 1 Food from the Food pile.' })),
+  ...(process.env.NIGHTFEAST ? [{ event: 'food2', name: 'Night Feast', desc: 'Everyone takes 2 Food from the Food pile.' }] : []),
+];
 const MD2_EVENTS = [
   { event: 'stink', name: 'Stink Inspection', desc: 'Every player loses 1 star for each Stink Bomb on their rats. The bombs stay.' },
   { event: 'pest',  name: 'Pest Control',     desc: 'Every rat wearing an Ear Tag goes back into the rat deck (the tag is discarded).' },
 ];
 function buildMarketDeck() {
   const ev = process.env.MD2 ? [...MARKET_EVENTS.filter(e => !['rat_release', 'frenzy', 'blackout'].includes(e.event)), ...MD2_EVENTS] : MARKET_EVENTS;
-  return ev.map(e => ({ id: rid(), ...e }));
+  return [...ev, ...FOOD_EVENTS()].map(e => ({ id: rid(), ...e }));
 }
 
 function rid() { return Math.random().toString(36).slice(2, 9); }
@@ -539,7 +544,7 @@ function takeFromAlley(g, ratId) {
     g.alley.forEach((c, k) => { const x = g.alley[i].rat; if (c.rat.w > x.w || (c.rat.w === x.w && c.rat.heat < x.heat)) i = k; });
   }
   const c = g.alley.splice(i, 1)[0];
-  if (c && c.rat) c.rat._fresh = true;   // drawn from the rat deck: a food-baited Rat Trap may catch it
+  if (c && c.rat) c.rat._fresh = true; c.rat._home = null;   // drawn from the rat deck: a food-baited Rat Trap may catch it
   refillAlley(g);
   return c || null;
 }
