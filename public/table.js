@@ -57,7 +57,7 @@ const T = {
   territorial: ['Territorial', 'Place on a rival\'s kitchen: it <b>can\'t receive rats</b> until the end of their next turn. They discard it then.'],
   inherit: ['Inheritance', 'Place on a rival. If they\'re shut down, <b>take 2 of their cards</b> first.'],
   boardup: ['Board Up', 'Your kitchen <b>can\'t be attacked</b> until your next turn.'],
-  lastresort: ['Last Resort', 'A dish so good it wins customers back: <b>eat one of your rats</b> (it goes to the bins) and <b>regain stars equal to its weight</b>, up to your starting stars. A weight-0 rat gives none.'],
+  lastresort: ['Last Resort', 'A dish so good it wins customers back: <b>eat one of your rats</b> (it goes back into the rat deck) and <b>regain stars equal to its weight</b>, up to your starting stars. A weight-0 rat gives none.'],
   backdoor: ['Back Door', 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then <b>take the top rat</b>. Not while a Territorial is on you.'],
   cat: ['Cat', 'Place on one of your rats: it\'s <b>shielded</b> from the next card aimed at it.'],
   deepclean: ['Deep Clean', 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial.'],

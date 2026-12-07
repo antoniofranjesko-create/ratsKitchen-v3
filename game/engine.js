@@ -63,7 +63,7 @@ const CARDS = {
   deepclean:   { name: 'Deep Clean',      cls: 'buff', desc: 'Discard every card rivals have put on your rats and kitchen (Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial).' },
   backdoor:    { name: 'Back Door',       cls: 'buff', desc: 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then take the top rat.' },
   cat:         { name: 'Cat',             cls: 'buff', desc: 'Play on one of your rats (not Fat) to shield it — blocks the next single attack on that rat.' },
-  lastresort:  { name: 'Last Resort',     cls: 'buff', desc: 'A dish so good it wins customers back: eat one of your rats (it goes to the bins) and regain stars equal to its weight, up to your starting stars. A weight-0 rat gives none.' },
+  lastresort:  { name: 'Last Resort',     cls: 'buff', desc: 'A dish so good it wins customers back: eat one of your rats (it goes back into the rat deck) and regain stars equal to its weight, up to your starting stars. A weight-0 rat gives none.' },
   delivery:    { name: 'Special Delivery',cls: 'engine', desc: 'Take any rat from the alley and put it in ANY kitchen — yours, or a rival\'s.' },
   pelican:     { name: 'Pelican Delivery',cls: 'engine', desc: 'Place in YOUR kitchen. At the start of your next turn the pelican drops a rat from the alley into it — a delayed Special Delivery.' },
   recycle:     { name: 'Recycle Day',     cls: 'engine', desc: 'Take any one of the last 3 discarded action cards back into your hand.' },
