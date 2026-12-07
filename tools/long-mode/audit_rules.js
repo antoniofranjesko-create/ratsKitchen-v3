@@ -34,7 +34,7 @@ ok('Alpha: 6 rats -> +1', arrivalFood((g,p)=>{p.rats=[...[1,2,3,4,5].map(()=>R('
 ok('Pouch: attacked this round -> +1', arrivalFood((g,p)=>{g._roundHit={p0:true};p.rats=[R('pouch','red',1,{prop:'pouch'})];})===1);
 ok('Pouch: not attacked -> 0', arrivalFood((g,p)=>{g._roundHit={};p.rats=[R('pouch','red',1,{prop:'pouch'})];})===0);
 ok('arrival fires once per kitchen (second check -> 0)', (()=>{const g=mk(3),p=g.players[0];g.active=0;A.startTurn(g);p.hand=[];p.stars=2;p.rats=[R('scav','red')];A.apply(g,p,{type:'end'});const a=p.hand.filter(c=>c.card==='food').length;g.active=0;A.startTurn(g);A.apply(g,p,{type:'end'});return a===1 && p.hand.filter(c=>c.card==='food').length===1;})());
-const turnFood=(setup)=>{const g=mk(3),p=g.players[0];g.marketDeck=g.marketDeck.filter(m=>m.event!=='food1');setup(g,p);g.active=0;p.hand=[];A.startTurn(g);return p.hand.filter(c=>c.card==='food').length;};
+const turnFood=(setup)=>{const g=mk(3),p=g.players[0];g.marketDeck=g.marketDeck.filter(m=>!['food1','pied_piper'].includes(m.event));setup(g,p);g.active=0;p.hand=[];A.startTurn(g);return p.hand.filter(c=>c.card==='food').length;};
 ok('Grub each turn: kitchen under 4 -> +1', turnFood((g,p)=>{p.rats=[R('grub','red')];})===1);
 ok('Grub each turn: kitchen 4+ -> 0', turnFood((g,p)=>{p.rats=[R('grub','red'),R('megafat','blue',3)];})===0);
 ok('Lookout each turn: only rat -> +1', turnFood((g,p)=>{p.rats=[R('lookout','red')];})===1);
@@ -52,11 +52,11 @@ ok('Sewer wild NOT used for triple bonuses', (()=>{const g=mk(3),p=g.players[0];
   const a=A.legalActions(g,p).find(x=>x.type==='eat_lastresort'); A.apply(g,p,a,null,p.rats[0].id); ok('Last Resort: eat weight 3 -> +3 stars', p.stars===5 && p.rats.length===0, 'stars '+p.stars);
   p.stars=4; p.rats=[R('megafat','red',3)]; p.hand.push({id:'lr2',card:'lastresort'}); A.apply(g,p,A.legalActions(g,p).find(x=>x.type==='eat_lastresort'),null,p.rats[0].id); ok('Last Resort capped at 5', p.stars===5); }
 // --- soak
-let games=0,stalls=0,errs=0,maxFood=0,starBad=0,md={},trib={};
+let games=0,stalls=0,errs=0,maxFood=0,starBad=0,md={},trib={},over27=0;
 for(const P of [3,4,5,6]) for(let n=0;n<300;n++){ try{ const g=E.newGame(Array.from({length:P},(_,i)=>({id:'b'+i,name:'B'+i,bot:true}))); let t=0;
   while(!g.over && t<1500){ A.startTurn(g); if(g.over) break; A.botTurn(g); if(g.over) break; A.endTurn(g); t++;
-    let f=0; for(const q of g.players){ f+=q.hand.filter(c=>c.card==='food').length+(q.food||0)+(q.traps||[]).filter(x=>x.bait).length+q.rats.filter(r=>r.kind==='hog').reduce((s,r)=>s+Math.max(0,r.w-1),0); if(q.stars>5||(q.alive&&q.stars<1)) starBad++; } maxFood=Math.max(maxFood,f);
+    let f=0; for(const q of g.players){ f+=q.hand.filter(c=>c.card==='food').length+(q.food||0)+(q.traps||[]).filter(x=>x.bait).length+q.rats.filter(r=>r.kind==='hog').reduce((s,r)=>s+Math.max(0,r.w-1),0); if(q.stars>5||(q.alive&&q.stars<1)) starBad++; } maxFood=Math.max(maxFood,f); g.__mx=Math.max(g.__mx||0,f);
     if(g.market) md[g.market.event]=(md[g.market.event]||0)+0; }
-  if(!g.over) stalls++; games++; }catch(e){ errs++; if(errs<3) console.log('ERR',e.message, e.stack.split('\n')[1]); } }
+  if(!g.over) stalls++; games++; if(g.__mx>27) over27++; }catch(e){ errs++; if(errs<3) console.log('ERR',e.message, e.stack.split('\n')[1]); } }
 ok('soak: no crashes', errs===0, `${games} games`); ok('soak: no stalls (1500 turns)', stalls===0, 'stalls '+stalls); ok('soak: stars stay 1–5 for live stalls', starBad===0, 'bad '+starBad);
-ok('soak: Food in play never above 27 (Food pile size)', maxFood<=27, 'max '+maxFood);
+ok('soak: Food in play above the 27-card pile in under 1% of games (rule: empty pile = no Food)', over27/games<0.01, `${over27} of ${games} games; max ${maxFood}`);

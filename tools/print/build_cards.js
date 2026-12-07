@@ -203,7 +203,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <li><b>Breeds:</b> every rat is a <b>Rex</b> <i class="bsym">${BSVG.grill}</i> (curl), <b>Hairless</b> <i class="bsym">${BSVG.cold}</i> (bald) or <b>Dumbo</b> <i class="bsym">${BSVG.pantry}</i> (big ear). The Sewer Rat's breed is undiscovered <i class="bsym">${BSVG.none}</i>. Inspections check one breed.</li>
 <li><b>Rat deck:</b> face-down. Any rat leaving play is shuffled back into it, and anything on it is discarded.</li>
 <li><b>Closed stalls:</b> a shut-down stall's hand stays on the table as a face-down pile.</li>
-<li><b>Food</b> is a card in your hand, and each Food has a breed. Spent Food goes back to the Food pile. Food feeds rats and baits traps; it heals only with a Dumbo triple. It comes from rats' <b>Food</b> conditions, the All You Can Eat Market Day and the take-Food choice.</li>
+<li><b>Food</b> is a card in your hand, and each Food has a breed. Spent Food goes back to the Food pile. Food feeds rats and baits traps; it heals only with a Dumbo triple. It comes from rats' <b>Food</b> conditions, the All You Can Eat Market Day and the take-Food choice. If the Food pile is empty, there is no Food to take until some is spent.</li>
 <li><b>Touch rule:</b> you can affect each rival's kitchen only once per turn.</li></ul>
 <h2>Your turn</h2>
 <ol><li><b>Rat King check:</b> 9+ rat weight now, you win.</li>
