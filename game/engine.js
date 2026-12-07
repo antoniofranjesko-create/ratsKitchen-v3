@@ -33,6 +33,7 @@ const RATS = {
   breeder:{ name: 'Breeder Rat',w: 1, heat: 1, prop: 'breed',       col: true,  desc: process.env.SHEET ? `Feed ${process.env.BREEDCOST || 3}: pay ${process.env.BREEDCOST || 3} Food to take the top rat of the rat deck (once per turn; not into a full kitchen).` : 'FREE, once per turn: take any rat from the alley.' },
   ratato: { name: 'Ratato', w: 0, heat: 1, prop: null,        col: true,  desc: 'Weight 0, heat 1. Drawn straight into YOUR kitchen — worthless stock that still draws the inspector eye.' },
   trap:   { name: 'Rat Trap', w: 0, heat: 0, prop: 'trap', col: false, desc: 'Not a rat. Takes one of your kitchen places. On your turn, bait it with one of your rats: both go back into the rat deck.' },
+  giant:  { name: 'Giant Rat', w: 4, heat: 2, prop: 'giant', col: true, desc: 'Comes in hungry: whoever it lands with pays 1 Food, or it goes back into the rat deck.' },
   pouch:  { name: 'Pouch Rat', w: 1, heat: +(process.env.POUCHHEAT || 1), prop: 'pouch', col: true, desc: 'Pouch: one weight-1 rat can ride inside. It takes no kitchen place, its weight counts, its heat doesn\'t, and it has no ability while inside. It goes wherever the Pouch Rat goes.' },
   lookout:{ name: 'Lookout Rat', w: 1, heat: +(process.env.LOOKHEAT || 1), prop: 'lookout', col: true, desc: 'Once on your turn: look at the top card of the market deck or the rat deck.' },
   hotrat: { name: 'Hot Ratato', w: 0, heat: 1, prop: 'sabotage',  col: true,  desc: 'Weight 0, heat 1. Held in hand, then thrown into a RIVAL kitchen — all heat, no value. Never your own.' },
@@ -166,7 +167,8 @@ function deckConfig(P) {
     if (process.env.MEGAFAT) { const k = Math.min(ratMaster.fat, +process.env.MEGAFAT); ratMaster.fat -= k; ratMaster.megafat = k; }   // 4 Dec: some Fat Rats become Mega Fat (weight 3)
     if (process.env.NOBOILER) ratMaster.boiler = 0;   // 22 Nov: Boiler cut — Feral covers it
     if (process.env.SHEET) Object.assign(ratMaster, { sow: 0, larder: 0, scav: 2, plain: ratMaster.plain + +(process.env.STREETADD || 0) });
-    if (process.env.POUCH) ratMaster.pouch = +process.env.POUCH;   // 5 Dec: Pouch Rat
+    if (process.env.POUCH) ratMaster.pouch = +process.env.POUCH;
+    if (process.env.GIANT) ratMaster.giant = +process.env.GIANT;   // 7 Dec: Giant Rat (weight 4)   // 5 Dec: Pouch Rat
     if (process.env.RTRAP) ratMaster.trap = +process.env.RTRAP;   // 5 Dec: Rat Traps in the rat deck
     if (process.env.LOOKOUT) { const k = Math.min(ratMaster.plain, +process.env.LOOKOUT); ratMaster.plain -= k; ratMaster.lookout = k; }   // 5 Dec: Lookout Rats replace Street Rats
     return { actions, ratMaster, deckRats: 0, ratatoRats, hotratRats, reshuffleRats: 0 };
@@ -203,7 +205,7 @@ function makeRat(kind, colour) {
   return makeRat0(kind, colour);
 }
 // Teeth (rat sheet v2): every card its own number; weak inverse link to weight, with outliers
-const TEETH = { pouch: [40], ratato: [3, 5, 23, 29], fat: process.env.MEGAFAT ? [1, 2, 8, 12, 13, 30].slice(0, 6 - +process.env.MEGAFAT) : [1, 2, 8, 12, 13, 30], megafat: [1, 2, 8, 12, 13, 30].slice(6 - +(process.env.MEGAFAT || 0)), hog: [6, 9, 19], plain: process.env.LOOKOUT ? [10, 15, 18, 21].slice(0, 4 - +process.env.LOOKOUT) : [10, 15, 18, 21], lookout: [21, 18, 15, 10], sewer: [26, 38],
+const TEETH = { giant: [41], pouch: [40], ratato: [3, 5, 23, 29], fat: process.env.MEGAFAT ? [1, 2, 8, 12, 13, 30].slice(0, 6 - +process.env.MEGAFAT) : [1, 2, 8, 12, 13, 30], megafat: [1, 2, 8, 12, 13, 30].slice(6 - +(process.env.MEGAFAT || 0)), hog: [6, 9, 19], plain: process.env.LOOKOUT ? [10, 15, 18, 21].slice(0, 4 - +process.env.LOOKOUT) : [10, 15, 18, 21], lookout: [21, 18, 15, 10], sewer: [26, 38],
   runner: [7, 16, 31], breeder: [20, 27], toll: [11, 17, 28], spice: [14, 32], grub: [35, 36, 37], boiler: [4, 22],
   feral: [25, 39], alpha: [24], scav: [33, 34] };
 const _tc = {};
@@ -462,11 +464,10 @@ function ratEnters(g, p, rat) {
   const fresh = rat._fresh; delete rat._fresh;
   // TRAPFOOD: a Rat Trap baited with Food of this rat's breed catches it on its way out of the rat deck
   if (fresh && process.env.TRAPFOOD && rat.col && rat.kind !== 'trap') {
-    const n = g.players.length, from = g.players.indexOf(p);
-    for (let k = 1; k < n; k++) {
-      const q = g.players[(from + k) % n]; if (!q.alive) continue;
-      const t = (q.traps || []).find(x => x.bait && x.bait.col === rat.col);
-      if (!t) continue;
+    const cands = [];
+    for (const q of g.players) if (q !== p && q.alive) for (const t of (q.traps || [])) if (t.bait && t.bait.col === rat.col) cands.push({ q, t });
+    cands.sort((a, b) => (a.t.baitAt || 0) - (b.t.baitAt || 0));   // the trap baited first gets the rat
+    for (const { q, t } of cands.slice(0, 1)) {
       q.traps = q.traps.filter(x => x !== t);
       const bait = t.bait; t.bait = null; g.bins.push({ id: t.id, rat: t });
       p.hand.push(bait);   // the player who lost the rat gets the bait
@@ -477,6 +478,12 @@ function ratEnters(g, p, rat) {
     }
   }
   if (p.territorial > 0) { ratToBinsBottom(g, rat); return false; }
+  if (fresh && rat.kind === 'giant') {   // the Giant Rat only stays if fed 1 Food on arrival
+    const fi = p.hand.findIndex(c => c.card === 'food');
+    if (fi >= 0) { p.hand.splice(fi, 1); logAdd(g, `${p.name} feeds the Giant Rat 1 Food to keep it.`); if (global.__v5) global.__v5.giantIn = (global.__v5.giantIn || 0) + 1; }
+    else if ((p.food || 0) > 0) { p.food--; if (global.__v5) global.__v5.giantIn = (global.__v5.giantIn || 0) + 1; }
+    else { g.bins.push({ id: rat.id, rat }); logAdd(g, `${p.name} has no Food for the Giant Rat: it goes back into the rat deck.`); if (global.__v5) global.__v5.giantOut = (global.__v5.giantOut || 0) + 1; rat._luredBy = 'giant'; return false; }
+  }
   if (rat.kind === 'trap') {   // a Rat Trap is not a rat: it sits in the kitchen and takes a place
     (p.traps = p.traps || []).push(rat);
     logAdd(g, `A Rat Trap snaps shut in ${p.name}'s kitchen — it takes a place.`);
