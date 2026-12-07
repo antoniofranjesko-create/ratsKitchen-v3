@@ -3,9 +3,11 @@
 const src=require('fs').readFileSync(__dirname+'/../../server.js','utf8');const LD=eval('('+src.match(/const LONG_DEFAULTS = (\{[\s\S]*?\});/)[1]+')');for(const[k,v]of Object.entries(LD))if(process.env[k]===undefined)process.env[k]=v;
 const E=require('../../game/engine'),A=require('../../game/actions');
 const ok=(name,cond,extra='')=>console.log((cond?'PASS ':'FAIL ')+name+(extra?' — '+extra:''));
-const mk=(n=4)=>E.newGame(Array.from({length:n},(_,i)=>({id:'p'+i,name:'P'+i,bot:false})));
+const mk0=(n=4)=>E.newGame(Array.from({length:n},(_,i)=>({id:'p'+i,name:'P'+i,bot:false})));
+// single-rule tests use a harmless Market Day (Inspector's Day Off) so random events can't move rats or hand out Food
+const mk=(n=4)=>{ const g=mk0(n); g.marketDeck=g.marketDeck.filter(m=>m.event==='day_off'); g.marketDiscard=[]; return g; };
 // --- setup counts
-{ const g=mk(4); const all=[...g.deck,...g.players.flatMap(p=>p.hand),...g.discard];
+{ const g=mk0(4); const all=[...g.deck,...g.players.flatMap(p=>p.hand),...g.discard];
   const nonFood=all.filter(c=>c.card!=='food');
   ok('market deck = 103 + 4 Hot Ratato', nonFood.length===107, 'got '+nonFood.length);
   ok('Last Resort x7', all.filter(c=>c.card==='lastresort').length===7);
