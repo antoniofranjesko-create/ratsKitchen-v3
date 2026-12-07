@@ -653,7 +653,8 @@ const FORAGEMAP = () => Object.fromEntries((process.env.FORAGEMAP || 'plain:mix,
 // conditions (default Food in brackets): mix all 3 breeds (1) · light kitchen under 4 before it arrived (1) · triple 3+ of its breed (1) ·
 // four 4+ of its breed (2) · five 5+ of its breed (2) · pairs 2+ of every breed (2) · fill it takes the kitchen's last place (2) · low owner on 2 stars or fewer (1) ·
 // fewest owner has the fewest stars at the table, ties count (1) · empty it is the kitchen's only rat (1) · big a Mega Fat or Giant is already there (1) ·
-// fight it wins a Scrap Fight for the challenger (1)
+// lightest your kitchen was the lightest at the table before it arrived, ties count (1) · crowd you have the most rats at the table, ties count (1) ·
+// nerfed a rival's card is on one of your rats (1) · hit your kitchen has been attacked this round (1) · fight it wins a Scrap Fight for the challenger (1)
 const FORAGE_N = { four: 2, mix: 1, light: 1, triple: 1, five: 2, pairs: 2, fill: 2, low: 1, fewest: 1, empty: 1, big: 1, fight: 1 };
 function forageFood(g, q, why, n = 1, cond) {
   for (let k = 0; k < n; k++) q.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
@@ -683,6 +684,10 @@ function forageCheck(g) {
         fewest: () => live.every(x => q.stars <= x.stars),
         empty: () => q.rats.length === 1,
         big: () => q.rats.some(x => x !== r && (x.kind === 'megafat' || x.kind === 'giant')),
+        lightest: () => live.every(x => (E.weight(q) - (r.w || 0)) <= E.weight(x) - (x === q ? r.w || 0 : 0)),
+        crowd: () => live.every(x => q.rats.length >= x.rats.length),
+        nerfed: () => q.rats.some(x => x._stink || x._tag || x._dis || x._muzzled || x._chilliBy),
+        hit: () => !!(g._roundHit && g._roundHit[q.id]),
       }[f.c];
       if (ok && ok()) forageFood(g, q, `${r.name}: ${f.c}`, f.n || FORAGE_N[f.c] || 1, f.c);
     }
