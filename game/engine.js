@@ -388,8 +388,8 @@ function newGame(playerDefs) {
   // aside and reshuffled back so they only ever fire when drawn in play).
   const setAside = [];
   for (const p of players) {
-    if (process.env.FOODCARD) { for (let k = 0; k < +(process.env.FOODSTART ?? 1); k++) p.hand.push({ id: rid(), card: 'food', ...(Math.random() < +(process.env.TONIC || 0) ? { tonic: true } : {}) }); }   // TONIC: share of Food cards that can also heal 1 star alone   // Food as cards from a separate Food pile
-    else if (process.env.NOFOODCARDS) p.food = 1; else p.hand.push({ id: rid(), card: 'food' });
+    if (process.env.FOODCARD) { for (let k = 0; k < +(process.env.FOODSTART ?? 1); k++) p.hand.push({ id: rid(), card: 'food', ...foodCol(), ...(Math.random() < +(process.env.TONIC || 0) ? { tonic: true } : {}) }); }   // TONIC: share of Food cards that can also heal 1 star alone   // Food as cards from a separate Food pile
+    else if (process.env.NOFOODCARDS) p.food = 1; else p.hand.push({ id: rid(), card: 'food', ...foodCol() });
     let dealt = 0;
     while (dealt < HAND - 1) {
       const c = drawCard(g);
@@ -459,6 +459,23 @@ function opponents(g, p) { return g.players.filter(o => o.alive && o.id !== p.id
 
 // ── rat entry (respects Territorial) ────────────────────────────────────────
 function ratEnters(g, p, rat) {
+  const fresh = rat._fresh; delete rat._fresh;
+  // TRAPFOOD: a Rat Trap baited with Food of this rat's breed catches it on its way out of the rat deck
+  if (fresh && process.env.TRAPFOOD && rat.col && rat.kind !== 'trap') {
+    const n = g.players.length, from = g.players.indexOf(p);
+    for (let k = 1; k < n; k++) {
+      const q = g.players[(from + k) % n]; if (!q.alive) continue;
+      const t = (q.traps || []).find(x => x.bait && x.bait.col === rat.col);
+      if (!t) continue;
+      q.traps = q.traps.filter(x => x !== t);
+      const bait = t.bait; t.bait = null; g.bins.push({ id: t.id, rat: t });
+      p.hand.push(bait);   // the player who lost the rat gets the bait
+      q.rats.push(rat); rat._luredBy = q.id;
+      logAdd(g, `${q.name}'s baited Rat Trap lures the ${rat.name} away from ${p.name}, who gets the bait.`);
+      if (global.__v5) global.__v5.lured = (global.__v5.lured || 0) + 1;
+      return false;
+    }
+  }
   if (p.territorial > 0) { ratToBinsBottom(g, rat); return false; }
   if (rat.kind === 'trap') {   // a Rat Trap is not a rat: it sits in the kitchen and takes a place
     (p.traps = p.traps || []).push(rat);
@@ -506,6 +523,8 @@ function refillAlley(g) {
   }
 }
 // Take a specific rat out of the Alley by id (or the first if unspecified).
+const FOODCOLS = ['red', 'blue', 'green'];
+function foodCol() { return process.env.FOODTYPES ? { col: FOODCOLS[Math.floor(Math.random() * 3)] } : {}; }
 function takeFromAlley(g, ratId) {
   let i = ratId ? g.alley.findIndex(c => c.rat && c.rat.id === ratId) : -1;
   if (i < 0) {   // no choice given: heaviest rat, then coolest
@@ -513,6 +532,7 @@ function takeFromAlley(g, ratId) {
     g.alley.forEach((c, k) => { const x = g.alley[i].rat; if (c.rat.w > x.w || (c.rat.w === x.w && c.rat.heat < x.heat)) i = k; });
   }
   const c = g.alley.splice(i, 1)[0];
+  if (c && c.rat) c.rat._fresh = true;   // drawn from the rat deck: a food-baited Rat Trap may catch it
   refillAlley(g);
   return c || null;
 }
@@ -621,7 +641,7 @@ function checkWin(g, p) {
   return false;
 }
 
-module.exports = {
+module.exports = { foodCol, FOODCOLS,
   foodVal: c => c.card === 'food' ? 1 : c.card === 'feast' ? 2 : 0,
   COLOURS, THRESHOLD, STARS, HAND, RATS, CARDS,
   newGame, drawCard, weight, winWeight, heat, heatOf, hasCol, opponents, tribCols, TRIB,

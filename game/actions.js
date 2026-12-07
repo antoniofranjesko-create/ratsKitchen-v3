@@ -44,6 +44,17 @@ function startTurn(g) {
   p._v5 = { total: 0, att: false, def: false, drew: false };
   p._alphaGuard = false;
   kind3Check(g);
+  // MEGAHUNGER (7 Dec): a Mega Fat Rat must be fed 1 Food at the start of its owner's turn, or it wanders off
+  // to the next kitchen on the left (back into the rat deck if that kitchen is full or closed to rats)
+  if (process.env.MEGAHUNGER) for (const r of p.rats.filter(x => x.kind === 'megafat')) {
+    if (payFood(g, p, 1)) { E.logAdd(g, `${p.name} feeds the Mega Fat Rat 1 Food.`); if (global.__v5) global.__v5.megaFed = (global.__v5.megaFed || 0) + 1; continue; }
+    p.rats = p.rats.filter(x => x !== r);
+    const n = g.players.length; let to = null;
+    for (let k = 1; k < n; k++) { const q = g.players[(g.players.indexOf(p) + k) % n]; if (q.alive && q !== p) { to = q; break; } }
+    if (process.env.MEGAHUNGER !== 'deck' && to && !isFull(to) && E.ratEnters(g, to, r)) E.logAdd(g, `${p.name}'s hungry Mega Fat Rat wanders off to ${to.name}'s kitchen.`);
+    else { if (!to || isFull(to)) g.bins.push({ id: r.id, rat: r }); E.logAdd(g, `${p.name}'s hungry Mega Fat Rat wanders off back into the alley.`); }
+    if (global.__v5) global.__v5.megaWander = (global.__v5.megaWander || 0) + 1;
+  }
   if (process.env.V5) { const S = global.__v5 = global.__v5 || { rat: 0, card: 0, att: 0, def: 0, turns: 0 }; S.turns++; }
 
   // 1) resolve YOUR lingering cards placed last turn (card-as-token): Hot Chilli detonates now
@@ -89,7 +100,7 @@ function startTurn(g) {
   g.justDrew = [];   // what the active player drew this turn (for UI visibility)
   let draws = 1;
   // FOOD INCOME test levers. A: +1 Food token every turn. B: take 1 Food OR draw.
-  if (process.env.FOODINC === 'A') { if (process.env.FOODCARD) p.hand.push({ id: E.rid ? E.rid() : ('f' + Math.random().toString(36).slice(2)), card: 'food' }); else p.food = (p.food || 0) + 1; }
+  if (process.env.FOODINC === 'A') { if (process.env.FOODCARD) p.hand.push({ id: E.rid ? E.rid() : ('f' + Math.random().toString(36).slice(2)), card: 'food', ...foodCol() }); else p.food = (p.food || 0) + 1; }
   if (process.env.FOODINC === 'B') {
     const ft = (p.food || 0) + p.hand.reduce((s, c) => s + E.foodVal(c), 0);
     if (ft < HEALCOST && p.hand.length >= 3) { p.food = (p.food || 0) + 1; draws = 0; }
@@ -294,6 +305,7 @@ const foodTotal = p => (p.food || 0) + p.hand.reduce((s, c) => s + E.foodVal(c),
 const HEALCOST = +(process.env.HEALCOST || 2);
 const COSTLY = process.env.CARDCOST ? { exterm: 1, delivery: 1, poach: 1 } : {};
 // pay n Food; prefer exact single Food cards, then Feast
+const foodCol = (...a) => E.foodCol(...a);
 function payFood(g, p, n) {
   if (foodTotal(p) < n) return false;
   let left = n;
@@ -310,7 +322,7 @@ function payFood(g, p, n) {
 //   V5TURN=ad   : play 1 attack and/or 1 defence | take a rat | draw a card
 //   V5TURN=plus : play 1 card AND then take a rat or draw a card
 const BREEDCOST = () => +(process.env.BREEDCOST || 3);
-const V5FREE = { pouch: 1, bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
+const V5FREE = { baitfood: 1, pouch: 1, bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
 const V5DEF = { deepclean: 1, tonic_heal: 1, food_heal: 1, eat_lastresort: 1, boardup: 1, cat: 1, gambit: 1, copycat: 1, backdoor: 1 };
 // ARMDEF: arming an inspection names no rival yet, so it counts as a card on yourself
 if (process.env.ARMDEF) { V5DEF.sched1 = 1; V5DEF.sched2 = 1; }
@@ -531,6 +543,10 @@ function legalActions(g, p) {
 
   // ── RAT TRAP (5 Dec): bait it with one of your rats, both go back into the rat deck ──
   if ((p.traps || []).length && p.rats.length) push({ type: 'bait', needsRat: true, label: 'Bait the Rat Trap (a rat and the trap go back into the rat deck)' });
+  if (process.env.TRAPFOOD && (p.traps || []).some(t => !t.bait)) {
+    const cols = [...new Set(p.hand.filter(c => c.card === 'food' && c.col).map(c => c.col))];
+    for (const col of cols) push({ type: 'baitfood', col, label: `Bait the Rat Trap with ${col} Food (it lures the next ${col} rat drawn)` });
+  }
   // ── POUCH RAT (5 Dec): tuck a weight-1 rat into an empty pouch (free); it leaves the kitchen line ──
   {
     const mama = p.rats.find(r => r.prop === 'pouch' && !r._pouch && !r._muzzled);
@@ -667,13 +683,13 @@ function apply0(g, p, act, targetId, ratId) {
     if (c5 !== 'free') { p._v5.total++; p._v5[c5] = true; }
     const S = global.__v5 = global.__v5 || { rat: 0, card: 0, att: 0, def: 0, turns: 0 };
     if (act.type === 'v5rat' || act.type === 'v5card' || act.type === 'v5food') p._v5.drew = true;
-    if (act.type === 'v5food') { S.food = (S.food || 0) + 1; for (let k = 0; k < +(process.env.FOODTAKE || 1); k++) p.hand.push({ id: E.rid(), card: 'food', ...(Math.random() < +(process.env.TONIC || 0) ? { tonic: true } : {}) }); E.logAdd(g, `${p.name} takes Food from the Food pile.`); return; }
+    if (act.type === 'v5food') { S.food = (S.food || 0) + 1; for (let k = 0; k < +(process.env.FOODTAKE || 1); k++) p.hand.push({ id: E.rid(), card: 'food', ...foodCol(), ...(Math.random() < +(process.env.TONIC || 0) ? { tonic: true } : {}) }); E.logAdd(g, `${p.name} takes Food from the Food pile.`); return; }
     if (act.type === 'v5rat') {
       S.rat++;
       // V5MARKET (trial): 'go to market' = take a rat (if there's room) and draw a card; MKFOOD adds 1 Food
-      if (!process.env.V5MARKET || canGainRat(p)) { const b = E.takeFromAlley(g, null); if (b) { if (E.ratEnters(g, p, b.rat)) E.logAdd(g, `${p.name} takes a ${b.rat.name} from the rat deck.`); else E.logAdd(g, `${p.name}'s kitchen is closed to rats — it goes back.`); } }
+      if (!process.env.V5MARKET || canGainRat(p)) { const b = E.takeFromAlley(g, null); if (b) { if (E.ratEnters(g, p, b.rat)) E.logAdd(g, `${p.name} takes a ${b.rat.name} from the rat deck.`); else if (!b.rat._luredBy) E.logAdd(g, `${p.name}'s kitchen is closed to rats — it goes back.`); delete b.rat._luredBy; } }
       if (process.env.V5MARKET && p.alive && !g.over) { const c = E.drawCard(g); if (c) resolveDraw(g, p, c, true); }
-      if (process.env.MKFOOD && p.alive) p.hand.push({ id: E.rid(), card: 'food' });
+      if (process.env.MKFOOD && p.alive) p.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
       return;
     }
     if (act.type === 'v5card') {
@@ -1033,9 +1049,17 @@ function apply0(g, p, act, targetId, ratId) {
       } else if (b && process.env.V5) { E.logAdd(g, `${p.name}'s kitchen is closed to rats — the Breeder's rat goes back.`); }   // ratEnters already returned it to the rat deck
       p._bredThisTurn = true; p._actedBuild = true; break;
     }
+    case 'baitfood': {
+      const t = (p.traps || []).find(x => !x.bait), c = p.hand.find(x => x.card === 'food' && x.col === act.col);
+      if (!t || !c) break;
+      p.hand.splice(p.hand.indexOf(c), 1); t.bait = c;
+      E.logAdd(g, `${p.name} baits a Rat Trap with Food.`);
+      if (global.__v5) global.__v5.foodBaits = (global.__v5.foodBaits || 0) + 1;
+      break;
+    }
     case 'bait': {
       const r = p.rats.find(x => x.id === ratId); if (!r || !(p.traps || []).length) break;
-      const tr = p.traps.shift();
+      const tr = p.traps.shift(); if (tr.bait) tr.bait = null;
       p.rats = p.rats.filter(x => x.id !== r.id);
       g.bins.push({ id: r.id, rat: r }); g.bins.push({ id: tr.id, rat: tr });
       while (g.alley.length) g.bins.push(g.alley.pop()); E.refillAlley(g);   // shuffled back in
@@ -1188,6 +1212,8 @@ function botTurnV5(g, p) {
     // Rat Trap: bait it with the lightest rat when the kitchen is full or a junk / nerfed rat is going spare
     const pch = acts.find(a => a.type === 'pouch');
     if (pch) { const c = p.rats.filter(r => r.id !== pch.mamaId && r.w === 1 && r.prop !== 'pouch' && r.kind !== 'hog').sort((x, y) => (y.heat - x.heat) || ((x.prop ? 1 : 0) - (y.prop ? 1 : 0)))[0]; if (c) { apply(g, p, pch, null, c.id); continue; } }
+    const bf = acts.find(a => a.type === 'baitfood');
+    if (bf && foodTotal(p) >= 2 && !isFull(p)) { apply(g, p, bf); continue; }
     const bait = acts.find(a => a.type === 'bait');
     if (bait) {
       const junk = p.rats.slice().sort((x, y) => (x.w - y.w) || (!!y._tag - !!x._tag) || (!!y._chilliBy - !!x._chilliBy) || (y.heat - x.heat))[0];
