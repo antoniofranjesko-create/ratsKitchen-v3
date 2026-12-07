@@ -47,7 +47,7 @@ function startTurn(g) {
   // MEGAHUNGER (7 Dec): a Mega Fat Rat must be fed 1 Food at the start of its owner's turn, or it wanders off
   // to the next kitchen on the left (back into the rat deck if that kitchen is full or closed to rats)
   p._megaFed = {};
-  if (process.env.FOODFLOOR && foodTotal(p) < +process.env.FOODFLOOR) { p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); if (global.__v5) global.__v5.floorFood = (global.__v5.floorFood || 0) + 1; }
+  if (process.env.FOODFLOOR && foodTotal(p) < +process.env.FOODFLOOR) { p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); E.logAdd(g, `${p.name} has no Food and takes 1 from the Food pile.`); if (global.__v5) global.__v5.floorFood = (global.__v5.floorFood || 0) + 1; }
   if (process.env.MEGAHUNGER && process.env.MEGAHUNGER !== 'choose') for (const r of p.rats.filter(x => x.kind === 'megafat')) {
     if (payFood(g, p, 1)) { E.logAdd(g, `${p.name} feeds the Mega Fat Rat 1 Food.`); if (global.__v5) global.__v5.megaFed = (global.__v5.megaFed || 0) + 1; continue; }
     p.rats = p.rats.filter(x => x !== r);
@@ -522,7 +522,7 @@ function legalActions(g, p) {
                              label: `Fire Inspection (${colsLabel})` });
   }
   // 2 Food -> 1 star
-  if (!capped && foodTotal(p) >= HEALCOST && p.stars < (p.maxStars || E.STARS))
+  if (!capped && !process.env.NOFOODHEAL && foodTotal(p) >= HEALCOST && p.stars < (p.maxStars || E.STARS))
     push({ type: 'food_heal', label: `Heal: spend ${HEALCOST} Food for 1 star` });
   // TONIC: a Tonic Food card can be eaten on its own for 1 star (counts as your Defend card)
   if (process.env.TONIC && !capped && p.hand.some(c => c.tonic) && p.stars < (p.maxStars || E.STARS))
@@ -1072,7 +1072,8 @@ function apply0(g, p, act, targetId, ratId) {
     }
     case 'bait': {
       const r = p.rats.find(x => x.id === ratId); if (!r || !(p.traps || []).length) break;
-      const tr = p.traps.shift(); if (tr.bait) tr.bait = null;
+      const ti = Math.max(0, p.traps.findIndex(x => !x.bait)), tr = p.traps.splice(ti, 1)[0];
+      if (tr.bait) { p.hand.push(tr.bait); tr.bait = null; }   // Food bait comes back to your hand
       p.rats = p.rats.filter(x => x.id !== r.id);
       g.bins.push({ id: r.id, rat: r }); g.bins.push({ id: tr.id, rat: tr });
       while (g.alley.length) g.bins.push(g.alley.pop()); E.refillAlley(g);   // shuffled back in

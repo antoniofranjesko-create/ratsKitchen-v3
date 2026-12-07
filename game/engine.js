@@ -19,7 +19,7 @@ const RATS = {
   fat:    process.env.CATFAT ? { name: 'Fat Rat', w: 2, heat: 2, prop: null, col: true, desc: 'Heavy stock — weight 2.' }
         : { name: 'Fat Rat',    w: 2, heat: 2, prop: 'no_cat',      col: true,  desc: 'Heavy stock — weight 2. Cannot be shielded by a Cat.' },
   sow:    { name: 'Sow Rat',    w: 2, heat: 2, prop: 'feed_draw2',  col: true,  desc: 'FEED 1 Food: draw 2 cards. Once per turn.' },
-  megafat: { name: 'Mega Fat Rat', w: 3, heat: 2, prop: process.env.CATFAT ? null : 'no_cat', col: true, desc: 'Very heavy stock — weight 3.' },
+  megafat: { name: 'Mega Fat Rat', w: 3, heat: 2, prop: process.env.CATFAT ? null : 'no_cat', col: true, desc: process.env.MEGAHUNGER ? 'Weight 3, and hungry: feed it 1 Food on each of your turns, or at the end of your turn it goes back into the rat deck.' : 'Very heavy stock — weight 3.' },
   alpha:  { name: 'Alpha Rat',  w: 2, heat: 2, prop: 'alpha_guard', col: true,  desc: 'While Alpha is in your kitchen, none of your rats can be Poached. Cannot be Cat-shielded.' },
   sewer:  { name: 'Sewer Rat',  w: 1, heat: 0, prop: null,          col: false, desc: 'Colourless and heat 0 — invisible to inspection.' },
   toll:   { name: 'Toll Rat',   w: 1, heat: 1, prop: 'tax',         col: true,  desc: 'If inspected while you hold it, the inspector gives you a card.' },
@@ -32,7 +32,7 @@ const RATS = {
   hog:    { name: 'Hog Rat',    w: 1, heat: 1, prop: 'feed_grow',   col: true,  desc: 'FEED 1 Food: tuck it under — +1 weight (max 3). The food stays with the rat.' },
   breeder:{ name: 'Breeder Rat',w: 1, heat: 1, prop: 'breed',       col: true,  desc: process.env.SHEET ? `Feed ${process.env.BREEDCOST || 3}: pay ${process.env.BREEDCOST || 3} Food to take the top rat of the rat deck (once per turn; not into a full kitchen).` : 'FREE, once per turn: take any rat from the alley.' },
   ratato: { name: 'Ratato', w: 0, heat: 1, prop: null,        col: true,  desc: 'Weight 0, heat 1. Drawn straight into YOUR kitchen — worthless stock that still draws the inspector eye.' },
-  trap:   { name: 'Rat Trap', w: 0, heat: 0, prop: 'trap', col: false, desc: 'Not a rat. Takes one of your kitchen places. On your turn, bait it with one of your rats: both go back into the rat deck.' },
+  trap:   { name: 'Rat Trap', w: 0, heat: 0, prop: 'trap', col: false, desc: process.env.TRAPFOOD ? 'Not a rat. Takes one of your kitchen places. On your turn, bait it with one of your rats (both go back into the rat deck), or with 1 Food: the next rat of that Food\'s breed a rival takes from the rat deck comes to your trap instead. You keep the rat, the trap goes, and the rival gets the Food.' : 'Not a rat. Takes one of your kitchen places. On your turn, bait it with one of your rats: both go back into the rat deck.' },
   giant:  { name: 'Giant Rat', w: 4, heat: 2, prop: 'giant', col: true, desc: 'Comes in hungry: whoever it lands with pays 1 Food, or it goes back into the rat deck.' },
   pouch:  { name: 'Pouch Rat', w: 1, heat: +(process.env.POUCHHEAT || 1), prop: 'pouch', col: true, desc: 'Pouch: one weight-1 rat can ride inside. It takes no kitchen place, its weight counts, its heat doesn\'t, and it has no ability while inside. It goes wherever the Pouch Rat goes.' },
   lookout:{ name: 'Lookout Rat', w: 1, heat: +(process.env.LOOKHEAT || 1), prop: 'lookout', col: true, desc: 'Once on your turn: look at the top card of the market deck or the rat deck.' },
@@ -57,13 +57,13 @@ const CARDS = {
   territorial: { name: 'Territorial',     cls: 'control', desc: process.env.TARGETTIMING ? 'Place on a rival kitchen. It cannot receive rats until the end of that player-s next turn; they discard it then.' : 'Place on a rival kitchen. Until your next turn it cannot receive rats; rats it would gain go to the bins.' },
   wok:         { name: 'Wok Block',       cls: 'defence', desc: process.env.BLOCKSWAP ? 'Reactive. Cancel one attack aimed at you that is not an inspection.' : 'Reactive. Cancel one inspection aimed at you.' },
   boardup:     { name: 'Board Up',        cls: 'defence', desc: 'Your kitchen cannot be attacked for one turn.' },
-  food:        { name: 'Food',            cls: 'buff', desc: 'Spend 2 Food to regain 1 star. Or spend 1 to feed a rat.' },
+  food:        { name: 'Food',            cls: 'buff', desc: process.env.NOFOODHEAL ? 'Has a breed. Spend it on a Feed ability, the Mega Fat\'s meal or the Giant\'s arrival, or bait a Rat Trap with it. Start a turn with no Food? Take 1 from the Food pile.' : 'Spend 2 Food to regain 1 star. Or spend 1 to feed a rat.' },
   stink:       { name: 'Stink Bomb',      cls: 'attack', desc: 'Tuck under a rival\'s rat. It stays with the rat wherever it goes. On Stink Inspection, its owner loses 1 star.' },
   eartag:      { name: 'Ear Tag',         cls: 'attack', desc: 'Clip onto a rival\'s rat. It stays with the rat wherever it goes. On Pest Control, the rat goes back into the rat deck.' },
   deepclean:   { name: 'Deep Clean',      cls: 'buff', desc: 'Discard every card rivals have put on your rats and kitchen (Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial).' },
   backdoor:    { name: 'Back Door',       cls: 'buff', desc: 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then take the top rat.' },
   cat:         { name: 'Cat',             cls: 'buff', desc: 'Play on one of your rats (not Fat) to shield it — blocks the next single attack on that rat.' },
-  lastresort:  { name: 'Last Resort',     cls: 'buff', desc: 'Put one of your rats back into the rat deck. Regain 1 star per point of its weight (weight 2 = 2 stars; a weight-0 rat gives none).' },
+  lastresort:  { name: 'Last Resort',     cls: 'buff', desc: 'A dish so good it wins customers back: eat one of your rats (it goes to the bins) and regain stars equal to its weight, up to your starting stars. A weight-0 rat gives none.' },
   delivery:    { name: 'Special Delivery',cls: 'engine', desc: 'Take any rat from the alley and put it in ANY kitchen — yours, or a rival\'s.' },
   pelican:     { name: 'Pelican Delivery',cls: 'engine', desc: 'Place in YOUR kitchen. At the start of your next turn the pelican drops a rat from the alley into it — a delayed Special Delivery.' },
   recycle:     { name: 'Recycle Day',     cls: 'engine', desc: 'Take any one of the last 3 discarded action cards back into your hand.' },
@@ -393,7 +393,7 @@ function newGame(playerDefs) {
     if (process.env.FOODCARD) { for (let k = 0; k < +(process.env.FOODSTART ?? 1); k++) p.hand.push({ id: rid(), card: 'food', ...foodCol(), ...(Math.random() < +(process.env.TONIC || 0) ? { tonic: true } : {}) }); }   // TONIC: share of Food cards that can also heal 1 star alone   // Food as cards from a separate Food pile
     else if (process.env.NOFOODCARDS) p.food = 1; else p.hand.push({ id: rid(), card: 'food', ...foodCol() });
     let dealt = 0;
-    while (dealt < HAND - 1) {
+    while (dealt < +(process.env.HANDMK || (HAND - 1))) {   // HANDMK: market cards dealt (default 6, beside the Food)
       const c = drawCard(g);
       if (!c) break;
       if (c.rat && process.env.V5) { setAside.push(c); }

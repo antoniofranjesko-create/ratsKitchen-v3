@@ -152,6 +152,7 @@ const RATART = {
   sewer: o => `<rect x="0" y="0" width="${W}" height="${H}" fill="#9db08a" opacity=".5"/><g stroke="${INK}" stroke-width="5" opacity=".4">${[40, 80, 120, 160, 200, 240].map(x => `<line x1="${x}" y1="0" x2="${x}" y2="${H}"/>`).join('')}</g>` + rat({ ...o, fur: '#7d8a6a' }),
   ratato: o => potato(160, 110, 1.15),
   pouch: o => rat({ ...o, x: 150, fat: 1.1, extra: `<g><path d="M -6 -30 Q 18 4 44 -30 Z" fill="#d8b48a" ${sw}/><circle cx="20" cy="-34" r="10" fill="#8f8c88" ${sw}/><circle cx="13" cy="-44" r="5" fill="#f0b2ae" ${sw}/><circle cx="27" cy="-44" r="5" fill="#f0b2ae" ${sw}/><circle cx="24" cy="-36" r="1.8" fill="${INK}"/><path d="M -6 -30 Q 18 -18 44 -30" fill="none" ${sw}/></g>` }),
+  giant: o => rat({ ...o, x: 104, y: 146, fat: 1.5, s: (o.s || 1) * 1.08 }) + `<g><ellipse cx="270" cy="146" rx="26" ry="7" fill="#f7f3ea" ${sw}/><ellipse cx="270" cy="145" rx="15" ry="3.5" fill="none" stroke="${INK}" stroke-width="2" opacity=".4"/><path d="M282 26 v30 M276 26 v10 q6 6 12 0 v-10" fill="none" ${sw}/><path d="M262 26 q-8 14 0 30" fill="#dcdcdc" ${sw}/></g>`,
   lookout: o => rat({ ...o, x: 150, extra: `<g transform="translate(${48 * .95 + 26} -44) rotate(-14)"><rect x="0" y="-7" width="46" height="14" rx="4" fill="#c08a52" ${sw}/><rect x="40" y="-10" width="12" height="20" rx="3" fill="#8a6a43" ${sw}/><circle cx="52" cy="0" r="6" fill="#cfe6f5" ${sw}/></g>` }) + `<text x="236" y="46" font-size="26" fill="${INK}">?</text>`,
 };
 function art(key, o = {}) {

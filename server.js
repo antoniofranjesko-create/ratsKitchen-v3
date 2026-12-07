@@ -1,8 +1,17 @@
 // ── LONG MODE (branch long-mode): this server runs long mode v1 by default ──
 // Any of these can still be overridden with an environment variable.
+// L2.9 (7 Dec): the Food update — no starting Food (7 market cards), top up to 1 Food when you start a turn with none,
+// Food no longer heals, Mega Fat must be fed 1 Food on your turn or it goes back into the rat deck, Food has a breed
+// and can bait a Rat Trap, one Giant Rat (weight 4, pay 1 Food when it arrives), Last Resort x7.
 const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '9',
+  KIND3: '1', FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '1', KCAP: '6', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:7,grease:5,wok:5,hotratato:6,delivery:8', MEGAFAT: '3', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
+  MEGAHUNGER: 'choose', FOODTYPES: '1', TRAPFOOD: '1', GIANT: '1', FOODFLOOR: '1', NOFOODHEAL: '1' };
+// Restore point: the L2.8 rules from before the Food update. Set RK_PRESET=L2.8 (e.g. on Render) to play them again;
+// the code as it was is commit 6febb52 on long-mode.
+const L28_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '9',
   KIND3: '1', FOODCARD: '1', FOODSTART: '2', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '1', KCAP: '6', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:5,grease:5,wok:5,hotratato:6,delivery:8', MEGAFAT: '3', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2' };
-for (const [k, v] of Object.entries(LONG_DEFAULTS)) if (process.env[k] === undefined) process.env[k] = v;
+const RK_DEFAULTS = process.env.RK_PRESET === 'L2.8' ? L28_DEFAULTS : LONG_DEFAULTS;
+for (const [k, v] of Object.entries(RK_DEFAULTS)) if (process.env[k] === undefined) process.env[k] = v;
 // RAT'S KITCHEN v3 — SERVER
 'use strict';
 const express = require('express');
@@ -50,7 +59,7 @@ function project(g, viewerId, room) {
   const seat = id => room && room.players.find(x => x.id === id);
   return {
     over: g.over, winner: g.winner, active: g.players[g.active] && g.players[g.active].id,
-    turn: g.turn, threshold: E.THRESHOLD, maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
+    turn: g.turn, threshold: E.THRESHOLD, maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, rules: { noHeal: !!process.env.NOFOODHEAL, megaHunger: process.env.MEGAHUNGER === 'choose', trapFood: !!process.env.TRAPFOOD, giant: !!process.env.GIANT, foodFloor: +(process.env.FOODFLOOR || 0) }, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
     lastPlayed: g.lastPlayed || null,
     events: EV.forViewer((g._ev || []).slice(-40), viewerId),
     speed: (room && room.speed) || 0.5,
@@ -77,10 +86,10 @@ function project(g, viewerId, room) {
     players: g.players.map(p => ({
       id: p.id, name: p.name, bot: p.bot, alive: p.alive,
       connected: p.bot || !!(seat(p.id) && seat(p.id).connected),
-      stars: p.stars, maxStars: p.maxStars || E.STARS, food: p.food || 0, weight: E.weight(p), heat: E.heat(p), count: p.rats.length, traps: (p.traps || []).length,
+      stars: p.stars, maxStars: p.maxStars || E.STARS, food: p.food || 0, weight: E.weight(p), heat: E.heat(p), count: p.rats.length, traps: (p.traps || []).length, trapBaits: (p.traps || []).map(t => t.bait ? (t.bait.col || 'any') : null),
       peek: (p.id === viewerId && p._peek) ? p._peek : null,
       // rats are public (zones are public) — show kind + colour, no ids to others
-      rats: p.rats.map(r => ({ id: r.id, kind: r.kind, name: r.name, w: r.w, heat: r.heat, col: r.col, cols: r.cols||null, prop: r.prop || r._muzzled || null, teeth: r.teeth || 0, muzzled: !!r._muzzled, diseased: !!r._dis, stink: !!r._stink, tagged: !!r._tag, desc: (E.RATS[r.kind]&&E.RATS[r.kind].desc)||"", shielded: !!r._catShield, chilli: !!r._chilliBy, pouch: r._pouch ? { name: r._pouch.name, kind: r._pouch.kind, w: r._pouch.w, heat: r._pouch.heat, col: r._pouch.col } : null })),
+      rats: p.rats.map(r => ({ id: r.id, kind: r.kind, name: r.name, w: r.w, heat: r.heat, col: r.col, cols: r.cols||null, prop: r.prop || r._muzzled || null, teeth: r.teeth || 0, muzzled: !!r._muzzled, diseased: !!r._dis, stink: !!r._stink, tagged: !!r._tag, desc: (E.RATS[r.kind]&&E.RATS[r.kind].desc)||"", shielded: !!r._catShield, chilli: !!r._chilliBy, fed: !!(p._megaFed || {})[r.id], hungry: process.env.MEGAHUNGER === 'choose' && r.kind === 'megafat' && !(p._megaFed || {})[r.id] && g.players[g.active] === p, pouch: r._pouch ? { name: r._pouch.name, kind: r._pouch.kind, w: r._pouch.w, heat: r._pouch.heat, col: r._pouch.col } : null })),
       armed: p.armed ? { cap: p.armed.cap, ready: p.armed.age >= 1, cols: (p.id === viewerId ? (p.armed.cols||null) : null) } : null,
       boardup: p.boardup, territorial: p.territorial,
       // Layer 3: cards sitting ON this kitchen, with who played them (for the layered display)
@@ -98,7 +107,7 @@ function project(g, viewerId, room) {
       handCount: p.hand.length,
       hand: p.id === viewerId ? p.hand.map(c => {
         if (c.ratcard) return { id: c.id, card: 'ratato_rat', name: c.ratcard.name, cls: 'attack', desc: (E.RATS.ratato&&E.RATS.ratato.desc)||'', isRat: true, col: c.ratcard.col, w: c.ratcard.w, heat: c.ratcard.heat };
-        const d = E.CARDS[c.card]||{}; return { id: c.id, card: c.card, name: d.name||c.card, sub: d.sub||null, cls: d.cls||'drawn', desc: d.desc||'', cols: c.cols||null };
+        const d = E.CARDS[c.card]||{}; return { id: c.id, card: c.card, name: d.name||c.card, sub: d.sub||null, cls: d.cls||'drawn', desc: d.desc||'', cols: c.cols || (c.card === 'food' && c.col ? [c.col] : null) };
       }) : null,
     })),
     you: viewerId,
@@ -390,13 +399,13 @@ io.on('connection', (socket) => {
     socket.emit('gambitPeek', { cardId: id, options: top });
   });
 
-  socket.on('act', ({ type, id, target, ratId, theirRatId, cols, named, pickId, keepId, deck }) => {
+  socket.on('act', ({ type, id, target, ratId, theirRatId, cols, named, pickId, keepId, deck, col }) => {
     const room = rooms[myRoom]; if (!room || !room.game || room.game.over) return;
     const g = room.game;
     if (g.players[g.active].id !== myId) return;
     const p = g.players[g.active];
     const acts = A.legalActions(g, p);
-    const act = acts.find(a => a.type === type && (id ? a.id === id : true) && (type === 'feed' && ratId ? a.ratId === ratId : true) && (type === 'lookout' ? a.deck === deck : true));
+    const act = acts.find(a => a.type === type && (id ? a.id === id : true) && ((type === 'feed' || type === 'feedmega') && ratId ? a.ratId === ratId : true) && (type === 'lookout' ? a.deck === deck : true) && (type === 'baitfood' ? a.col === col : true));
     if (!act) return;
     // attach pick metadata to the act for apply()
     if (cols) act.cols = cols;
@@ -473,7 +482,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = 'L2.8';
+const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L2.9';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {
@@ -487,7 +496,7 @@ const VERSION = 'L2.8';
     const dayKey = { stink: 'day_stink', pest: 'day_pest', pied_piper: 'day_piper', roulette: 'day_roulette', day_off: 'day_dayoff', rat_release: 'day_release', frenzy: 'day_frenzy', blackout: 'day_blackout' };
     for (const [ev, k] of Object.entries(dayKey)) { const a = art(k); if (a) days[ev] = a; }
     const rats = {};
-    const kindArt = { pouch: 'pouch', trap: 'trap', lookout: 'lookout', megafat: 'megafat', plain: 'plain', runner: 'runner', fat: 'fat', hog: 'hog', breeder: 'breeder', scav: 'scav', toll: 'toll', alpha: 'alpha', feral: 'feral', spice: 'spice', grub: 'grub', sewer: 'sewer', ratato: 'ratato', hotrat: 'ratato', sow: 'plain', boiler: 'plain', larder: 'plain' };
+    const kindArt = { giant: 'giant', pouch: 'pouch', trap: 'trap', lookout: 'lookout', megafat: 'megafat', plain: 'plain', runner: 'runner', fat: 'fat', hog: 'hog', breeder: 'breeder', scav: 'scav', toll: 'toll', alpha: 'alpha', feral: 'feral', spice: 'spice', grub: 'grub', sewer: 'sewer', ratato: 'ratato', hotrat: 'ratato', sow: 'plain', boiler: 'plain', larder: 'plain' };
     const breed = { red: 'grill', blue: 'cold', green: 'pantry', none: 'none' };
     for (const kind of Object.keys(E.RATS)) for (const [col, b] of Object.entries(breed)) { const a = art(kindArt[kind] || 'plain', { breed: b }); if (a) rats[kind + '_' + col] = a; }
     return JSON.stringify({ cards, days, rats });

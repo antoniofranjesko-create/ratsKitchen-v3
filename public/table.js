@@ -57,13 +57,14 @@ const T = {
   territorial: ['Territorial', 'Place on a rival\'s kitchen: it <b>can\'t receive rats</b> until the end of their next turn. They discard it then.'],
   inherit: ['Inheritance', 'Place on a rival. If they\'re shut down, <b>take 2 of their cards</b> first.'],
   boardup: ['Board Up', 'Your kitchen <b>can\'t be attacked</b> until your next turn.'],
-  lastresort: ['Last Resort', 'Put one of your rats back into the rat deck. <b>Regain 1 star per point of its weight</b> (weight 2 = 2 stars; a weight-0 rat gives none).'],
+  lastresort: ['Last Resort', 'A dish so good it wins customers back: <b>eat one of your rats</b> (it goes to the bins) and <b>regain stars equal to its weight</b>, up to your starting stars. A weight-0 rat gives none.'],
   backdoor: ['Back Door', 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then <b>take the top rat</b>. Not while a Territorial is on you.'],
   cat: ['Cat', 'Place on one of your rats: it\'s <b>shielded</b> from the next card aimed at it.'],
   deepclean: ['Deep Clean', 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial.'],
   delivery: ['Special Delivery', 'Put the top rat of the rat deck into <b>any</b> kitchen (not into a full kitchen). Counts as Attack or Defend, by where it goes.'],
   grease: ['Grease the Palm', 'On another player\'s turn: <b>cancel one inspection</b> aimed at you. Played for you automatically.'],
   wok: ['Wok Block', 'On another player\'s turn: <b>cancel any other attack</b> aimed at you. Played for you automatically.'],
+  food9: ['Food', 'Has a breed. Spend it on a <b>Feed</b> ability (Hog, Runner, Breeder, Scavenger; each once a turn), the <b>Mega Fat\'s meal</b>, the <b>Giant\'s arrival</b> or the Alpha Rat\'s guard, or <b>bait a Rat Trap</b> with it. Food does not heal. Start your turn with no Food? Take 1 from the Food pile.'],
   food: ['Food', 'Spend it on: a <b>Feed</b> ability (only rats that say Feed: Hog, Runner, Breeder, Scavenger; each once a turn), the Alpha Rat\'s guard, or <b>healing: 1 Food = 1 star</b> (never above 5).'],
 };
 const DAY = {
@@ -92,11 +93,11 @@ function cardHTML(c, cls = '') {
   const nests = (c.cols || []).length ? `<div class="nests">${c.cols.map(x => `<i>${bsym(x)}${BREED[x] || x}</i>`).join('')}</div>` : '';
   return `<div class="card s-${s} ${cls}" data-cid="${esc(c.id || '')}">
     <div class="bd">${SIDE[s]}</div><div class="tt">${esc(title(k))}</div>${nests}
-    <div class="ar">${ART.cards[k] || ''}</div><div class="tx">${(T[k] && T[k][1]) || esc(c.desc || '')}</div></div>`;
+    <div class="ar">${ART.cards[k] || ''}</div><div class="tx">${(T[k === 'food' && S && S.rules && S.rules.noHeal ? 'food9' : k] && T[k === 'food' && S && S.rules && S.rules.noHeal ? 'food9' : k][1]) || esc(c.desc || '')}</div></div>`;
 }
 function marks(r) {
   const m = [];
-  if (r.shielded) m.push('🐱'); if (r.chilli) m.push('🌶️'); if (r.muzzled) m.push('🤐'); if (r.diseased) m.push('🦠'); if (r.stink) m.push('💨'); if (r.tagged) m.push('🏷️');
+  if (r.shielded) m.push('🐱'); if (r.chilli) m.push('🌶️'); if (r.muzzled) m.push('🤐'); if (r.diseased) m.push('🦠'); if (r.stink) m.push('💨'); if (r.tagged) m.push('🏷️'); if (r.hungry) m.push('🍽️');
   return m;
 }
 function ratHTML(r, cls = '') {
@@ -206,7 +207,7 @@ function seatHTML(p) {
   if (!p.bot && p.connected === false) flags.push('<span class="flag">Offline</span>');
   const wide = $('table').clientWidth >= 900;
   const tr = p.traps || 0;
-  const chips = wide ? p.rats.map(r => ratHTML(r, 'mini')).join('') + trapHTML('mini').repeat(tr)
+  const chips = wide ? p.rats.map(r => ratHTML(r, 'mini')).join('') + trapsHTML(p, 'mini')
     : p.rats.map(r => `<span class="chip ${r.chilli || r.stink || r.tagged ? 'nerf hot' : (r.muzzled || r.diseased) ? 'nerf' : ''}" data-rid="${esc(r.id)}" title="${breedName(r.col)}">${bsym(r.col)}<b>${r.w}</b></span>`).join('') + `<span class="chip trapchip" title="Rat Trap">${TRAPSVG}</span>`.repeat(tr);
   return `<button class="${cls.join(' ')}" data-pid="${p.id}" aria-label="${esc(p.name)}'s kitchen">${awning(colOf(p.id))}
     <div class="nm">${esc(p.name)}${p.bot ? '<i>bot</i>' : ''}<span class="hc" data-hand="${p.id}">${p.handCount}</span></div>
@@ -254,7 +255,7 @@ function renderMine() {
     <div class="row"><span class="who">${esc(p.name)}</span><span class="lamps">${lamps(p.stars, p.maxStars || S.maxStars)}</span>
       <span class="wtbig">${p.weight}<small>/${S.threshold}</small></span></div>
     <div class="row"><span class="places">${used != null ? `Kitchen ${used}/${S.kcap} places · heat ${p.heat}` : 'Heat ' + p.heat}</span></div>
-    <div class="myrats">${p.rats.length ? p.rats.map(r => ratHTML(r, pick ? (pick.includes(r.id) ? 'pick' : 'dim') : '')).join('') : (p.traps ? '' : '<span class="empty">No rats yet. Take one from the rat deck.</span>')}${trapHTML(pick ? 'dim' : '').repeat(p.traps || 0)}</div>
+    <div class="myrats">${p.rats.length ? p.rats.map(r => ratHTML(r, pick ? (pick.includes(r.id) ? 'pick' : 'dim') : '')).join('') : (p.traps ? '' : '<span class="empty">No rats yet. Take one from the rat deck.</span>')}${trapsHTML(p, pick ? 'dim' : '')}</div>
     ${flags.length ? `<div class="flags">${flags.join('')}</div>` : ''}`;
   box.onclick = e => {
     if (e.target.closest('.rat.trap')) { const b = (S.yourActions || []).find(x => x.type === 'bait'); return b ? startBait(b) : showTrapInfo(); }
@@ -393,8 +394,9 @@ if (HOVER) {
 }
 // ---------- Rat Trap and Lookout Rat ----------
 const TRAPSVG = '<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><rect x="2" y="13" width="20" height="7" rx="1.5" fill="#8a6a43" stroke="#2b2622" stroke-width="1.2"/><path d="M5 13 V9 a7 4 0 0 1 14 0 V13" fill="none" stroke="#2b2622" stroke-width="1.8"/><circle cx="12" cy="16.5" r="1.6" fill="#f3d36b" stroke="#2b2622" stroke-width=".8"/></svg>';
-function trapHTML(cls) { return `<div class="rat trap ${cls || ''}" title="Rat Trap"><div class="rn">Rat Trap</div><div class="ti">${TRAPSVG}</div><div class="rs">takes a place</div></div>`; }
-function showTrapInfo() { showSheet(`<h2>Rat Trap</h2><p>Not a rat: no weight, heat or breed. It takes one of your kitchen places.</p><p><b>On your turn</b> (free), bait it with one of your rats: the rat and the trap both go back into the rat deck.</p>`); }
+function trapHTML(cls, bait) { return `<div class="rat trap ${cls || ''}${bait ? ' baited' : ''}" title="Rat Trap${bait ? ' baited with ' + (BREED[bait] || '') + ' Food' : ''}"><div class="rn">Rat Trap</div><div class="ti">${TRAPSVG}</div><div class="rs">${bait ? `${bait !== 'any' ? bsym(bait) : ''}${BREED[bait] || ''} Food bait` : 'takes a place'}</div></div>`; }
+const trapsHTML = (p, cls) => { const b = p.trapBaits || []; let h = ''; for (let i = 0; i < (p.traps || 0); i++) h += trapHTML(cls, b[i]); return h; };
+function showTrapInfo() { showSheet(`<h2>Rat Trap</h2><p>Not a rat: no weight, heat or breed. It takes one of your kitchen places.</p><p><b>On your turn</b> (free), bait it with one of your rats: the rat and the trap both go back into the rat deck.</p>${S.rules && S.rules.trapFood ? '<p><b>Or bait it with 1 Food</b> (free). The next rat of that Food\'s breed that a rival takes from the rat deck comes to your trap instead: you keep the rat, the trap goes, and that rival gets the Food. If two traps match, the one baited first gets it.</p>' : ''}`); }
 function startBait(a) {
   const p = me(); if (!a || !p) return;
   MODE = { kind: 'myrat', act: a, eligible: p.rats.map(r => r.id), msg: 'Bait the trap with which rat? Tap it: the rat and the trap go back into the rat deck.' }; render();
@@ -436,7 +438,10 @@ function renderBar() {
   if (fire) msg.push('<span class="warn">Your inspection is ready. Fire it this turn or it expires.</span>');
   if (u.drew) msg.push('Done for this turn. Fire or feed if you can, then end your turn.');
   else if (u.total) msg.push(`You've played ${u.total} card${u.total > 1 ? 's' : ''}. Play more, or end your turn.${S.kround ? ' Each rival kitchen can be attacked once a round.' : ''}`);
-  else msg.push('<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food. Healing (1 Food = 1 star) counts as playing cards.');
+  else msg.push(S.rules && S.rules.noHeal ? '<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food.' : '<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food. Healing (1 Food = 1 star) counts as playing cards.');
+  const hungry = (me().rats || []).filter(r => r.hungry);
+  if (hungry.length && !acts.some(a => a.type === 'feedmega')) msg.push(`<span class="warn">Your Mega Fat Rat${hungry.length > 1 ? 's are' : ' is'} hungry and you have no Food: ${hungry.length > 1 ? 'they go' : 'it goes'} back into the rat deck when you end your turn.</span>`);
+  else if (hungry.length) msg.push(`<span class="warn">Feed your Mega Fat Rat${hungry.length > 1 ? 's' : ''} 1 Food each, or ${hungry.length > 1 ? 'they go' : 'it goes'} back into the rat deck when you end your turn.</span>`);
   const btn = (id, label, cls = '') => `<button class="btn ${cls}" id="${id}">${label}</button>`;
   let h = '';
   if (fire) h += btn('bFire', 'Fire inspection', 'primary');
@@ -446,7 +451,9 @@ function renderBar() {
   if (by('food_heal')) h += btn('bHeal', 'Heal: 1 Food → 1 ★');
   if (feeds.length) h += btn('bFeed', 'Feed a rat');
   if (by('breed')) h += btn('bBreed', `Breeder: ${(by('breed').label.match(/pay (\d+)/) || [0, 2])[1]} Food → rat`);
+  if (acts.some(a => a.type === 'feedmega')) h += btn('bMega', 'Feed Mega Fat: 1 Food', 'primary');
   if (by('bait')) h += btn('bBait', 'Bait the trap');
+  if (acts.some(a => a.type === 'baitfood')) h += btn('bBaitFood', 'Bait the trap with Food');
   if (by('pouch')) h += btn('bPouch', 'Pouch a rat');
   if (acts.some(a => a.type === 'lookout')) h += btn('bLook', 'Lookout: peek');
   if (by('end')) h += btn('bEnd', 'End turn', fire || u.total || u.drew ? '' : 'quiet');
@@ -457,6 +464,17 @@ function renderBar() {
   on('bEnd', () => send(by('end')));
   on('bBreed', () => send(by('breed')));
   on('bBait', () => startBait(by('bait')));
+  on('bMega', () => {
+    const fm = acts.filter(a => a.type === 'feedmega');
+    if (fm.length === 1) return send(fm[0], null, fm[0].ratId);
+    MODE = { kind: 'myrat', act: { type: 'feedmega' }, feeds: fm, eligible: fm.map(f => f.ratId), msg: 'Feed which Mega Fat Rat? Tap it (1 Food).' }; render();
+  });
+  on('bBaitFood', () => {
+    const bf = acts.filter(a => a.type === 'baitfood');
+    showSheet(`<h2>Bait the Rat Trap with Food</h2><p>The next rat of that breed that a rival takes from the rat deck comes to your trap instead. You keep the rat, the trap goes, and the rival gets the Food.</p><div class="menu">${bf.map(a => `<button class="btn" data-c="${a.col}">${bsym(a.col)}${BREED[a.col] || a.col} Food</button>`).join('')}</div>`, sh => {
+      sh.querySelectorAll('[data-c]').forEach(b => b.onclick = () => send(bf.find(a => a.col === b.dataset.c), null, null, { col: b.dataset.c }));
+    });
+  });
   on('bPouch', () => { const a = by('pouch'), p = me(); MODE = { kind: 'myrat', act: a, eligible: p.rats.filter(r => r.id !== a.mamaId && r.w === 1 && r.prop !== 'pouch' && r.kind !== 'hog').map(r => r.id), msg: 'Which weight-1 rat goes in the pouch? It stops taking a place, and its heat stops counting.' }; render(); });
   on('bLook', () => showSheet(`<h2>Lookout Rat</h2><p>Look at the top card of one deck. Only you see it.</p><div class="menu"><button class="btn" data-d="market">Top market card</button><button class="btn" data-d="rat">Top of the rat deck</button></div>`, sh => sh.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { LOOKED = true; send({ type: 'lookout' }, null, null, { deck: b.dataset.d }); })));
   on('bFeed', () => {
@@ -525,7 +543,7 @@ function pickTarget(pid) {
 }
 function finishMyRat(rid) {
   const m = MODE; MODE = null;
-  if (m.act.type === 'feed') { const f = m.feeds.find(x => x.ratId === rid); return send(f, null, rid); }
+  if (m.act.type === 'feed' || m.act.type === 'feedmega') { const f = m.feeds.find(x => x.ratId === rid); return send(f, null, rid); }
   send(m.act, m.target || null, rid);
 }
 function eligibleTheirs(a, k) {
@@ -608,11 +626,11 @@ $('menuBtn').onclick = () => {
 };
 function showRules() {
   showSheet(`<h2>Your turn</h2>
-    <p>1. Cards on your rats resolve (a Hot Chilli goes off).</p><p>2. Draw 1 market card. A Snap Inspection fires on you.</p>
+    <p>1. Cards on your rats resolve (a Hot Chilli goes off).${S.rules && S.rules.foodFloor ? ' No Food in hand? Take 1 from the Food pile.' : ''}</p><p>2. Draw 1 market card. A Snap Inspection fires on you.</p>
     <p>3. Make one choice: <b>play cards</b> (as many as you like; each rival kitchen can be attacked once per round, by anyone), or <b>take a rat</b>, or <b>draw another card</b>, or <b>take 1 Food</b>.</p>
-    <p>Free any time on your turn: fire an inspection you armed last turn; feed rats (each once).</p>
+    <p>Free any time on your turn: fire an inspection you armed last turn; feed rats (each once).${S.rules && S.rules.megaHunger ? ' <b>Feed each Mega Fat Rat 1 Food</b>, or it goes back into the rat deck when you end your turn.' : ''}${S.rules && S.rules.trapFood ? ' Bait a Rat Trap with a rat or with Food.' : ''}</p>${S.rules && S.rules.giant ? '<p><b>Giant Rat</b> (weight 4): whoever takes it from the rat deck pays 1 Food, or it goes back into the rat deck.</p>' : ''}
     <h3>Kitchen</h3><p>${S.kcap ? `6 places; 3 rats of one breed take 2. A full kitchen can't take in a rat: no taking one, and nobody can deliver or dump one into it. If Pied Piper leaves you over 6, your least useful rat goes back to the rat deck.` : 'No limit.'}</p>
-    <h3>Winning</h3><p>Start your turn with ${S.threshold} rat weight to be Rat King, or be the last stall standing. <b>Healing: 1 Food restores 1 star</b> (counts as playing cards; never above your starting stars). Last Resort also wins stars back.</p>
+    <h3>Winning</h3><p>Start your turn with ${S.threshold} rat weight to be Rat King, or be the last stall standing. ${S.rules && S.rules.noHeal ? '<b>Last Resort</b> is the only way to win stars back: eat a rat, regain stars equal to its weight (never above your starting stars).' : '<b>Healing: 1 Food restores 1 star</b> (counts as playing cards; never above your starting stars). Last Resort also wins stars back.'}</p>
     <h3>Reactions</h3><p>Grease the Palm cancels an inspection aimed at you; Wok Block cancels any other attack. They play for you automatically.</p>`);
 }
 function showLog(only) {
