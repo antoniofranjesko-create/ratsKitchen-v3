@@ -1,0 +1,62 @@
+// Rules audit (L3.0, 7 Dec): deck counts, starting deal, every Food condition, triple bonuses, Last Resort, and a 1,200-game soak
+// (no crashes, no stalls, stars in range, Food in play within the 27-card Food pile). Usage: node tools/long-mode/audit_rules.js
+const src=require('fs').readFileSync(__dirname+'/../../server.js','utf8');const LD=eval('('+src.match(/const LONG_DEFAULTS = (\{[\s\S]*?\});/)[1]+')');for(const[k,v]of Object.entries(LD))if(process.env[k]===undefined)process.env[k]=v;
+const E=require('../../game/engine'),A=require('../../game/actions');
+const ok=(name,cond,extra='')=>console.log((cond?'PASS ':'FAIL ')+name+(extra?' — '+extra:''));
+const mk=(n=4)=>E.newGame(Array.from({length:n},(_,i)=>({id:'p'+i,name:'P'+i,bot:false})));
+// --- setup counts
+{ const g=mk(4); const all=[...g.deck,...g.players.flatMap(p=>p.hand),...g.discard];
+  const nonFood=all.filter(c=>c.card!=='food');
+  ok('market deck = 103 + 4 Hot Ratato', nonFood.length===107, 'got '+nonFood.length);
+  ok('Last Resort x7', all.filter(c=>c.card==='lastresort').length===7);
+  const rats=[...g.bins,...g.alley].map(b=>b.rat).filter(Boolean);
+  ok('rat deck 42 (39 rats + 3 traps)', rats.length===42 && rats.filter(r=>r.kind==='trap').length===3, 'got '+rats.length);
+  ok('Giant x1, Mega Fat x3', rats.filter(r=>r.kind==='giant').length===1 && rats.filter(r=>r.kind==='megafat').length===3);
+  ok('start: 7 market cards, no Food', g.players.every(p=>p.hand.length===7 && !p.hand.some(c=>c.card==='food') && !(p.food>0)), g.players.map(p=>p.hand.length).join(','));
+  ok('5 stars each, Rat King 9', g.players.every(p=>p.stars===5) && E.THRESHOLD===9, 'RK '+E.THRESHOLD);
+  const md=g.marketDeck.map(m=>m.event).sort(); ok('Market Day faces: 6 incl. All You Can Eat and Day Off', md.length===6 && md.includes('food1') && md.includes('day_off'), md.join(','));
+}
+// --- Food conditions
+const R=(kind,col,w=1,extra={})=>({id:Math.random().toString(36).slice(2),kind,name:kind,w,heat:1,col,...extra});
+const arrive=(g,p,r)=>{p.rats.push(r);const b=p.hand.filter(c=>c.card==='food').length;A.legalActions(g,p);A.apply(g,p,{type:'noop'});return 0;};
+function foodAfter(setup){ const g=mk(3),p=g.players[0]; g.active=0; A.startTurn(g); p.hand=p.hand.filter(c=>c.card!=='food'); setup(g,p); const before=p.hand.filter(c=>c.card==='food').length; // trigger arrival check via kind3Check path
+  A.apply(g,p,{type:'end_probe'}); return p.hand.filter(c=>c.card==='food').length-before; }
+// call the internal check through a harmless action: use startTurn of a fresh turn for repeat ones
+const arrivalFood=(setup)=>{ const g=mk(3),p=g.players[0]; g.active=0; A.startTurn(g); p.hand=p.hand.filter(c=>c.card!=='food'); setup(g,p);
+  for(const r of p.rats) if(!('_home' in r)) r._home=null; const b=p.hand.filter(c=>c.card==='food').length; A.legalActions(g,p); A.apply(g,p,A.legalActions(g,p).find(a=>a.type==='end')||{type:'end'}); return p.hand.filter(c=>c.card==='food').length-b; };
+ok('Street: all 3 breeds -> +1', arrivalFood((g,p)=>{p.rats=[R('fat','red',2,{_home:'p0'}),R('fat','blue',2,{_home:'p0'}),R('plain','green')];})===1);
+ok('Street: 2 breeds + Sewer (wild) -> +1', arrivalFood((g,p)=>{p.rats=[R('fat','red',2,{_home:'p0'}),R('sewer',null,1,{_home:'p0'}),R('plain','green')];})===1);
+ok('Street: only 2 breeds -> 0', arrivalFood((g,p)=>{p.rats=[R('fat','red',2,{_home:'p0'}),R('plain','green')];})===0);
+ok('Fat: 4 of its breed -> +2', arrivalFood((g,p)=>{p.rats=[R('fat','red',2,{_home:'p0'}),R('fat','red',2,{_home:'p0'}),R('grub','red',1,{_home:'p0'}),R('fat','red',2)];})===2);
+ok('Runner: 3 of its breed -> +1', arrivalFood((g,p)=>{p.rats=[R('fat','blue',2,{_home:'p0'}),R('fat','blue',2,{_home:'p0'}),R('runner','blue')];})===1);
+ok('Scavenger: 2 stars -> +1', arrivalFood((g,p)=>{p.stars=2;p.rats=[R('scav','red')];})===1);
+ok('Alpha: 6 rats -> +1', arrivalFood((g,p)=>{p.rats=[...[1,2,3,4,5].map(()=>R('ratato','red',0,{_home:'p0'})),R('alpha','blue',2)];})===1);
+ok('Pouch: attacked this round -> +1', arrivalFood((g,p)=>{g._roundHit={p0:true};p.rats=[R('pouch','red',1,{prop:'pouch'})];})===1);
+ok('Pouch: not attacked -> 0', arrivalFood((g,p)=>{g._roundHit={};p.rats=[R('pouch','red',1,{prop:'pouch'})];})===0);
+ok('arrival fires once per kitchen (second check -> 0)', (()=>{const g=mk(3),p=g.players[0];g.active=0;A.startTurn(g);p.hand=[];p.stars=2;p.rats=[R('scav','red')];A.apply(g,p,{type:'end'});const a=p.hand.filter(c=>c.card==='food').length;g.active=0;A.startTurn(g);A.apply(g,p,{type:'end'});return a===1 && p.hand.filter(c=>c.card==='food').length===1;})());
+const turnFood=(setup)=>{const g=mk(3),p=g.players[0];g.marketDeck=g.marketDeck.filter(m=>m.event!=='food1');setup(g,p);g.active=0;p.hand=[];A.startTurn(g);return p.hand.filter(c=>c.card==='food').length;};
+ok('Grub each turn: kitchen under 4 -> +1', turnFood((g,p)=>{p.rats=[R('grub','red')];})===1);
+ok('Grub each turn: kitchen 4+ -> 0', turnFood((g,p)=>{p.rats=[R('grub','red'),R('megafat','blue',3)];})===0);
+ok('Lookout each turn: only rat -> +1', turnFood((g,p)=>{p.rats=[R('lookout','red')];})===1);
+ok('Lookout each turn: not only rat -> 0', turnFood((g,p)=>{p.rats=[R('lookout','red'),R('plain','blue')];})===0);
+ok('Sewer wild NOT used for triple bonuses', (()=>{const g=mk(3),p=g.players[0];p.rats=[R('plain','red'),R('plain','red'),R('sewer',null)];return E.tribCols(p,'c').length===0;})());
+// --- triples
+{ const g=mk(3),[p,q]=g.players; q.rats=[1,2,3].map(()=>R('plain','red'));g.active=0;A.startTurn(g); p.hand.push({id:'pp',card:'poach'});
+  const po=A.legalActions(g,p).filter(a=>a.type==='poach'); ok('Rex triple: Rex rats cannot be poached', !po.some(a=>(a.targets||[]).includes(q.id)), JSON.stringify(po.map(a=>a.targets))); }
+{ const g=mk(3),p=g.players[0]; p.rats=[1,2,3].map(()=>R('plain','green')); g.active=0;A.startTurn(g); p.stars=3; p.hand.push({id:'f1',card:'food',col:'red'});
+  const h=A.legalActions(g,p).find(a=>a.type==='food_heal'); A.apply(g,p,h); ok('Dumbo triple: 1 Food heals 1 star', p.stars===4, 'stars '+p.stars); }
+{ const g=mk(3),p=g.players[0]; p.rats=[1,2,3].map(()=>R('plain','red')); g.active=0;A.startTurn(g); p.stars=3; p.hand.push({id:'f1',card:'food',col:'red'});
+  ok('no Dumbo triple: Food does not heal', !A.legalActions(g,p).some(a=>a.type==='food_heal')); }
+// --- Last Resort
+{ const g=mk(3),p=g.players[0]; g.active=0;A.startTurn(g); p.stars=2; p.rats=[R('megafat','red',3)]; p.hand.push({id:'lr',card:'lastresort'});
+  const a=A.legalActions(g,p).find(x=>x.type==='eat_lastresort'); A.apply(g,p,a,null,p.rats[0].id); ok('Last Resort: eat weight 3 -> +3 stars', p.stars===5 && p.rats.length===0, 'stars '+p.stars);
+  p.stars=4; p.rats=[R('megafat','red',3)]; p.hand.push({id:'lr2',card:'lastresort'}); A.apply(g,p,A.legalActions(g,p).find(x=>x.type==='eat_lastresort'),null,p.rats[0].id); ok('Last Resort capped at 5', p.stars===5); }
+// --- soak
+let games=0,stalls=0,errs=0,maxFood=0,starBad=0,md={},trib={};
+for(const P of [3,4,5,6]) for(let n=0;n<300;n++){ try{ const g=E.newGame(Array.from({length:P},(_,i)=>({id:'b'+i,name:'B'+i,bot:true}))); let t=0;
+  while(!g.over && t<1500){ A.startTurn(g); if(g.over) break; A.botTurn(g); if(g.over) break; A.endTurn(g); t++;
+    let f=0; for(const q of g.players){ f+=q.hand.filter(c=>c.card==='food').length+(q.food||0)+(q.traps||[]).filter(x=>x.bait).length+q.rats.filter(r=>r.kind==='hog').reduce((s,r)=>s+Math.max(0,r.w-1),0); if(q.stars>5||(q.alive&&q.stars<1)) starBad++; } maxFood=Math.max(maxFood,f);
+    if(g.market) md[g.market.event]=(md[g.market.event]||0)+0; }
+  if(!g.over) stalls++; games++; }catch(e){ errs++; if(errs<3) console.log('ERR',e.message, e.stack.split('\n')[1]); } }
+ok('soak: no crashes', errs===0, `${games} games`); ok('soak: no stalls (1500 turns)', stalls===0, 'stalls '+stalls); ok('soak: stars stay 1–5 for live stalls', starBad===0, 'bad '+starBad);
+ok('soak: Food in play never above 27 (Food pile size)', maxFood<=27, 'max '+maxFood);

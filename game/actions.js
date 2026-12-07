@@ -704,6 +704,15 @@ function forageText(kind) {
   if (kind === 'sewer' && process.env.SEWERWILD) t = (t ? t + ' ' : '') + 'Counts as every breed for Food conditions.';
   return t;
 }
+const FORAGE_SHORT = { mix: 'all 3 breeds', light: 'kitchen under 4', empty: 'your only rat', hit: 'your kitchen attacked this round', triple: '3 of its breed',
+  four: '4+ of its breed', six: '6 rats in your kitchen', low: 'you on 2 stars or fewer', pairs: '2 of every breed', fill: 'it fills your kitchen', big: 'a Mega Fat or Giant there' };
+function forageShort(kind) {   // compact form for printed cards
+  if (!process.env.FORAGE) return '';
+  const f = FORAGEMAP()[kind]; let t = '';
+  if (f && FORAGE_SHORT[f.c]) t = `<b>Food ${f.rep ? 'each turn' : 'on arrival'}:</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food`;
+  if (kind === 'sewer' && process.env.SEWERWILD) t = (t ? t + '<br>' : '') + '<b>Food:</b> counts as every breed.';
+  return t;
+}
 function forageCheck(g) {
   if (!process.env.FORAGE) return;
   const M = FORAGEMAP();
@@ -1738,4 +1747,4 @@ function botTarget(g, p, act) {
   return cands.sort((a, b) => (E.weight(b) - E.weight(a)))[0].id;
 }
 
-module.exports = { forageText, startTurn, legalActions, apply, endTurn, botTurn };
+module.exports = { forageText, forageShort, startTurn, legalActions, apply, endTurn, botTurn };

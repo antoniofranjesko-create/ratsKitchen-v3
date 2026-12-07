@@ -4,6 +4,9 @@
 // Usage: node tools/print/build_cards.js   -> tools/print/out/cards.html + cards.pdf
 const fs = require('fs'), path = require('path');
 const { art } = require('./art');
+// load the long-mode defaults (as the server does) so printed Food conditions match the game
+{ const src = fs.readFileSync(path.join(__dirname, '..', '..', 'server.js'), 'utf8'); const m = src.match(/const LONG_DEFAULTS = (\{[\s\S]*?\});/); if (m) for (const [k, v] of Object.entries(eval('(' + m[1] + ')'))) if (process.env[k] === undefined) process.env[k] = v; }
+const RK_A = require('../../game/actions');
 const ART = path.join(__dirname, 'art'), OUT = path.join(__dirname, 'out');
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(ART, { recursive: true });
 
@@ -56,13 +59,14 @@ add(5, { key: 'wok', side: 'react', title: 'Wok Block', icon: '🍳', text: 'On 
 
 // ---------- other poker cards ----------
 const P2 = [];
-const day = (key, title, text, icon) => P2.push({ key, side: 'day', title, icon, text });
+let dayN = 0; const day = (key, title, text, icon) => P2.push({ key, side: 'day', title, sub: `Roll ${++dayN}`, icon, text });
 day('day_stink', 'Stink Inspection', 'Every player loses <b>1 star</b> for each Stink Bomb on their rats. The bombs stay.', '💨');
 day('day_pest', 'Pest Control', 'Every rat wearing an <b>Ear Tag</b> goes back into the rat deck; discard the tag.', '🏷️');
 day('day_piper', 'Pied Piper', 'Everyone secretly picks one of their own rats, then all pass them left at once.', '🪈');
 day('day_roulette', 'Russian Roulette', 'Everyone puts 1 card face-down. Shuffle in the spare Mole, deal one back to each player, bin the leftover unseen. Whoever gets the Mole is inspected (−1 star).', '🎲');
 day('day_dayoff', "Inspector's Day Off", 'No inspection can be armed this round. Already-armed ones still fire.', '🏖️');
-P2.push({ key: 'sparemole', side: 'day', title: 'Spare Mole', sub: 'for Russian Roulette', icon: '🦫', text: 'Keep beside the Market Day pile. Used only by Russian Roulette.' });
+day('day_food', 'All You Can Eat', 'Everyone takes <b>1 Food</b> from the Food pile.', '🍜');
+P2.push({ key: 'sparemole', side: 'day', title: 'Spare Mole', sub: 'for Russian Roulette', icon: '🦫', text: 'Keep beside the Market Day cards. Used only by Russian Roulette.' });
 for (let i = 0; i < 6; i++) P2.push({ key: 'ref', side: 'ref', title: 'Your turn', ref: true });
 const POKER = [...M, ...P2];
 
@@ -89,7 +93,7 @@ const RATS = [
 const NESTS = ['grill', 'cold', 'pantry']; let rot = 0;
 const MINI = [];
 for (const [key, title, w, h, teeth, text] of RATS) for (const t of teeth)
-  MINI.push({ key, rat: true, title, w, h, teeth: t, text, nest: key === 'sewer' ? null : NESTS[rot++ % 3] });
+  MINI.push({ key, rat: true, title, w, h, teeth: t, text: text + (RK_A.forageShort(key) ? `<br>${RK_A.forageShort(key)}` : ''), nest: key === 'sewer' ? null : NESTS[rot++ % 3] });
 for (let i = 0; i < 3; i++) MINI.push({ key: 'trap', rat: true, trap: true, title: 'Rat Trap', text: 'Not a rat. When drawn, put it in your kitchen: it <b>takes a place</b>. On your turn, <b>bait it</b> with one of your rats (both go back into the rat deck), or with <b>1 Food</b>: the next rat of that breed a rival takes comes to you instead, the trap goes, and they get the Food.' });
 for (let i = 0; i < 27; i++) MINI.push({ key: 'food', side: 'food', title: 'Food', icon: '🍜', food: true, nest: NESTS[i % 3] });
 
@@ -108,12 +112,12 @@ const artBox = (c, h) => {
 function poker(c) {
   const [label, col] = SIDE[c.side];
   if (c.ref) return `<div class="card poker" style="--c:${col}"><div class="band">${label}</div><div class="title">Your turn</div>
-    <ol class="ref"><li><b>Rat King check:</b> 9+ rat weight = you win.</li><li>Cards on your rats or kitchen <b>resolve</b> (Hot Chilli goes off). <b>No Food?</b> Take 1.</li>
+    <ol class="ref"><li><b>Rat King check:</b> 9+ rat weight = you win.</li><li>Cards on your rats or kitchen <b>resolve</b> (Hot Chilli goes off).</li>
     <li><b>Draw 1</b> market card.</li>
     <li><b>One choice:</b> play <b>any cards</b> (each rival kitchen can be <span style="color:${SIDE.rival[1]}">attacked</span> once per round) · or take the top rat · or draw another card · or take 1 Food.</li>
     <li><b>End:</b> a Territorial on you ends.</li></ol>
     <div class="small"><b>Free on your turn:</b> fire your armed inspection; feed rats (each once; an unfed Mega Fat goes back); bait a trap; Lookout.<br>
-    <b>Kitchen:</b> 6 places; 3 rats of one breed take 2. A <b>full</b> kitchen can't take in a rat (no taking, delivering or dumping one into it).<br><b>Three of a kind:</b> first time, take 1 Food, then turn this card over.<br><b>Stars:</b> ${STARS}.</div></div>`;
+    <b>Kitchen:</b> 6 places; 3 rats of one breed take 2. A <b>full</b> kitchen can't take in a rat (no taking, delivering or dumping one into it).<br><b>Triples</b> (3 of a breed): Rex can't be stolen or nerfed · Hairless: drawing another card, look at 3, keep 2 · Dumbo: 1 Food heals 1 star.<br><b>Market Day:</b> roll a die each round.</div></div>`;
   const nests = c.nests ? `<div class="nests">${c.nests.map(nestBadge).join(c.nests.length > 1 ? '<span class="or">or</span>' : '')}</div>` : '';
   const stats = c.stats ? `<div class="stats">${stat('Weight', c.stats[0])}${stat('Heat', c.stats[1])}</div>` : '';
   return `<div class="card poker" style="--c:${col}"><div class="band">${label}</div><div class="title">${c.title}</div>${c.sub ? `<div class="sub">${c.sub}</div>` : ''}
@@ -130,7 +134,7 @@ function mini(c) {
       <div class="stats m">${stat('Weight', c.w)}${stat('Heat', c.h)}${stat('Teeth', c.teeth)}</div><div class="mtext">${c.text}</div></div>`;
   }
   const [label, col] = SIDE[c.side];
-  const body = c.food ? 'Spend on a <b>Feed</b> ability, the Mega Fat\'s meal, the Giant\'s arrival or the Alpha\'s guard; or <b>bait a Rat Trap</b> (lures this breed). Food doesn\'t heal.'
+  const body = c.food ? 'Spend on a <b>Feed</b> ability, the Mega Fat\'s meal, the Giant\'s arrival or the Alpha\'s guard; or <b>bait a Rat Trap</b> (lures this breed). Heals only with a Dumbo triple.'
     : 'The first time you hold <b>3 rats of one breed</b>, hand this in and take 1 Food. Once per game.';
   const fb = c.food && c.nest ? `<div class="mnest"><i class="bsym">${NEST[c.nest][0]}</i>${NEST[c.nest][1]}</div>` : '';
   return `<div class="card mini" style="--c:${col}"><div class="mband"><span>${c.title}</span><span>${c.food && c.nest ? `<i class="bsym">${NEST[c.nest][0]}</i>` : label}</span></div>${artBox(c, fb ? 20 : 24)}${fb}<div class="mtext big">${body}</div></div>`;
@@ -186,25 +190,24 @@ const RULES = `<section class="page rules"><div class="rcols">
 <p><b>Rat King:</b> start your own turn with <b>9 or more rat weight</b> in your kitchen. Reaching 9 isn't enough on its own: you must still hold it when your next turn begins, so everyone gets one round to knock you down.<br>
 <b>Last stall standing:</b> every other stall has been shut down.</p>
 <h2>Components</h2>
-<p>Market deck: ${M.length - 4} cards + 4 Hot Ratato · Rat deck: 42 cards (39 rats, incl. 3 Fat, 3 Mega Fat, 1 Giant, 2 Lookout, 1 Pouch; and 3 Rat Traps) · Market Day: 5 cards + 1 spare Mole · Food pile: 27 Food cards (9 of each breed) · 6 reference cards. <b>Also needed:</b> star tokens (coins or beads; 5 per player), and a few markers for kitchens attacked this round and a first-player marker.</p>
+<p>Market deck: ${M.length - 4} cards + 4 Hot Ratato · Rat deck: 42 cards (39 rats, incl. 3 Fat, 3 Mega Fat, 1 Giant, 2 Lookout, 1 Pouch; and 3 Rat Traps) · Market Day: 6 cards (numbered 1–6) + 1 spare Mole + a six-sided die · Food pile: 27 Food cards (9 of each breed) · 6 reference cards. <b>Also needed:</b> star tokens (coins or beads; 5 per player), and a few markers for kitchens attacked this round and a first-player marker.</p>
 <h2>Setup</h2>
 <ol><li>Shuffle the <b>market deck</b> and the <b>rat deck</b> separately, side by side.</li>
 <li>Each player takes stars: <b>${STARS}</b>.</li>
 <li>Each player takes a reference card. Nobody starts with Food.</li>
 <li>Deal each player <b>7 market cards</b>. Any Snap Inspection or Hot Ratato dealt is set aside and shuffled back in afterwards.</li>
-<li>Shuffle the <b>Market Day</b> cards into a <b>face-down</b> pile, with the spare Mole beside it. Put the Food pile in the middle.</li>
+<li>Lay out the 6 <b>Market Day</b> cards with the die and the spare Mole. Put the Food pile in the middle.</li>
 <li>Give the starting player the first-player marker. Play passes left.</li></ol>
 <h2>The table</h2>
 <ul><li><b>Your kitchen</b> (your rats and anything on them) is public. <b>Your hand</b> is secret. There is <b>no hand limit</b>.</li>
 <li><b>Breeds:</b> every rat is a <b>Rex</b> <i class="bsym">${BSVG.grill}</i> (curl), <b>Hairless</b> <i class="bsym">${BSVG.cold}</i> (bald) or <b>Dumbo</b> <i class="bsym">${BSVG.pantry}</i> (big ear). The Sewer Rat's breed is undiscovered <i class="bsym">${BSVG.none}</i>. Inspections check one breed.</li>
 <li><b>Rat deck:</b> face-down. Any rat leaving play is shuffled back into it, and anything on it is discarded.</li>
 <li><b>Closed stalls:</b> a shut-down stall's hand stays on the table as a face-down pile.</li>
-<li><b>Food</b> is a card in your hand, and each Food has a breed. Spent Food goes back to the Food pile. Food feeds rats and baits traps; it doesn't heal.</li>
+<li><b>Food</b> is a card in your hand, and each Food has a breed. Spent Food goes back to the Food pile. Food feeds rats and baits traps; it heals only with a Dumbo triple. It comes from rats' <b>Food</b> conditions, the All You Can Eat Market Day and the take-Food choice.</li>
 <li><b>Touch rule:</b> you can affect each rival's kitchen only once per turn.</li></ul>
 <h2>Your turn</h2>
 <ol><li><b>Rat King check:</b> 9+ rat weight now, you win.</li>
 <li><b>Resolve</b> cards on your rats or kitchen: a Hot Chilli on your rat goes off (the rat goes back into the rat deck).</li>
-<li><b>Top up:</b> if you hold no Food, take 1 from the Food pile.</li>
 <li><b>Draw 1</b> market card. A Snap Inspection fires on you straight away.</li>
 <li><b>Make one choice:</b>
  <ul><li><b>Play cards:</b> as many as you like. <b>Each rival kitchen can be attacked only once per round</b>, by anyone: mark it (a token, or leave the attack card face-up beside it) until the round ends. Firing an inspection, Poach, Stink Bomb and every other card aimed at a rival count as an attack.</li>
@@ -213,10 +216,12 @@ const RULES = `<section class="page rules"><div class="rcols">
  <li><b>Take 1 Food</b> from the Food pile.</li></ul></li>
 <li><b>End:</b> a Territorial on your kitchen ends; discard it.</li></ol>
 <p><b>Free at any point in your turn:</b> fire an inspection you armed last turn; feed rats (each rat once per turn); feed each <b>Mega Fat Rat</b> 1 Food (one you don't feed goes back into the rat deck when you end your turn); bait a Rat Trap with a rat or with Food; use a Lookout Rat; fill a Pouch Rat's pouch.</p>
-<p><b>Winning stars back:</b> only <b>Last Resort</b> does it. Eat one of your rats (it goes back into the rat deck) and regain stars equal to its weight, never above your starting <b>5 stars</b>. Food doesn't heal.</p>
+<p><b>Food conditions:</b> some rats show a Food condition. <b>On arrival:</b> when the rat comes into your kitchen (taken, delivered, dumped, poached, passed), if the condition holds, take the Food shown; it can trigger again only if the rat moves to another kitchen. <b>Each turn:</b> once on each of your turns, if the condition holds, take the Food shown. The Sewer Rat counts as every breed for Food conditions (not for inspections or triples).</p>
+<p><b>Triples:</b> while you hold 3 or more rats of one breed: <b>Rex</b> — your Rex rats can't be stolen or nerfed (Poach, Switcheroo, Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli); <b>Hairless</b> — when you choose to draw another card, look at the top 3 market cards, keep 2 and put 1 on the bottom; <b>Dumbo</b> — 1 Food heals 1 star (as part of playing cards, never above 5).</p>
+<p><b>Winning stars back:</b> <b>Last Resort</b>: eat one of your rats (it goes back into the rat deck) and regain stars equal to its weight. With a <b>Dumbo triple</b>, 1 Food also heals 1 star. Never above your starting <b>5 stars</b>.</p>
 <p><b>Reactions</b> are played free on someone else's turn: <b>Grease the Palm</b> cancels an inspection aimed at you; <b>Wok Block</b> cancels any other attack aimed at you.</p>
-<p><b>Kitchen size:</b> your kitchen has <b>6 places</b>; 3 rats of the same breed take only 2. A <b>full</b> kitchen can't take in a rat: you can't take one from the rat deck, and nobody can deliver or dump one into it (Special Delivery, Ratata Quente, Hot Ratato, Poach, Breeder). Pied Piper still passes rats, one in, one out; if a kitchen ends up over 6, its owner sends rats of their choice back into the rat deck.<br><b>Three of a kind:</b> the first time you hold 3 rats of the same breed, take 1 Food, then turn your reference card over. Once per game.</p>
-<p><b>A round</b> is one pass round the table. At the start of each round, flip the top <b>Market Day</b> (nobody knows what's next); it lasts that round. When the pile runs out, shuffle it.</p>
+<p><b>Kitchen size:</b> your kitchen has <b>6 places</b>; 3 rats of the same breed take only 2. A <b>full</b> kitchen can't take in a rat: you can't take one from the rat deck, and nobody can deliver or dump one into it (Special Delivery, Ratata Quente, Hot Ratato, Poach, Breeder). Pied Piper still passes rats, one in, one out; if a kitchen ends up over 6, its owner sends rats of their choice back into the rat deck.</p>
+<p><b>A round</b> is one pass round the table. At the start of each round, the first player <b>rolls the die</b> and puts the matching <b>Market Day</b> card face-up; it lasts that round. Any number can come up again.</p>
 <p><b>Cards on rats</b> (Muzzle, Disease, Stink Bomb, Ear Tag, Cat, Hot Chilli) stay with the rat wherever it goes: poached, dumped, passed. When the rat goes back into the rat deck, they're discarded. Stink Bombs cost a star on <b>Stink Inspection</b>; Ear-Tagged rats go back to the rat deck on <b>Pest Control</b>. Spice Rats can't take them; Feral Rats can't be tagged. <b>Deep Clean</b> clears every one of them from your kitchen.</p>
 <h2>Rats</h2>
 <p>Every rat has a <b>breed</b>, a <b>weight</b> (counts towards Rat King), a <b>heat</b> (damage when its breed is inspected) and <b>Teeth</b> (for Scrap Fights; every rat has a different number, so fights never tie). Some have an ability.<br>
