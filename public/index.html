@@ -7,7 +7,7 @@
 <title>Rat's Kitchen</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Bebas+Neue&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/table.css">
 <script src="/socket.io/socket.io.js"></script>
 </head>
@@ -17,7 +17,7 @@
   <div class="lobby-panel">
     <div class="awning" style="--c:#d9553f"></div>
     <h1 class="brand">Rat's Kitchen</h1>
-    <p class="lead">Farm the vermin, dodge the inspector. Start your turn with 10 rat weight to be crowned Rat King, or be the last stall standing.</p>
+    <p class="lead">Farm the vermin, dodge the inspector. Start your turn with 9 rat weight to be crowned Rat King, or be the last stall standing.</p>
     <div id="joinForms">
       <label class="fld"><span>Your name</span><input id="name" maxlength="16" autocomplete="nickname" placeholder="Sly"></label>
       <button id="btnCreate" class="btn primary wide">Open a table</button>
@@ -34,7 +34,7 @@
       <button id="btnLobbyLeave" class="linkbtn">Leave table</button>
     </div>
     <a class="linkbtn classic" href="/classic.html">Classic view</a>
-    <p class="small ver">Build L2.6 · long mode</p>
+    <p class="small ver">Build L2.7 · long mode</p>
   </div>
 </div>
 
@@ -42,6 +42,7 @@
   <header class="top">
     <button id="mdChip" class="mdchip" aria-label="Market Day"></button>
     <span id="roundTxt" class="round"></span>
+    <button id="muteBtn" class="mute" aria-label="Sound on or off"></button>
     <button id="speedBtn" class="speed" aria-label="Bot speed"></button>
     <button id="menuBtn" class="iconbtn" aria-label="Menu"><span></span><span></span><span></span></button>
   </header>
@@ -52,7 +53,7 @@
       <div class="pile" id="pileRats"><div class="ratback"></div><b id="ratsN"></b><span>Rats</span></div>
       <div class="pile" id="pileDiscard"><div id="discardTop" class="slot"></div><span>Discard</span></div>
       <div class="pile" id="pileDay"><div id="dayTop" class="slot"></div><span>Market Day</span></div>
-      <div class="pile food" id="pileFood"><div class="bowl"></div><span>Food</span></div>
+      <div class="pile food" id="pileFood"><div class="bowl"><i class="steam"></i><i class="steam"></i><i class="steam"></i></div><span>Food</span></div>
     </div>
     <div id="seats"></div>
     <div id="banner" class="banner" aria-live="polite"></div>

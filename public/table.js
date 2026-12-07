@@ -296,6 +296,76 @@ function renderHand() {
     }
   });
 }
+
+// ---------- sound: made on the fly with Web Audio, no files ----------
+const SFX = (() => {
+  let ctx = null, on = true;
+  try { on = localStorage.getItem('rk_sound') !== 'off'; } catch (e) {}
+  const ac = () => { if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C(); } if (ctx.state === 'suspended') ctx.resume(); return ctx; };
+  addEventListener('pointerdown', () => { if (on) ac(); }, { once: true });
+  const env = (g, t, a, d, peak) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+  function tone(type, f0, f1, dur, vol, at = 0) {
+    const c = ac(); if (!c) return; const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    env(g, t, 0.008, dur, vol); o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function noise(dur, vol, hp, lp, at = 0) {
+    const c = ac(); if (!c) return; const t = c.currentTime + at, n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(), g = c.createGain(), f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter();
+    src.buffer = b; f1.type = 'highpass'; f1.frequency.value = hp; f2.type = 'lowpass'; f2.frequency.value = lp;
+    env(g, t, 0.004, dur, vol); src.connect(f1).connect(f2).connect(g).connect(c.destination); src.start(t);
+  }
+  const fx = {
+    flick: () => noise(0.07, 0.18, 1800, 9000),
+    slide: () => noise(0.16, 0.08, 600, 3000),
+    squeak: () => { tone('sine', 1700, 2600, 0.07, 0.07); tone('sine', 2300, 1500, 0.06, 0.05, 0.08); },
+    whistle: () => { tone('square', 1250, 1250, 0.14, 0.035); tone('square', 950, 950, 0.22, 0.035, 0.16); },
+    thud: () => { tone('sine', 140, 50, 0.22, 0.35); noise(0.08, 0.15, 200, 1500); },
+    clink: () => { tone('triangle', 1568, 0, 0.35, 0.08); tone('sine', 2350, 0, 0.25, 0.04, 0.01); },
+    sparkle: () => [0, 0.06, 0.12].forEach((a, i) => tone('triangle', [1318, 1568, 2093][i], 0, 0.25, 0.05, a)),
+    snap: () => { noise(0.05, 0.4, 900, 7000); tone('square', 220, 90, 0.08, 0.08); },
+    chime: () => { tone('sine', 880, 0, 0.35, 0.06); tone('sine', 1320, 0, 0.4, 0.04, 0.09); },
+    flip: () => noise(0.12, 0.12, 1200, 6000),
+    fanfare: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, 0, 0.32, 0.08, i * 0.13)),
+    knock: () => { tone('sine', 90, 60, 0.3, 0.4); tone('sine', 70, 40, 0.4, 0.3, 0.18); },
+  };
+  return {
+    play(name) { if (!on || REDUCED_SOUND) return; try { fx[name] && fx[name](); } catch (e) {} },
+    get on() { return on; },
+    toggle() { on = !on; try { localStorage.setItem('rk_sound', on ? 'on' : 'off'); } catch (e) {} if (on) { ac(); fx.chime(); } return on; },
+  };
+})();
+const REDUCED_SOUND = false;
+$('muteBtn').onclick = () => { SFX.toggle(); drawMute(); };
+function drawMute() {
+  const b = $('muteBtn'); if (!b) return;
+  b.innerHTML = SFX.on
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="#f6e7c4" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#f6e7c4"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="#a8997e" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#a8997e"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+  b.setAttribute('aria-pressed', SFX.on ? 'true' : 'false');
+}
+// a red INSPECTED-style stamp over a stall, a shake, and stars flying off
+drawMute();
+function stampAt(r, text) {
+  if (REDUCED) return;
+  const s = document.createElement('div'); s.className = 'stamp'; s.textContent = text;
+  document.body.appendChild(s);
+  s.style.left = (r.left + r.width / 2 - s.offsetWidth / 2) + 'px'; s.style.top = (r.top + r.height / 2 - s.offsetHeight / 2) + 'px';
+  setTimeout(() => s.remove(), 1400);
+}
+function quake() { if (REDUCED) return; const g = $('game'); g.classList.remove('quake'); void g.offsetWidth; g.classList.add('quake'); }
+function starBurst(r, n) {
+  if (REDUCED) return;
+  for (let i = 0; i < Math.min(8, 3 * n); i++) {
+    const s = document.createElement('div'); s.className = 'starpop'; s.textContent = '★';
+    s.style.left = (r.left + r.width / 2) + 'px'; s.style.top = (r.top + r.height / 3) + 'px';
+    const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 40;
+    s.style.setProperty('--dx', Math.cos(a) * d + 'px'); s.style.setProperty('--dy', (Math.sin(a) * d + 20) + 'px'); s.style.setProperty('--rot', (Math.random() * 360) + 'deg');
+    document.body.appendChild(s); setTimeout(() => s.remove(), 1000);
+  }
+}
+
 // ---------- hover to read (mouse only; phones keep tap-to-zoom) ----------
 const HOVER = !!(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches);
 let PEEK = null;
@@ -559,13 +629,15 @@ function showLog(only) {
     sh.querySelectorAll('.logf [data-f]').forEach(x => x.onclick = () => showLog(x.dataset.f || null));
   });
 }
+let WON_SOUNDED = false;
 function showWinner() {
   const w = P(S.winner);
+  if (!WON_SOUNDED) { WON_SOUNDED = true; SFX.play(w && w.id === YOU ? 'fanfare' : 'knock'); }
   const how = w ? (w.weight >= S.threshold ? `Rat King with ${w.weight} weight` : 'Last stall standing') : 'Nobody is left standing';
   showOverlay(`<div class="sheet winner">${w ? awning(colOf(w.id)) : ''}<p>The alley has a new king</p><h2>${esc(w ? (w.id === YOU ? 'You win' : w.name) : 'No winner')}</h2><p>${how}</p>
     <div class="menu"><button class="btn primary" id="wAgain">Play again</button><button class="btn" id="wExit">Leave table</button></div></div>`, ov => {
     ov.onclick = null;
-    $('wAgain').onclick = () => { closeOverlay(); socket.emit('restart'); };
+    $('wAgain').onclick = () => { WON_SOUNDED = false; closeOverlay(); socket.emit('restart'); };
     $('wExit').onclick = leaveTable;
   });
 }
@@ -676,18 +748,21 @@ async function animateEvent(e, backlog) {
   if (!S) return;
   const sp = (backlog > 6 ? .35 : backlog > 2 ? .6 : 1) * animMul(), D = ms => Math.round(ms * sp);
   const txt = describe(e); if (txt) banner(txt, D(2600));
+  if ((e.k === 'play' && /fire|mole|health/.test(e.type || '')) || (e.k === 'draw' && e.moves.some(m => m.t === 'card' && m.from === 'deck' && m.to === 'discard'))) SFX.play('whistle');
+  if (e.k === 'play' && e.type === 'bait') SFX.play('snap');
   const jobs = [];
   // a turn starting: light the seat
   if (e.k === 'turnstart' && e.p) document.querySelectorAll('.seat.active,.mine.active').forEach(x => x.classList.remove('active'));
   if (e.k === 'turnstart' && e.p) {
     const s = e.p === YOU ? $('mine') : document.querySelector(`#seats [data-pid="${e.p}"]`); if (s) s.classList.add('active');
+    if (e.p === YOU) SFX.play('chime');
     $('bar').innerHTML = `<div class="msg">${e.p === YOU ? '<b>Your turn</b> is starting…' : `<b>${esc(nameOf(e.p))}</b> is playing.`}</div>`;
   }
   // market day: the new card flips over on its pile
   const mk = e.moves.find(m => m.t === 'market');
   if (mk) {
     const r = rectOf('day'), n = flyer(`<div class="card s-day"><div class="bd">Market Day</div><div class="tt">${esc(mk.name)}</div><div class="ar">${ART.days[mk.event] || ''}</div></div>`);
-    const big = centreStage();
+    const big = centreStage(); SFX.play('flip'); if (/inspect|stink/i.test(mk.name)) setTimeout(() => SFX.play('whistle'), 250);
     await n.animate([{ transform: place(n, r) + ' rotateY(90deg)' }, { transform: place(n, big) + ' rotateY(0deg)', offset: .4 }, { transform: place(n, big), offset: .85 }, { transform: place(n, r) }], { duration: REDUCED ? 1 : D(1800), fill: 'forwards' }).finished;
     n.remove();
   }
@@ -697,7 +772,7 @@ async function animateEvent(e, backlog) {
     const own = m.from === 'h:' + YOU ? document.querySelector(`#hand .card[data-cid="${m.id}"]`) : null;
     const from = own ? own.getBoundingClientRect() : rectOf(m.from);
     if (own) own.style.visibility = 'hidden';
-    const n = flyer(face);
+    const n = flyer(face); SFX.play(m.to === 'food' || m.from === 'food' ? 'slide' : 'flick');
     if (e.k === 'play' && m.from === 'h:' + e.by && (m.to === 'discard' || m.to === 'food') && m.key !== 'grease') {
       // the play: hand → target (rat, stall or centre) → discard
       const tr = e.ratId ? ratRect(e.ratId) : null;
@@ -734,6 +809,7 @@ async function animateEvent(e, backlog) {
     const n = flyer(ratHTML(Object.assign({ id: m.id }, m.rat)));
     const src = rectOf(m.from, m.id);
     const el = document.querySelector(`#mine .rat[data-rid="${m.id}"], #seats [data-rid="${m.id}"]`); if (el) el.style.visibility = 'hidden';
+    SFX.play('squeak');
     jobs.push(fly(n, src, m.to === 'ratdeck' ? rectOf('ratdeck') : rectOf(m.to), D(600), { lift: true }).then(() => n.remove()));
   }
   await Promise.all(jobs);
@@ -747,10 +823,12 @@ async function animateEvent(e, backlog) {
     if (!seat) continue;
     if (m.t === 'stars') {
       floatAt(seat.getBoundingClientRect(), (m.d > 0 ? '+' : '−') + Math.abs(m.d) + ' ★', m.d > 0 ? 'plus' : 'minus');
+      if (m.d < 0) { const rr = seat.getBoundingClientRect(); stampAt(rr, Math.abs(m.d) >= 2 ? 'INSPECTED' : 'FINED'); starBurst(rr, Math.abs(m.d)); quake(); SFX.play('thud'); setTimeout(() => SFX.play('clink'), 160); }
+      else SFX.play('sparkle');
       const lampsEl = seat.querySelector('.lamps');
       if (lampsEl) { const on = [...lampsEl.children].filter(i => !i.classList.contains('out')); if (m.d < 0) on.slice(m.d).forEach(i => i.classList.add('out')); }
       if (m.d < 0 && seat.classList.contains('seat')) { seat.classList.remove('shake'); void seat.offsetWidth; seat.classList.add('shake'); }
-    } else { seat.classList.add('dead'); banner(`${whose(m.pid)} stall is shut down`, D(2600)); }
+    } else { SFX.play('knock'); stampAt(seat.getBoundingClientRect(), 'SHUT DOWN'); seat.classList.add('dead'); banner(`${whose(m.pid)} stall is shut down`, D(2600)); }
   }
   if (e.moves.some(m => m.t === 'stars' || m.t === 'out')) await sleep(D(700));
   else if (txt) await sleep(D(250));
