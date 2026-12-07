@@ -200,7 +200,8 @@ const MD2_EVENTS = [
 ];
 function buildMarketDeck() {
   const ev = process.env.MD2 ? [...MARKET_EVENTS.filter(e => !['rat_release', 'frenzy', 'blackout'].includes(e.event)), ...MD2_EVENTS] : MARKET_EVENTS;
-  return [...ev, ...FOOD_EVENTS()].map(e => ({ id: rid(), ...e }));
+  const cut = (process.env.MDCUT || '').split(',');   // MDCUT (test): Market Days to leave out, e.g. 'day_off'
+  return [...ev, ...FOOD_EVENTS()].filter(e => !cut.includes(e.event)).map(e => ({ id: rid(), ...e }));
 }
 
 function rid() { return Math.random().toString(36).slice(2, 9); }

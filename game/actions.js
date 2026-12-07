@@ -169,6 +169,7 @@ function flipMarketDay(g) {
   g._round = (g._round || 0) + 1;
   // discard the previous round's event
   if (g.market) { g.marketDiscard.push(g.market); g.market = null; }
+  if (process.env.MDDIE) { g.marketDeck = E.shuffle(g.marketDeck.concat(g.marketDiscard.splice(0))); }   // MDDIE (test): roll a die each round (any face can repeat)
   if (!g.marketDeck.length) { g.marketDeck = E.shuffle(g.marketDiscard.splice(0)); }
   const md = g.marketDeck.pop();
   if (!md) return;
@@ -529,7 +530,7 @@ function legalActions(g, p) {
                              label: `Fire Inspection (${colsLabel})` });
   }
   // 2 Food -> 1 star
-  if (!capped && !process.env.NOFOODHEAL && foodTotal(p) >= HEALCOST && p.stars < (p.maxStars || E.STARS))
+  if (!capped && (!process.env.NOFOODHEAL || E.tribCols(p, 'b').length) && foodTotal(p) >= HEALCOST && p.stars < (p.maxStars || E.STARS))
     push({ type: 'food_heal', label: `Heal: spend ${HEALCOST} Food for 1 star` });
   // TONIC: a Tonic Food card can be eaten on its own for 1 star (counts as your Defend card)
   if (process.env.TONIC && !capped && p.hand.some(c => c.tonic) && p.stars < (p.maxStars || E.STARS))
@@ -790,7 +791,7 @@ function apply0(g, p, act, targetId, ratId) {
     case 'food_heal': {
       if (!payFood(g, p, HEALCOST)) break;
       if (global.__v5) global.__v5.heal = (global.__v5.heal || 0) + 1;
-      const hn = E.tribCols(p, 'b').length ? 2 : 1;
+      const hn = (E.tribCols(p, 'b').length && !process.env.NOFOODHEAL) ? 2 : 1;
       if (global.__v5) global.__v5.healStars = (global.__v5.healStars || 0) + hn;
       p.stars = Math.min((p.maxStars || E.STARS), p.stars + hn); p._actedBuild = true;
       E.logAdd(g, `${p.name} spends ${HEALCOST} Food for ${hn} star${hn > 1 ? 's' : ''}.`); break;
