@@ -47,6 +47,7 @@ function startTurn(g) {
   // MEGAHUNGER (7 Dec): a Mega Fat Rat must be fed 1 Food at the start of its owner's turn, or it wanders off
   // to the next kitchen on the left (back into the rat deck if that kitchen is full or closed to rats)
   p._megaFed = {};
+  forageTurn(g, p);
   if (process.env.FOODFLOOR && foodTotal(p) < +process.env.FOODFLOOR) { p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); E.logAdd(g, `${p.name} has no Food and takes 1 from the Food pile.`); if (global.__v5) global.__v5.floorFood = (global.__v5.floorFood || 0) + 1; }
   if (process.env.MEGAHUNGER && process.env.MEGAHUNGER !== 'choose') for (const r of p.rats.filter(x => x.kind === 'megafat')) {
     if (payFood(g, p, 1)) { E.logAdd(g, `${p.name} feeds the Mega Fat Rat 1 Food.`); if (global.__v5) global.__v5.megaFed = (global.__v5.megaFed || 0) + 1; continue; }
@@ -649,17 +650,45 @@ function capCheck(g) {
 //   mix = the kitchen now has all 3 breeds · light = the kitchen weighed under 4 before it arrived ·
 //   triple = it makes 3+ of its breed · low = its owner is on 2 stars or fewer · fight = it wins a Scrap Fight for the challenger
 // FORAGEMAP overrides which rats carry which condition ("plain:mix,grub:light,…").
-const FORAGEMAP = () => Object.fromEntries((process.env.FORAGEMAP || 'plain:mix,toll:mix,runner:mix,grub:light,ratato:light,lookout:light,fat:triple,feral:triple,spice:triple,sewer:fight,breeder:fight,hog:fight').split(',').map(x => { const [k, c, n] = x.split(':'); return [k, { c, n: +(n || 0) }]; }));
+const FORAGEMAP = () => Object.fromEntries((process.env.FORAGEMAP || 'plain:mix,toll:mix,runner:mix,grub:light,ratato:light,lookout:light,fat:triple,feral:triple,spice:triple,sewer:fight,breeder:fight,hog:fight').split(',').map(x => { const [k, c, n, rep] = x.split(':'); return [k, { c, n: +(n || 0), rep: rep === 'r' }]; }));   // kind:condition[:food[:r]]  r = once on each of your turns while the condition holds, instead of on arrival
 // conditions (default Food in brackets): mix all 3 breeds (1) · light kitchen under 4 before it arrived (1) · triple 3+ of its breed (1) ·
 // four 4+ of its breed (2) · five 5+ of its breed (2) · pairs 2+ of every breed (2) · fill it takes the kitchen's last place (2) · low owner on 2 stars or fewer (1) ·
 // fewest owner has the fewest stars at the table, ties count (1) · empty it is the kitchen's only rat (1) · big a Mega Fat or Giant is already there (1) ·
 // lightest your kitchen was the lightest at the table before it arrived, ties count (1) · crowd you have the most rats at the table, ties count (1) ·
 // nerfed a rival's card is on one of your rats (1) · hit your kitchen has been attacked this round (1) · fight it wins a Scrap Fight for the challenger (1)
-const FORAGE_N = { four: 2, mix: 1, light: 1, triple: 1, five: 2, pairs: 2, fill: 2, low: 1, fewest: 1, empty: 1, big: 1, fight: 1 };
+const FORAGE_N = { six: 1, four: 2, mix: 1, light: 1, triple: 1, five: 2, pairs: 2, fill: 2, low: 1, fewest: 1, empty: 1, big: 1, fight: 1 };
 function forageFood(g, q, why, n = 1, cond) {
   for (let k = 0; k < n; k++) q.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
   if (global.__v5) { global.__v5.forage = (global.__v5.forage || 0) + n; if (cond) global.__v5['fg_' + cond] = (global.__v5['fg_' + cond] || 0) + 1; }
   E.logAdd(g, `${q.name} takes ${n} Food (${why}).`);
+}
+// Food condition test. arriving = the rat r has just come in (light compares the weight before it). SEWERWILD: a Sewer Rat counts as
+// every breed for these conditions (all 3 breeds, 3 / 4 of a breed, pairs), not for inspections or triple bonuses.
+function forageOk(g, q, r, c, arriving) {
+  const cols = {}; for (const x of q.rats) if (x.col) cols[x.col] = (cols[x.col] || 0) + 1;
+  const wild = process.env.SEWERWILD ? q.rats.filter(x => x.kind === 'sewer').length : 0;
+  const same = r.col ? (cols[r.col] || 0) + wild : 0, live = g.players.filter(x => x.alive);
+  const nRats = q.rats.length + q.rats.filter(x => x._pouch).length;
+  const before = E.weight(q) - (arriving ? (r.w || 0) : 0);
+  const f = {
+    mix: () => Object.keys(cols).length + wild >= 3,
+    light: () => before < 4,
+    triple: () => same >= 3,
+    four: () => same >= 4,
+    five: () => same >= 5,
+    pairs: () => { let need = 0; for (const c2 of ['red', 'blue', 'green']) need += Math.max(0, 2 - (cols[c2] || 0)); return need <= wild; },
+    fill: () => !!process.env.KCAP && kitchenSlots(q) >= +process.env.KCAP,
+    six: () => nRats >= 6,
+    low: () => q.stars <= 2,
+    fewest: () => live.every(x => q.stars <= x.stars),
+    empty: () => q.rats.length === 1,
+    big: () => q.rats.some(x => x !== r && (x.kind === 'megafat' || x.kind === 'giant')),
+    lightest: () => live.every(x => before <= E.weight(x) - (x === q && arriving ? r.w || 0 : 0)),
+    crowd: () => live.every(x => q.rats.length >= x.rats.length),
+    nerfed: () => q.rats.some(x => x._stink || x._tag || x._dis || x._muzzled || x._chilliBy),
+    hit: () => !!(g._roundHit && g._roundHit[q.id]),
+  }[c];
+  return !!(f && f());
 }
 function forageCheck(g) {
   if (!process.env.FORAGE) return;
@@ -669,29 +698,16 @@ function forageCheck(g) {
     for (const r of q.rats) {
       if (r._home === q.id) continue;
       r._home = q.id;
-      const f = M[r.kind]; if (!f) continue;
-      const cols = {}; for (const x of q.rats) if (x.col) cols[x.col] = (cols[x.col] || 0) + 1;
-      const same = r.col ? (cols[r.col] || 0) : 0, live = g.players.filter(x => x.alive);
-      const ok = {
-        mix: () => Object.keys(cols).length >= 3,
-        light: () => E.weight(q) - (r.w || 0) < 4,
-        triple: () => same >= 3,
-        four: () => same >= 4,
-        five: () => same >= 5,
-        pairs: () => ['red', 'blue', 'green'].every(c => (cols[c] || 0) >= 2),
-        fill: () => process.env.KCAP && kitchenSlots(q) >= +process.env.KCAP,
-        low: () => q.stars <= 2,
-        fewest: () => live.every(x => q.stars <= x.stars),
-        empty: () => q.rats.length === 1,
-        big: () => q.rats.some(x => x !== r && (x.kind === 'megafat' || x.kind === 'giant')),
-        lightest: () => live.every(x => (E.weight(q) - (r.w || 0)) <= E.weight(x) - (x === q ? r.w || 0 : 0)),
-        crowd: () => live.every(x => q.rats.length >= x.rats.length),
-        nerfed: () => q.rats.some(x => x._stink || x._tag || x._dis || x._muzzled || x._chilliBy),
-        hit: () => !!(g._roundHit && g._roundHit[q.id]),
-      }[f.c];
-      if (ok && ok()) forageFood(g, q, `${r.name}: ${f.c}`, f.n || FORAGE_N[f.c] || 1, f.c);
+      const f = M[r.kind]; if (!f || f.rep) continue;
+      if (forageOk(g, q, r, f.c, true)) forageFood(g, q, `${r.name}: ${f.c}`, f.n || FORAGE_N[f.c] || 1, f.c);
     }
   }
+}
+// repeatable Food conditions: once at the start of each of your turns, for each such rat, while the condition holds
+function forageTurn(g, p) {
+  if (!process.env.FORAGE) return;
+  const M = FORAGEMAP();
+  for (const r of p.rats) { const f = M[r.kind]; if (f && f.rep && forageOk(g, p, r, f.c, false)) forageFood(g, p, `${r.name}: ${f.c}, this turn`, f.n || FORAGE_N[f.c] || 1, f.c + '*'); }
 }
 function kind3Check(g) {
   forageCheck(g);
@@ -950,7 +966,7 @@ function apply0(g, p, act, targetId, ratId) {
         // 22 Nov: the loser only loses a star when the challenger wins
         if (win === p || !process.env.FIGHTCH) E.damage(g, lose, 1);
         if (S && win === p) S.fightwin = (S.fightwin || 0) + 1;
-        if (process.env.FORAGE && win === p && (FORAGEMAP()[wr.kind] || {}).c === 'fight') forageFood(g, p, `${wr.name} wins a Scrap Fight`, FORAGEMAP()[wr.kind].n || 1, 'fight');
+        if (process.env.FORAGE && win === p && (FORAGEMAP()[wr.kind] || {}).c === 'fight' && !FORAGEMAP()[wr.kind].rep) forageFood(g, p, `${wr.name} wins a Scrap Fight`, FORAGEMAP()[wr.kind].n || 1, 'fight');
         E.logAdd(g, `Scrap Fight: ${p.name}'s ${mine.name} (Teeth ${mine.teeth}) vs ${t.name}'s ${theirs.name} (Teeth ${theirs.teeth}) — ${win.name} wins, ${lose.name} loses a star.`);
       }
       p._actedAttack = true; break;
