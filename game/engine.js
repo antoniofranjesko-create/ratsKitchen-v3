@@ -57,7 +57,7 @@ const CARDS = {
   territorial: { name: 'Territorial',     cls: 'control', desc: process.env.TARGETTIMING ? 'Place on a rival kitchen. It cannot receive rats until the end of that player-s next turn; they discard it then.' : 'Place on a rival kitchen. Until your next turn it cannot receive rats; rats it would gain go to the bins.' },
   wok:         { name: 'Wok Block',       cls: 'defence', desc: process.env.BLOCKSWAP ? 'Reactive. Cancel one attack aimed at you that is not an inspection.' : 'Reactive. Cancel one inspection aimed at you.' },
   boardup:     { name: 'Board Up',        cls: 'defence', desc: 'Your kitchen cannot be attacked for one turn.' },
-  food:        { name: 'Food',            cls: 'buff', desc: process.env.NOFOODHEAL ? 'Has a breed. Spend it on a Feed ability, the Mega Fat\'s meal or the Giant\'s arrival, or bait a Rat Trap with it. Start a turn with no Food? Take 1 from the Food pile.' : 'Spend 2 Food to regain 1 star. Or spend 1 to feed a rat.' },
+  food:        { name: 'Food',            cls: 'buff', desc: process.env.NOFOODHEAL ? (process.env.FORAGE ? 'Has a breed. Spend it on a Feed ability, the Mega Fat\'s meal or the Giant\'s arrival, or bait a Rat Trap with it. Food comes from rats\' Food conditions, All You Can Eat and the take-Food choice.' : 'Has a breed. Spend it on a Feed ability, the Mega Fat\'s meal or the Giant\'s arrival, or bait a Rat Trap with it. Start a turn with no Food? Take 1 from the Food pile.') : 'Spend 2 Food to regain 1 star. Or spend 1 to feed a rat.' },
   stink:       { name: 'Stink Bomb',      cls: 'attack', desc: 'Tuck under a rival\'s rat. It stays with the rat wherever it goes. On Stink Inspection, its owner loses 1 star.' },
   eartag:      { name: 'Ear Tag',         cls: 'attack', desc: 'Clip onto a rival\'s rat. It stays with the rat wherever it goes. On Pest Control, the rat goes back into the rat deck.' },
   deepclean:   { name: 'Deep Clean',      cls: 'buff', desc: 'Discard every card rivals have put on your rats and kitchen (Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial).' },
@@ -191,7 +191,7 @@ const MARKET_EVENTS = [
 // MD2 (25 Nov, Koko): cut Rat Release, Frenzy, Blackout; add Stink Inspection and Pest Control (they trigger Stink Bombs and Ear Tags)
 // MDFOOD (7 Dec test): Market Day cards where everyone takes Food (MDFOOD = copies of 'take 1'; NIGHTFEAST=1 adds one 'take 2')
 const FOOD_EVENTS = () => [
-  ...Array.from({ length: +(process.env.MDFOOD || 0) }, () => ({ event: 'food1', name: 'Leftovers', desc: 'Everyone takes 1 Food from the Food pile.' })),
+  ...Array.from({ length: +(process.env.MDFOOD || 0) }, () => ({ event: 'food1', name: 'All You Can Eat', desc: `Everyone takes ${+(process.env.MDFOODN || 1)} Food from the Food pile.` })),
   ...(process.env.NIGHTFEAST ? [{ event: 'food2', name: 'Night Feast', desc: 'Everyone takes 2 Food from the Food pile.' }] : []),
 ];
 const MD2_EVENTS = [

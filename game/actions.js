@@ -222,7 +222,7 @@ function flipMarketDay(g) {
       break;
     }
     case 'food1': case 'food2': {
-      const n = md.event === 'food2' ? 2 : 1;
+      const n = md.event === 'food2' ? 2 : +(process.env.MDFOODN || 1);
       for (const q of alive()) for (let k = 0; k < n; k++) q.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
       if (global.__v5) global.__v5.mdFood = (global.__v5.mdFood || 0) + n * alive().length;
       E.logAdd(g, `${md.name}: everyone takes ${n} Food.`);
@@ -333,7 +333,7 @@ function payFood(g, p, n) {
 //   V5TURN=ad   : play 1 attack and/or 1 defence | take a rat | draw a card
 //   V5TURN=plus : play 1 card AND then take a rat or draw a card
 const BREEDCOST = () => +(process.env.BREEDCOST || 3);
-const V5FREE = { feedmega: 1, baitfood: 1, pouch: 1, bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
+const V5FREE = { keep2: 1, feedmega: 1, baitfood: 1, pouch: 1, bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
 const V5DEF = { deepclean: 1, tonic_heal: 1, food_heal: 1, eat_lastresort: 1, boardup: 1, cat: 1, gambit: 1, copycat: 1, backdoor: 1 };
 // ARMDEF: arming an inspection names no rival yet, so it counts as a card on yourself
 if (process.env.ARMDEF) { V5DEF.sched1 = 1; V5DEF.sched2 = 1; }
@@ -379,6 +379,7 @@ function legalActions(g, p) {
   const acts = [];
   const opps = E.opponents(g, p).filter(o => o.boardup === 0);
   const push = (a) => acts.push(a);
+  if (p._look3) { for (const c of p._look3) push({ type: 'keep2', id: c.id, card: c.card, label: `Put back ${(E.CARDS[c.card] || {}).name || c.card}` }); return acts; }
   const freeZones = list => list.filter(o => !p._hitZones[o.id] && !(process.env.KROUND && g._roundHit && g._roundHit[o.id]));   // zone-once (+ KROUND: once per round per kitchen)
   const capped = false;   // unlimited card play (confirmed direction)
   const noArm = g.market && g.market.event === 'day_off';   // Inspector's Day Off
@@ -690,6 +691,19 @@ function forageOk(g, q, r, c, arriving) {
   }[c];
   return !!(f && f());
 }
+// card text for a rat's Food condition (shown online and printed)
+const FORAGE_TXT = { mix: 'your kitchen has all 3 breeds', light: 'your kitchen weighs under 4', empty: 'it is your only rat', hit: 'your kitchen has been attacked this round',
+  triple: 'you have 3 of its breed', four: 'you have 4 or more of its breed', six: 'you have 6 rats in your kitchen', low: 'you are on 2 stars or fewer',
+  pairs: 'you have 2 of every breed', fill: 'it takes your kitchen\'s last place', big: 'a Mega Fat or Giant is already there', fewest: 'you have the fewest stars at the table',
+  lightest: 'your kitchen is the lightest at the table', crowd: 'you have the most rats at the table', nerfed: 'a rival\'s card is on one of your rats' };
+function forageText(kind) {
+  if (!process.env.FORAGE) return '';
+  const f = FORAGEMAP()[kind]; let t = '';
+  if (f && FORAGE_TXT[f.c]) { const n = f.n || FORAGE_N[f.c] || 1;
+    t = f.rep ? `Food: once on each of your turns, if ${FORAGE_TXT[f.c]}, take ${n} Food.` : `Food: when it comes into your kitchen, if ${FORAGE_TXT[f.c]}, take ${n} Food.`; }
+  if (kind === 'sewer' && process.env.SEWERWILD) t = (t ? t + ' ' : '') + 'Counts as every breed for Food conditions.';
+  return t;
+}
 function forageCheck(g) {
   if (!process.env.FORAGE) return;
   const M = FORAGEMAP();
@@ -752,6 +766,13 @@ function apply(g, p, act, targetId, ratId) {
   EV.mark(g, { k: 'play', by: p.id, target: targetId || null, type: act.type, key: held ? (held.ratcard ? 'hotrat' : held.card) : null, ratId: ratId || act.theirRatId || null, cols: act.cols || null });
   return res;
 }
+function keep2(g, p, backId) {
+  const top = p._look3 || []; p._look3 = null;
+  const back = top.find(c => c.id === backId) || top[top.length - 1];
+  if (back) g.deck.unshift(back);   // the one put back goes to the bottom of the market deck
+  E.logAdd(g, `${p.name} looks at 3 market cards, keeps 2 and puts 1 on the bottom.`);
+  for (const c of top) if (c !== back && p.alive && !g.over) resolveDraw(g, p, c, true);
+}
 function apply0(g, p, act, targetId, ratId) {
   const t = targetId ? g.players.find(x => x.id === targetId) : null;
   refreshGuard(g);
@@ -771,6 +792,16 @@ function apply0(g, p, act, targetId, ratId) {
       if (process.env.MKFOOD && p.alive) p.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
       return;
     }
+    if (act.type === 'v5card' && process.env.TRIBA3 && E.tribCols(p, 'a').length) {
+      // TRIBA3 (7 Dec, Koko): with a Hairless triple, "draw another card" = look at the top 3 market cards, keep 2, put 1 on the bottom
+      S.card++; const top = []; for (let k = 0; k < 3; k++) { const c = E.drawCard(g); if (c) top.push(c); }
+      if (global.__v5) global.__v5.tribA = (global.__v5.tribA || 0) + 1;
+      if (top.length <= 2) { for (const c of top) if (p.alive && !g.over) resolveDraw(g, p, c, true); return; }
+      p._look3 = top;
+      if (p.bot) { const back = top.find(c => /^wd_/.test(c.card)) || top.find(c => c.card === 'food') || top[2]; keep2(g, p, back.id); }
+      return;
+    }
+    if (act.type === 'keep2') { keep2(g, p, act.id); return; }
     if (act.type === 'v5card') {
       S.card++; const c = E.drawCard(g); if (c) resolveDraw(g, p, c, true);
       if (E.tribCols(p, 'a').length && p.alive && !g.over) { const c2 = E.drawCard(g); if (c2) resolveDraw(g, p, c2, true); if (global.__v5) global.__v5.tribA = (global.__v5.tribA || 0) + 1; }
@@ -1707,4 +1738,4 @@ function botTarget(g, p, act) {
   return cands.sort((a, b) => (E.weight(b) - E.weight(a)))[0].id;
 }
 
-module.exports = { startTurn, legalActions, apply, endTurn, botTurn };
+module.exports = { forageText, startTurn, legalActions, apply, endTurn, botTurn };

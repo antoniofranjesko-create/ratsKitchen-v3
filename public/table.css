@@ -441,3 +441,10 @@ html,body{font-size:15px}
   .game::before{height:20px;top:-2px;background:radial-gradient(ellipse 50% 100% at 50% 0%,rgba(255,200,110,.35),transparent 80%);filter:none;animation:none}
   .bar .msg{font-size:15px}
 }
+/* L3.0: triple bonus flag, Hairless keep-2 picker, Food line in rat info */
+.flag.tri{background:#3d4a2a;color:#e3f0c8}
+.flag.tri .bsym{margin-right:3px}
+#bar .k2{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+#bar .k2c{display:flex;flex-direction:column;align-items:center;gap:6px}
+#bar .k2c .card{width:96px;height:134px;font-size:10px}
+.foodline{color:#3f6b25}

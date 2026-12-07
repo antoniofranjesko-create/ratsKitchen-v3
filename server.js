@@ -1,11 +1,16 @@
 // ── LONG MODE (branch long-mode): this server runs long mode v1 by default ──
 // Any of these can still be overridden with an environment variable.
+// L3.0 (7 Dec): Food comes from rats (a Food condition on 8 rat types; Grub and Lookout once per turn; Sewer counts as every
+// breed for them) and one All You Can Eat Market Day; Market Day is a 6-sided die roll; triple bonuses Rex: can't be stolen or
+// nerfed, Hairless: draw choice looks at 3 keeps 2, Dumbo: 1 Food heals 1 star; the top-up and the triple's 1 Food are gone.
 // L2.9 (7 Dec): the Food update — no starting Food (7 market cards), top up to 1 Food when you start a turn with none,
 // Food no longer heals, Mega Fat must be fed 1 Food on your turn or it goes back into the rat deck, Food has a breed
 // and can bait a Rat Trap, one Giant Rat (weight 4, pay 1 Food when it arrives), Last Resort x7.
 const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '9',
-  KIND3: '1', FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '1', KCAP: '6', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:7,grease:5,wok:5,hotratato:6,delivery:8', MEGAFAT: '3', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
-  MEGAHUNGER: 'choose', FOODTYPES: '1', TRAPFOOD: '1', GIANT: '1', FOODFLOOR: '1', NOFOODHEAL: '1' };
+  FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '1', KCAP: '6', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:7,grease:5,wok:5,hotratato:6,delivery:8', MEGAFAT: '3', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
+  MEGAHUNGER: 'choose', FOODTYPES: '1', TRAPFOOD: '1', GIANT: '1', NOFOODHEAL: '1',
+  FORAGE: '1', FORAGEMAP: 'plain:mix,lookout:empty:1:r,grub:light:1:r,pouch:hit,runner:triple,scav:low,fat:four:2,alpha:six', SEWERWILD: '1',
+  MDFOOD: '1', MDDIE: '1', TRIB: 'red:c,blue:a,green:b', TRIBA3: '1' };
 // Restore point: the L2.8 rules from before the Food update. Set RK_PRESET=L2.8 (e.g. on Render) to play them again;
 // the code as it was is commit 6febb52 on long-mode.
 const L28_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '9',
@@ -59,7 +64,7 @@ function project(g, viewerId, room) {
   const seat = id => room && room.players.find(x => x.id === id);
   return {
     over: g.over, winner: g.winner, active: g.players[g.active] && g.players[g.active].id,
-    turn: g.turn, threshold: E.THRESHOLD, maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, rules: { noHeal: !!process.env.NOFOODHEAL, megaHunger: process.env.MEGAHUNGER === 'choose', trapFood: !!process.env.TRAPFOOD, giant: !!process.env.GIANT, foodFloor: +(process.env.FOODFLOOR || 0) }, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
+    turn: g.turn, threshold: E.THRESHOLD, maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, rules: { noHeal: !!process.env.NOFOODHEAL, megaHunger: process.env.MEGAHUNGER === 'choose', trapFood: !!process.env.TRAPFOOD, giant: !!process.env.GIANT, foodFloor: +(process.env.FOODFLOOR || 0), forage: !!process.env.FORAGE, die: !!process.env.MDDIE, trib: Object.fromEntries((process.env.TRIB || '').split(',').filter(Boolean).map(x => x.split(':'))), triba3: !!process.env.TRIBA3, kind3: !!process.env.KIND3, mdFoodN: +(process.env.MDFOODN || 1) }, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
     lastPlayed: g.lastPlayed || null,
     events: EV.forViewer((g._ev || []).slice(-40), viewerId),
     speed: (room && room.speed) || 0.5,
@@ -89,7 +94,7 @@ function project(g, viewerId, room) {
       stars: p.stars, maxStars: p.maxStars || E.STARS, food: p.food || 0, weight: E.weight(p), heat: E.heat(p), count: p.rats.length, traps: (p.traps || []).length, trapBaits: (p.traps || []).map(t => t.bait ? (t.bait.col || 'any') : null),
       peek: (p.id === viewerId && p._peek) ? p._peek : null,
       // rats are public (zones are public) — show kind + colour, no ids to others
-      rats: p.rats.map(r => ({ id: r.id, kind: r.kind, name: r.name, w: r.w, heat: r.heat, col: r.col, cols: r.cols||null, prop: r.prop || r._muzzled || null, teeth: r.teeth || 0, muzzled: !!r._muzzled, diseased: !!r._dis, stink: !!r._stink, tagged: !!r._tag, desc: (E.RATS[r.kind]&&E.RATS[r.kind].desc)||"", shielded: !!r._catShield, chilli: !!r._chilliBy, fed: !!(p._megaFed || {})[r.id], hungry: process.env.MEGAHUNGER === 'choose' && r.kind === 'megafat' && !(p._megaFed || {})[r.id] && g.players[g.active] === p, pouch: r._pouch ? { name: r._pouch.name, kind: r._pouch.kind, w: r._pouch.w, heat: r._pouch.heat, col: r._pouch.col } : null })),
+      rats: p.rats.map(r => ({ id: r.id, kind: r.kind, name: r.name, w: r.w, heat: r.heat, col: r.col, cols: r.cols||null, prop: r.prop || r._muzzled || null, teeth: r.teeth || 0, muzzled: !!r._muzzled, diseased: !!r._dis, stink: !!r._stink, tagged: !!r._tag, desc: (E.RATS[r.kind]&&E.RATS[r.kind].desc)||"", shielded: !!r._catShield, chilli: !!r._chilliBy, fed: !!(p._megaFed || {})[r.id], food: A.forageText(r.kind), hungry: process.env.MEGAHUNGER === 'choose' && r.kind === 'megafat' && !(p._megaFed || {})[r.id] && g.players[g.active] === p, pouch: r._pouch ? { name: r._pouch.name, kind: r._pouch.kind, w: r._pouch.w, heat: r._pouch.heat, col: r._pouch.col } : null })),
       armed: p.armed ? { cap: p.armed.cap, ready: p.armed.age >= 1, cols: (p.id === viewerId ? (p.armed.cols||null) : null) } : null,
       boardup: p.boardup, territorial: p.territorial,
       // Layer 3: cards sitting ON this kitchen, with who played them (for the layered display)
@@ -482,7 +487,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L2.9';
+const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L3.0';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {
@@ -493,7 +498,7 @@ const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L2.9';
     const cards = {};
     for (const k of Object.keys(E.CARDS).concat(['hotrat', 'ratato_rat', 'fire'])) { const a = art(cardKey[k] || k); if (a) cards[k] = a; }
     const days = {};
-    const dayKey = { stink: 'day_stink', pest: 'day_pest', pied_piper: 'day_piper', roulette: 'day_roulette', day_off: 'day_dayoff', rat_release: 'day_release', frenzy: 'day_frenzy', blackout: 'day_blackout' };
+    const dayKey = { stink: 'day_stink', pest: 'day_pest', pied_piper: 'day_piper', roulette: 'day_roulette', day_off: 'day_dayoff', food1: 'day_food', food2: 'day_food', rat_release: 'day_release', frenzy: 'day_frenzy', blackout: 'day_blackout' };
     for (const [ev, k] of Object.entries(dayKey)) { const a = art(k); if (a) days[ev] = a; }
     const rats = {};
     const kindArt = { giant: 'giant', pouch: 'pouch', trap: 'trap', lookout: 'lookout', megafat: 'megafat', plain: 'plain', runner: 'runner', fat: 'fat', hog: 'hog', breeder: 'breeder', scav: 'scav', toll: 'toll', alpha: 'alpha', feral: 'feral', spice: 'spice', grub: 'grub', sewer: 'sewer', ratato: 'ratato', hotrat: 'ratato', sow: 'plain', boiler: 'plain', larder: 'plain' };
