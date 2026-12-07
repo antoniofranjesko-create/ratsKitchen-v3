@@ -526,7 +526,7 @@ function legalActions(g, p) {
   // Breeder Rat: FREE once per turn — take any rat from the Alley
   if (!p._bredThisTurn && canGainRat(p) && p.rats.some(r => r.prop === 'breed')
       && g.alley.length && canGainRat(p) && !p._playedRat && (!process.env.SHEET || foodTotal(p) >= 3))
-    push({ type: 'breed', needsAlleyRat: true, label: 'Breeder: take an alley rat (free)' });
+    push({ type: 'breed', needsAlleyRat: !process.env.V5, label: process.env.SHEET ? 'Breeder: pay 3 Food, take the top rat' : 'Breeder: take an alley rat (free)' });
 
   // ── RAT TRAP (5 Dec): bait it with one of your rats, both go back into the rat deck ──
   if ((p.traps || []).length && p.rats.length) push({ type: 'bait', needsRat: true, label: 'Bait the Rat Trap (a rat and the trap go back into the rat deck)' });

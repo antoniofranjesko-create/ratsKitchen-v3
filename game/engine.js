@@ -30,7 +30,7 @@ const RATS = {
   grub:   { name: 'Grub Rat',   w: 1, heat: 2, prop: null,          col: true,  desc: 'Cheap stock but runs hot — weight 1, heat 2. A liability when the inspector calls.' },
   scav:   { name: 'Scavenger Rat', w: 1, heat: 1, prop: 'scavenge', col: true, desc: 'FEED 1 Food: take a card from a shut-down stall.' },
   hog:    { name: 'Hog Rat',    w: 1, heat: 1, prop: 'feed_grow',   col: true,  desc: 'FEED 1 Food: tuck it under — +1 weight (max 3). The food stays with the rat.' },
-  breeder:{ name: 'Breeder Rat',w: 1, heat: 1, prop: 'breed',       col: true,  desc: 'FREE, once per turn: take any rat from the alley.' },
+  breeder:{ name: 'Breeder Rat',w: 1, heat: 1, prop: 'breed',       col: true,  desc: process.env.SHEET ? 'Feed 3: pay 3 Food to take the top rat of the rat deck (once per turn; not into a full kitchen).' : 'FREE, once per turn: take any rat from the alley.' },
   ratato: { name: 'Ratato', w: 0, heat: 1, prop: null,        col: true,  desc: 'Weight 0, heat 1. Drawn straight into YOUR kitchen — worthless stock that still draws the inspector eye.' },
   trap:   { name: 'Rat Trap', w: 0, heat: 0, prop: 'trap', col: false, desc: 'Not a rat. Takes one of your kitchen places. On your turn, bait it with one of your rats: both go back into the rat deck.' },
   pouch:  { name: 'Pouch Rat', w: 1, heat: +(process.env.POUCHHEAT || 1), prop: 'pouch', col: true, desc: 'Pouch: one weight-1 rat can ride inside. It takes no kitchen place, its weight counts, its heat doesn\'t, and it has no ability while inside. It goes wherever the Pouch Rat goes.' },

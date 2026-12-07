@@ -445,6 +445,7 @@ function renderBar() {
   if (by('v5food')) h += btn('bFood', 'Take Food');
   if (by('food_heal')) h += btn('bHeal', 'Heal: 1 Food → 1 ★');
   if (feeds.length) h += btn('bFeed', 'Feed a rat');
+  if (by('breed')) h += btn('bBreed', 'Breeder: 3 Food → rat');
   if (by('bait')) h += btn('bBait', 'Bait the trap');
   if (by('pouch')) h += btn('bPouch', 'Pouch a rat');
   if (acts.some(a => a.type === 'lookout')) h += btn('bLook', 'Lookout: peek');
@@ -454,6 +455,7 @@ function renderBar() {
   on('bFire', () => choose(fire));
   on('bRat', () => send(by('v5rat'))); on('bCard', () => send(by('v5card'))); on('bFood', () => send(by('v5food'))); on('bHeal', () => send(by('food_heal')));
   on('bEnd', () => send(by('end')));
+  on('bBreed', () => send(by('breed')));
   on('bBait', () => startBait(by('bait')));
   on('bPouch', () => { const a = by('pouch'), p = me(); MODE = { kind: 'myrat', act: a, eligible: p.rats.filter(r => r.id !== a.mamaId && r.w === 1 && r.prop !== 'pouch' && r.kind !== 'hog').map(r => r.id), msg: 'Which weight-1 rat goes in the pouch? It stops taking a place, and its heat stops counting.' }; render(); });
   on('bLook', () => showSheet(`<h2>Lookout Rat</h2><p>Look at the top card of one deck. Only you see it.</p><div class="menu"><button class="btn" data-d="market">Top market card</button><button class="btn" data-d="rat">Top of the rat deck</button></div>`, sh => sh.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { LOOKED = true; send({ type: 'lookout' }, null, null, { deck: b.dataset.d }); })));
