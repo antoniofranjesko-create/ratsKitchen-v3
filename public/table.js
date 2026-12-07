@@ -445,7 +445,7 @@ function renderBar() {
   if (by('v5food')) h += btn('bFood', 'Take Food');
   if (by('food_heal')) h += btn('bHeal', 'Heal: 1 Food → 1 ★');
   if (feeds.length) h += btn('bFeed', 'Feed a rat');
-  if (by('breed')) h += btn('bBreed', 'Breeder: 3 Food → rat');
+  if (by('breed')) h += btn('bBreed', `Breeder: ${(by('breed').label.match(/pay (\d+)/) || [0, 2])[1]} Food → rat`);
   if (by('bait')) h += btn('bBait', 'Bait the trap');
   if (by('pouch')) h += btn('bPouch', 'Pouch a rat');
   if (acts.some(a => a.type === 'lookout')) h += btn('bLook', 'Lookout: peek');

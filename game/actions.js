@@ -309,6 +309,7 @@ function payFood(g, p, n) {
 //   V5TURN=one  : play 1 card | take a rat | draw a card
 //   V5TURN=ad   : play 1 attack and/or 1 defence | take a rat | draw a card
 //   V5TURN=plus : play 1 card AND then take a rat or draw a card
+const BREEDCOST = () => +(process.env.BREEDCOST || 3);
 const V5FREE = { pouch: 1, bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
 const V5DEF = { deepclean: 1, tonic_heal: 1, food_heal: 1, eat_lastresort: 1, boardup: 1, cat: 1, gambit: 1, copycat: 1, backdoor: 1 };
 // ARMDEF: arming an inspection names no rival yet, so it counts as a card on yourself
@@ -405,7 +406,7 @@ function legalActions(g, p) {
     if (t === 'copycat' && process.env.COPY) {
       const all = g.players.filter(x => x.alive).flatMap(x => x.rats);
       const ft = foodTotal(p);
-      const can = (all.some(r => r.prop === 'breed') && ft >= 3 && g.alley.length) || (all.some(r => r.prop === 'feed_draw') && ft >= 1) || (all.some(r => r.prop === 'scavenge') && ft >= 1 && g.closed && g.closed.length);
+      const can = (all.some(r => r.prop === 'breed') && ft >= BREEDCOST() && g.alley.length) || (all.some(r => r.prop === 'feed_draw') && ft >= 1) || (all.some(r => r.prop === 'scavenge') && ft >= 1 && g.closed && g.closed.length);
       if (can) push({ id: c.id, type: t, label: 'Copycat' });
     }
     // ---- Muzzle / Disease (test): tuck under a rival's rat; Spice can't be debuffed ----
@@ -525,8 +526,8 @@ function legalActions(g, p) {
   }
   // Breeder Rat: FREE once per turn — take any rat from the Alley
   if (!p._bredThisTurn && canGainRat(p) && p.rats.some(r => r.prop === 'breed')
-      && g.alley.length && canGainRat(p) && !p._playedRat && (!process.env.SHEET || foodTotal(p) >= 3))
-    push({ type: 'breed', needsAlleyRat: !process.env.V5, label: process.env.SHEET ? 'Breeder: pay 3 Food, take the top rat' : 'Breeder: take an alley rat (free)' });
+      && g.alley.length && canGainRat(p) && !p._playedRat && (!process.env.SHEET || foodTotal(p) >= BREEDCOST()))
+    push({ type: 'breed', needsAlleyRat: !process.env.V5, label: process.env.SHEET ? `Breeder: pay ${BREEDCOST()} Food, take the top rat` : 'Breeder: take an alley rat (free)' });
 
   // ── RAT TRAP (5 Dec): bait it with one of your rats, both go back into the rat deck ──
   if ((p.traps || []).length && p.rats.length) push({ type: 'bait', needsRat: true, label: 'Bait the Rat Trap (a rat and the trap go back into the rat deck)' });
@@ -877,7 +878,7 @@ function apply0(g, p, act, targetId, ratId) {
     case 'copycat': {
       const all = g.players.filter(x => x.alive).flatMap(x => x.rats);
       let done = false;
-      if (all.some(r => r.prop === 'breed') && foodTotal(p) >= 3 && g.alley.length && E.weight(p) < THRESHOLD) { payFood(g, p, 3); const b = E.takeFromAlley(g, null); if (b) E.ratEnters(g, p, b.rat); done = 'breeder'; }
+      if (all.some(r => r.prop === 'breed') && foodTotal(p) >= BREEDCOST() && g.alley.length && E.weight(p) < THRESHOLD) { payFood(g, p, BREEDCOST()); const b = E.takeFromAlley(g, null); if (b) E.ratEnters(g, p, b.rat); done = 'breeder'; }
       else if (all.some(r => r.prop === 'scavenge') && g.closed && g.closed.length && foodTotal(p) >= 1) { payFood(g, p, 1); p.hand.push(g.closed.splice(Math.floor(Math.random() * g.closed.length), 1)[0]); done = 'scavenger'; }
       else if (all.some(r => r.prop === 'feed_draw') && foodTotal(p) >= 1) { payFood(g, p, 1); const c = E.drawCard(g); if (c) resolveDraw(g, p, c, true); done = 'runner'; }
       if (!done) break;   // nothing to copy: card stays in hand
@@ -1023,7 +1024,7 @@ function apply0(g, p, act, targetId, ratId) {
     }
     case 'inherit': { bin(takeCard(act.id)); t._inheritBy = p.id; p._actedBuild = true; E.logAdd(g, `${p.name} places Inheritance on ${t.name}.`); break; }
     case 'breed': {
-      if (process.env.SHEET && !payFood(g, p, 3)) break;   // sheet v2: Breeder costs 3 Food
+      if (process.env.SHEET && !payFood(g, p, BREEDCOST())) break;   // Breeder costs Food (3, then 2 from 7 Dec)
       if (process.env.SHEET && global.__v5) global.__v5.breed = (global.__v5.breed || 0) + 1;
       const b = E.takeFromAlley(g, ratId);
       if (b && E.ratEnters(g, p, b.rat)) {

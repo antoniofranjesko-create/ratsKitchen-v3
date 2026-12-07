@@ -75,7 +75,7 @@ const RATS = [
   ['megafat', 'Mega Fat Rat', 3, 2, [12, 13, 30], 'None: very heavy.'],
   ['hog', 'Hog Rat', '1–3', 1, [6, 9, 19], '<b>Feed 1:</b> tuck the Food under it for +1 weight (max 3).'],
   ['runner', 'Runner Rat', 1, 1, [7, 16, 31], '<b>Feed 1:</b> draw a market card.'],
-  ['breeder', 'Breeder Rat', 1, 1, [20, 27], '<b>Feed 3:</b> take the top rat of the rat deck.'],
+  ['breeder', 'Breeder Rat', 1, 1, [20, 27], '<b>Feed 2:</b> take the top rat of the rat deck.'],
   ['scav', 'Scavenger Rat', 1, 1, [33, 34], '<b>Feed 1:</b> take a random card from a closed stall.'],
   ['toll', 'Toll Rat', 1, 1, [11, 17, 28], 'When a rival inspects your kitchen, they give you a card from their hand.'],
   ['alpha', 'Alpha Rat', 2, 2, [24], 'When a rival poaches from you, pay 1 Food to stop it.'],
