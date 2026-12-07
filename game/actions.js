@@ -648,11 +648,16 @@ function capCheck(g) {
 //   mix = the kitchen now has all 3 breeds · light = the kitchen weighed under 4 before it arrived ·
 //   triple = it makes 3+ of its breed · low = its owner is on 2 stars or fewer · fight = it wins a Scrap Fight for the challenger
 // FORAGEMAP overrides which rats carry which condition ("plain:mix,grub:light,…").
-const FORAGEMAP = () => Object.fromEntries((process.env.FORAGEMAP || 'plain:mix,toll:mix,runner:mix,grub:light,ratato:light,lookout:light,fat:triple,feral:triple,spice:triple,sewer:fight,breeder:fight,hog:fight').split(',').map(x => x.split(':')));
-function forageFood(g, q, why) {
-  q.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
-  if (global.__v5) global.__v5.forage = (global.__v5.forage || 0) + 1;
-  E.logAdd(g, `${q.name} takes 1 Food (${why}).`);
+const FORAGEMAP = () => Object.fromEntries((process.env.FORAGEMAP || 'plain:mix,toll:mix,runner:mix,grub:light,ratato:light,lookout:light,fat:triple,feral:triple,spice:triple,sewer:fight,breeder:fight,hog:fight').split(',').map(x => { const [k, c, n] = x.split(':'); return [k, { c, n: +(n || 0) }]; }));
+// conditions (default Food in brackets): mix all 3 breeds (1) · light kitchen under 4 before it arrived (1) · triple 3+ of its breed (1) ·
+// four 4+ of its breed (2) · five 5+ of its breed (2) · pairs 2+ of every breed (2) · fill it takes the kitchen's last place (2) · low owner on 2 stars or fewer (1) ·
+// fewest owner has the fewest stars at the table, ties count (1) · empty it is the kitchen's only rat (1) · big a Mega Fat or Giant is already there (1) ·
+// fight it wins a Scrap Fight for the challenger (1)
+const FORAGE_N = { four: 2, mix: 1, light: 1, triple: 1, five: 2, pairs: 2, fill: 2, low: 1, fewest: 1, empty: 1, big: 1, fight: 1 };
+function forageFood(g, q, why, n = 1, cond) {
+  for (let k = 0; k < n; k++) q.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
+  if (global.__v5) { global.__v5.forage = (global.__v5.forage || 0) + n; if (cond) global.__v5['fg_' + cond] = (global.__v5['fg_' + cond] || 0) + 1; }
+  E.logAdd(g, `${q.name} takes ${n} Food (${why}).`);
 }
 function forageCheck(g) {
   if (!process.env.FORAGE) return;
@@ -662,13 +667,23 @@ function forageCheck(g) {
     for (const r of q.rats) {
       if (r._home === q.id) continue;
       r._home = q.id;
-      const c = M[r.kind]; if (!c) continue;
-      const cols = new Set(q.rats.map(x => x.col).filter(Boolean));
-      const same = q.rats.filter(x => x.col && x.col === r.col).length;
-      if (c === 'mix' && cols.size >= 3) forageFood(g, q, `${r.name}: all three breeds`);
-      else if (c === 'light' && E.weight(q) - (r.w || 0) < 4) forageFood(g, q, `${r.name}: a light kitchen`);
-      else if (c === 'triple' && same >= 3) forageFood(g, q, `${r.name}: three of a breed`);
-      else if (c === 'low' && q.stars <= 2) forageFood(g, q, `${r.name}: down to ${q.stars} star${q.stars === 1 ? '' : 's'}`);
+      const f = M[r.kind]; if (!f) continue;
+      const cols = {}; for (const x of q.rats) if (x.col) cols[x.col] = (cols[x.col] || 0) + 1;
+      const same = r.col ? (cols[r.col] || 0) : 0, live = g.players.filter(x => x.alive);
+      const ok = {
+        mix: () => Object.keys(cols).length >= 3,
+        light: () => E.weight(q) - (r.w || 0) < 4,
+        triple: () => same >= 3,
+        four: () => same >= 4,
+        five: () => same >= 5,
+        pairs: () => ['red', 'blue', 'green'].every(c => (cols[c] || 0) >= 2),
+        fill: () => process.env.KCAP && kitchenSlots(q) >= +process.env.KCAP,
+        low: () => q.stars <= 2,
+        fewest: () => live.every(x => q.stars <= x.stars),
+        empty: () => q.rats.length === 1,
+        big: () => q.rats.some(x => x !== r && (x.kind === 'megafat' || x.kind === 'giant')),
+      }[f.c];
+      if (ok && ok()) forageFood(g, q, `${r.name}: ${f.c}`, f.n || FORAGE_N[f.c] || 1, f.c);
     }
   }
 }
@@ -929,7 +944,7 @@ function apply0(g, p, act, targetId, ratId) {
         // 22 Nov: the loser only loses a star when the challenger wins
         if (win === p || !process.env.FIGHTCH) E.damage(g, lose, 1);
         if (S && win === p) S.fightwin = (S.fightwin || 0) + 1;
-        if (process.env.FORAGE && win === p && FORAGEMAP()[wr.kind] === 'fight') forageFood(g, p, `${wr.name} wins a Scrap Fight`);
+        if (process.env.FORAGE && win === p && (FORAGEMAP()[wr.kind] || {}).c === 'fight') forageFood(g, p, `${wr.name} wins a Scrap Fight`, FORAGEMAP()[wr.kind].n || 1, 'fight');
         E.logAdd(g, `Scrap Fight: ${p.name}'s ${mine.name} (Teeth ${mine.teeth}) vs ${t.name}'s ${theirs.name} (Teeth ${theirs.teeth}) — ${win.name} wins, ${lose.name} loses a star.`);
       }
       p._actedAttack = true; break;
