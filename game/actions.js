@@ -601,7 +601,7 @@ function legalActions(g, p) {
     const canDraw = !u.drew && (m === 'plus' || u.total === 0);
     if (canDraw && (g.bins.length || g.alley.length) && (process.env.V5MARKET || canGainRat(p))) push({ type: 'v5rat', label: process.env.V5MARKET ? 'Go to market: take a rat and draw a card' : 'Take a rat from the rat deck' });
     if (canDraw && !process.env.V5MARKET) push({ type: 'v5card', label: 'Draw another card' });
-    if (canDraw && process.env.FOODOPT && !process.env.MKFOOD) push({ type: 'v5food', label: `Take ${process.env.FOODTAKE || 1} Food from the Food pile` });
+    if (canDraw && process.env.FOODOPT && !process.env.MKFOOD && !process.env.MARKETFOOD) push({ type: 'v5food', label: `Take ${process.env.FOODTAKE || 1} Food from the Food pile` });
     for (let i = acts.length - 1; i >= 0; i--) if (!v5ok(p, v5cat(p, acts[i]))) {
       // delivery/exterm: keep if either side of its targets is allowed
       const a = acts[i];
@@ -657,7 +657,7 @@ const FORAGEMAP = () => Object.fromEntries((process.env.FORAGEMAP || 'plain:mix,
 // fewest owner has the fewest stars at the table, ties count (1) · empty it is the kitchen's only rat (1) · big a Mega Fat or Giant is already there (1) ·
 // lightest your kitchen was the lightest at the table before it arrived, ties count (1) · crowd you have the most rats at the table, ties count (1) ·
 // nerfed a rival's card is on one of your rats (1) · hit your kitchen has been attacked this round (1) · fight it wins a Scrap Fight for the challenger (1)
-const FORAGE_N = { six: 1, four: 2, mix: 1, light: 1, triple: 1, five: 2, pairs: 2, fill: 2, low: 1, fewest: 1, empty: 1, big: 1, fight: 1 };
+const FORAGE_N = { pair: 1, twobreeds: 1, stars3: 1, pouchfull: 1, fewrats: 1, six: 1, four: 2, mix: 1, light: 1, triple: 1, five: 2, pairs: 2, fill: 2, low: 1, fewest: 1, empty: 1, big: 1, fight: 1 };
 function forageFood(g, q, why, n = 1, cond) {
   for (let k = 0; k < n; k++) q.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
   if (global.__v5) { global.__v5.forage = (global.__v5.forage || 0) + n; if (cond) global.__v5['fg_' + cond] = (global.__v5['fg_' + cond] || 0) + 1; }
@@ -680,6 +680,11 @@ function forageOk(g, q, r, c, arriving) {
     pairs: () => { let need = 0; for (const c2 of ['red', 'blue', 'green']) need += Math.max(0, 2 - (cols[c2] || 0)); return need <= wild; },
     fill: () => !!process.env.KCAP && kitchenSlots(q) >= +process.env.KCAP,
     six: () => nRats >= 6,
+    pair: () => same >= 2,
+    twobreeds: () => Object.keys(cols).length + wild >= 2,
+    stars3: () => q.stars <= 3,
+    pouchfull: () => !!r._pouch,
+    fewrats: () => q.rats.length <= 3,
     low: () => q.stars <= 2,
     fewest: () => live.every(x => q.stars <= x.stars),
     empty: () => q.rats.length === 1,
@@ -692,7 +697,7 @@ function forageOk(g, q, r, c, arriving) {
   return !!(f && f());
 }
 // card text for a rat's Food condition (shown online and printed)
-const FORAGE_TXT = { mix: 'your kitchen has all 3 breeds', light: 'your kitchen weighs under 4', empty: 'it is your only rat', hit: 'your kitchen has been attacked this round',
+const FORAGE_TXT = { pair: 'you have 2 of its breed', twobreeds: 'your kitchen has 2 or more breeds', stars3: 'you are on 3 stars or fewer', pouchfull: 'a rat is in its pouch', fewrats: 'you have 3 rats or fewer', mix: 'your kitchen has all 3 breeds', light: 'your kitchen weighs under 4', empty: 'it is your only rat', hit: 'your kitchen has been attacked this round',
   triple: 'you have 3 of its breed', four: 'you have 4 or more of its breed', six: 'you have 6 rats in your kitchen', low: 'you are on 2 stars or fewer',
   pairs: 'you have 2 of every breed', fill: 'it takes your kitchen\'s last place', big: 'a Mega Fat or Giant is already there', fewest: 'you have the fewest stars at the table',
   lightest: 'your kitchen is the lightest at the table', crowd: 'you have the most rats at the table', nerfed: 'a rival\'s card is on one of your rats' };
@@ -704,7 +709,7 @@ function forageText(kind) {
   if (kind === 'sewer' && process.env.SEWERWILD) t = (t ? t + ' ' : '') + 'Counts as every breed for Food conditions.';
   return t;
 }
-const FORAGE_SHORT = { mix: 'all 3 breeds', light: 'kitchen under 4', empty: 'your only rat', hit: 'your kitchen attacked this round', triple: '3 of its breed',
+const FORAGE_SHORT = { pair: '2 of its breed', twobreeds: '2 or more breeds', stars3: 'you on 3 stars or fewer', pouchfull: 'a rat in its pouch', fewrats: '3 rats or fewer', mix: 'all 3 breeds', light: 'kitchen under 4', empty: 'your only rat', hit: 'your kitchen attacked this round', triple: '3 of its breed',
   four: '4+ of its breed', six: '6 rats in your kitchen', low: 'you on 2 stars or fewer', pairs: '2 of every breed', fill: 'it fills your kitchen', big: 'a Mega Fat or Giant there' };
 function forageShort(kind) {   // compact form for printed cards
   if (!process.env.FORAGE) return '';
@@ -803,6 +808,7 @@ function apply0(g, p, act, targetId, ratId) {
     }
     if (act.type === 'v5card' && process.env.TRIBA3 && E.tribCols(p, 'a').length) {
       // TRIBA3 (7 Dec, Koko): with a Hairless triple, "draw another card" = look at the top 3 market cards, keep 2, put 1 on the bottom
+      if (process.env.MARKETFOOD) { p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); S.food = (S.food || 0) + 1; }
       S.card++; const top = []; for (let k = 0; k < 3; k++) { const c = E.drawCard(g); if (c) top.push(c); }
       if (global.__v5) global.__v5.tribA = (global.__v5.tribA || 0) + 1;
       if (top.length <= 2) { for (const c of top) if (p.alive && !g.over) resolveDraw(g, p, c, true); return; }
@@ -812,6 +818,7 @@ function apply0(g, p, act, targetId, ratId) {
     }
     if (act.type === 'keep2') { keep2(g, p, act.id); return; }
     if (act.type === 'v5card') {
+      if (process.env.MARKETFOOD) { p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); S.food = (S.food || 0) + 1; }   // MARKETFOOD (8 Dec test): go to market = 1 card + 1 Food
       S.card++; const c = E.drawCard(g); if (c) resolveDraw(g, p, c, true);
       if (E.tribCols(p, 'a').length && p.alive && !g.over) { const c2 = E.drawCard(g); if (c2) resolveDraw(g, p, c2, true); if (global.__v5) global.__v5.tribA = (global.__v5.tribA || 0) + 1; }
       return;
@@ -1475,6 +1482,7 @@ function botTurnV5(g, p) {
         const needFood = foodTotal(p) < 2 && (p.stars < (p.maxStars || E.STARS) - 1 || p.rats.some(r => ['feed_grow', 'breed', 'feed_draw', 'scavenge', 'alpha_feed'].includes(r.prop)));
         const playable = acts.filter(a => a.id && !a.disabled).length;
         if (has('v5food') && needFood && Math.random() < (PP ? PP.food : 0.5)) choice = has('v5food');
+        else if (process.env.MARKETFOOD && has('v5card') && needFood && Math.random() < (PP ? PP.food : 0.5)) choice = has('v5card');
         else if (p.hand.length <= 1 && has('v5card')) choice = has('v5card');
         else if (PP && has('v5card') && playable === 0 && p.hand.filter(c => c.card !== 'food').length <= 3 && (!want || p.rats.length >= 5)) choice = has('v5card');   // nothing to play and kitchen filling: restock the hand
         else if (weak || Math.random() < RATP) choice = (want && has('v5rat')) || has('v5card') || best;
