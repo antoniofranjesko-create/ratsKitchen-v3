@@ -1,5 +1,8 @@
 // ── LONG MODE (branch long-mode): this server runs long mode v1 by default ──
 // Any of these can still be overridden with an environment variable.
+// L3.1 (9 Dec): five rats give Food once on each of your turns (Street all 3 breeds, Lookout only rat, Grub kitchen under 4,
+// Scavenger 3 stars or fewer, Pouch a rat in its pouch); "go to market" = draw 1 market card + take 1 Food (replaces the
+// separate draw and take-Food choices).
 // L3.0 (7 Dec): Food comes from rats (a Food condition on 8 rat types; Grub and Lookout once per turn; Sewer counts as every
 // breed for them) and one All You Can Eat Market Day; Market Day is a 6-sided die roll; triple bonuses Rex: can't be stolen or
 // nerfed, Hairless: draw choice looks at 3 keeps 2, Dumbo: 1 Food heals 1 star; the top-up and the triple's 1 Food are gone.
@@ -9,7 +12,7 @@
 const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '9',
   FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '1', KCAP: '6', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:7,grease:5,wok:5,hotratato:6,delivery:8', MEGAFAT: '3', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
   MEGAHUNGER: 'choose', FOODTYPES: '1', TRAPFOOD: '1', GIANT: '1', NOFOODHEAL: '1',
-  FORAGE: '1', FORAGEMAP: 'plain:mix,lookout:empty:1:r,grub:light:1:r,pouch:hit,runner:triple,scav:low,fat:four:2,alpha:six', SEWERWILD: '1',
+  FORAGE: '1', FORAGEMAP: 'plain:mix:1:r,lookout:empty:1:r,grub:light:1:r,scav:stars3:1:r,pouch:pouchfull:1:r,runner:triple,fat:four:2,alpha:six', MARKETFOOD: '1', SEWERWILD: '1',
   MDFOOD: '1', MDDIE: '1', TRIB: 'red:c,blue:a,green:b', TRIBA3: '1' };
 // Restore point: the L2.8 rules from before the Food update. Set RK_PRESET=L2.8 (e.g. on Render) to play them again;
 // the code as it was is commit 6febb52 on long-mode.
@@ -64,7 +67,7 @@ function project(g, viewerId, room) {
   const seat = id => room && room.players.find(x => x.id === id);
   return {
     over: g.over, winner: g.winner, active: g.players[g.active] && g.players[g.active].id,
-    turn: g.turn, threshold: E.THRESHOLD, maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, rules: { noHeal: !!process.env.NOFOODHEAL, megaHunger: process.env.MEGAHUNGER === 'choose', trapFood: !!process.env.TRAPFOOD, giant: !!process.env.GIANT, foodFloor: +(process.env.FOODFLOOR || 0), forage: !!process.env.FORAGE, die: !!process.env.MDDIE, trib: Object.fromEntries((process.env.TRIB || '').split(',').filter(Boolean).map(x => x.split(':'))), triba3: !!process.env.TRIBA3, kind3: !!process.env.KIND3, mdFoodN: +(process.env.MDFOODN || 1) }, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
+    turn: g.turn, threshold: E.THRESHOLD, maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, rules: { noHeal: !!process.env.NOFOODHEAL, megaHunger: process.env.MEGAHUNGER === 'choose', trapFood: !!process.env.TRAPFOOD, giant: !!process.env.GIANT, foodFloor: +(process.env.FOODFLOOR || 0), forage: !!process.env.FORAGE, market: !!process.env.MARKETFOOD, die: !!process.env.MDDIE, trib: Object.fromEntries((process.env.TRIB || '').split(',').filter(Boolean).map(x => x.split(':'))), triba3: !!process.env.TRIBA3, kind3: !!process.env.KIND3, mdFoodN: +(process.env.MDFOODN || 1) }, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
     lastPlayed: g.lastPlayed || null,
     events: EV.forViewer((g._ev || []).slice(-40), viewerId),
     speed: (room && room.speed) || 0.5,
@@ -487,7 +490,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L3.0';
+const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L3.1';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {

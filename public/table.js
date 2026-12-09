@@ -64,7 +64,7 @@ const T = {
   delivery: ['Special Delivery', 'Put the top rat of the rat deck into <b>any</b> kitchen (not into a full kitchen). Counts as Attack or Defend, by where it goes.'],
   grease: ['Grease the Palm', 'On another player\'s turn: <b>cancel one inspection</b> aimed at you. Played for you automatically.'],
   wok: ['Wok Block', 'On another player\'s turn: <b>cancel any other attack</b> aimed at you. Played for you automatically.'],
-  food9: ['Food', 'Has a breed. Spend it on a <b>Feed</b> ability (Hog, Runner, Breeder, Scavenger; each once a turn), the <b>Mega Fat\'s meal</b>, the <b>Giant\'s arrival</b> or the Alpha Rat\'s guard, or <b>bait a Rat Trap</b> with it. Food does not heal (except with a <b>Dumbo triple</b>). Food comes from rats\' <b>Food</b> conditions, <b>All You Can Eat</b> and the take-Food choice.'],
+  food9: ['Food', 'Has a breed. Spend it on a <b>Feed</b> ability (Hog, Runner, Breeder, Scavenger; each once a turn), the <b>Mega Fat\'s meal</b>, the <b>Giant\'s arrival</b> or the Alpha Rat\'s guard, or <b>bait a Rat Trap</b> with it. Food does not heal (except with a <b>Dumbo triple</b>). Food comes from rats\' <b>Food</b> conditions, <b>All You Can Eat</b> and going to market.'],
   food: ['Food', 'Spend it on: a <b>Feed</b> ability (only rats that say Feed: Hog, Runner, Breeder, Scavenger; each once a turn), the Alpha Rat\'s guard, or <b>healing: 1 Food = 1 star</b> (never above 5).'],
 };
 const DAY = {
@@ -104,7 +104,7 @@ function marks(r) {
 }
 function ratHTML(r, cls = '') {
   const mk = marks(r);
-  return `<div class="rat ${cls}" data-rid="${esc(r.id || '')}"${HOVER ? '' : ` title="${esc(r.name)} · ${breedName(r.col)}"`}>
+  return `<div class="rat ${cls}${r.hungry ? ' hungry' : ''}" data-rid="${esc(r.id || '')}"${HOVER ? '' : ` title="${esc(r.name)} · ${breedName(r.col)}"`}>
     <div class="ra">${ratArt(r)}</div><span class="w">${r.w}</span><span class="h">${r.heat}</span>
     ${mk.length ? `<div class="mk">${mk.join('')}</div>` : ''}${r.pouch ? `<span class="joey" title="In the pouch: ${esc(r.pouch.name)}">+${r.pouch.w}</span>` : ''}<div class="rb">${bsym(r.col)}${esc((r.name || '').replace(/ Rat$/, ''))}</div></div>`;
 }
@@ -240,7 +240,7 @@ function renderCentre() {
   const d = (S.lastDiscards || []).slice(-1)[0];
   $('discardTop').innerHTML = d ? cardHTML({ card: d.card }) : '';
   const m = S.market;
-  $('dayTop').innerHTML = m ? `<div class="card s-day"><div class="bd">Market Day</div><div class="tt">${esc(m.name)}</div><div class="ar">${ART.days[m.event] || ''}</div></div>` : '';
+  $('dayTop').innerHTML = m ? `${S.rules && S.rules.die && DIEFACE[m.event] ? `<div class="dieface" title="Rolled ${DIEFACE[m.event]}">${pipsHTML(DIEFACE[m.event])}</div>` : ''}<div class="card s-day"><div class="bd">Market Day</div><div class="tt">${esc(m.name)}</div><div class="ar">${ART.days[m.event] || ''}</div></div>` : '';
 }
 function renderMine() {
   const p = me(), box = $('mine');
@@ -335,6 +335,7 @@ const SFX = (() => {
     flip: () => noise(0.12, 0.12, 1200, 6000),
     fanfare: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, 0, 0.32, 0.08, i * 0.13)),
     knock: () => { tone('sine', 90, 60, 0.3, 0.4); tone('sine', 70, 40, 0.4, 0.3, 0.18); },
+    dice: () => { [0, 0.05, 0.11].forEach((t, i) => { noise(0.035, 0.22 - i * 0.05, 1400, 8000, t); tone('triangle', 900 + Math.random() * 500, 0, 0.04, 0.03, t); }); },
   };
   return {
     play(name) { if (!on || REDUCED_SOUND) return; try { fx[name] && fx[name](); } catch (e) {} },
@@ -449,7 +450,7 @@ function renderBar() {
   if (fire) msg.push('<span class="warn">Your inspection is ready. Fire it this turn or it expires.</span>');
   if (u.drew) msg.push('Done for this turn. Fire or feed if you can, then end your turn.');
   else if (u.total) msg.push(`You've played ${u.total} card${u.total > 1 ? 's' : ''}. Play more, or end your turn.${S.kround ? ' Each rival kitchen can be attacked once a round.' : ''}`);
-  else msg.push(S.rules && S.rules.noHeal ? '<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food.' : '<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food. Healing (1 Food = 1 star) counts as playing cards.');
+  else msg.push(S.rules && S.rules.noHeal ? (S.rules.market ? '<b>Your turn.</b> Tap a lit card to play it, or take a rat, or go to market (a card and 1 Food).' : '<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food.') : '<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food. Healing (1 Food = 1 star) counts as playing cards.');
   const hungry = (me().rats || []).filter(r => r.hungry);
   if (hungry.length && !acts.some(a => a.type === 'feedmega')) msg.push(`<span class="warn">Your Mega Fat Rat${hungry.length > 1 ? 's are' : ' is'} hungry and you have no Food: ${hungry.length > 1 ? 'they go' : 'it goes'} back into the rat deck when you end your turn.</span>`);
   else if (hungry.length) msg.push(`<span class="warn">Feed your Mega Fat Rat${hungry.length > 1 ? 's' : ''} 1 Food each, or ${hungry.length > 1 ? 'they go' : 'it goes'} back into the rat deck when you end your turn.</span>`);
@@ -457,7 +458,7 @@ function renderBar() {
   let h = '';
   if (fire) h += btn('bFire', 'Fire inspection', 'primary');
   if (by('v5rat')) h += btn('bRat', 'Take a rat');
-  if (by('v5card')) h += btn('bCard', 'Draw a card');
+  if (by('v5card')) h += btn('bCard', S.rules && S.rules.market ? 'Go to market: card + Food' : 'Draw a card');
   if (by('v5food')) h += btn('bFood', 'Take Food');
   if (by('food_heal')) h += btn('bHeal', S.rules && S.rules.noHeal ? 'Dumbo triple: 1 Food → 1 ★' : 'Heal: 1 Food → 1 ★');
   if (feeds.length) h += btn('bFeed', 'Feed a rat');
@@ -638,9 +639,9 @@ $('menuBtn').onclick = () => {
 function showRules() {
   showSheet(`<h2>Your turn</h2>
     <p>1. Cards on your rats resolve (a Hot Chilli goes off).${S.rules && S.rules.foodFloor ? ' No Food in hand? Take 1 from the Food pile.' : ''}</p><p>2. Draw 1 market card. A Snap Inspection fires on you.</p>
-    <p>3. Make one choice: <b>play cards</b> (as many as you like; each rival kitchen can be attacked once per round, by anyone), or <b>take a rat</b>, or <b>draw another card</b>, or <b>take 1 Food</b>.</p>
-    <p>Free any time on your turn: fire an inspection you armed last turn; feed rats (each once).${S.rules && S.rules.forage ? ' Rats with a <b>Food</b> condition give Food when it is met (most when they come into your kitchen; Grub and Lookout once on each of your turns). The Sewer Rat counts as every breed for these.' : ''}${S.rules && S.rules.megaHunger ? ' <b>Feed each Mega Fat Rat 1 Food</b>, or it goes back into the rat deck when you end your turn.' : ''}${S.rules && S.rules.trapFood ? ' Bait a Rat Trap with a rat or with Food.' : ''}</p>${S.rules && S.rules.giant ? '<p><b>Giant Rat</b> (weight 4): whoever takes it from the rat deck pays 1 Food, or it goes back into the rat deck.</p>' : ''}
-    ${S.rules && Object.keys(S.rules.trib || {}).length ? `<h3>Triples</h3><p>While you hold 3 rats of one breed: ${Object.entries(S.rules.trib).map(([c, l]) => `<b>${BREED[c]}:</b> ${({ a: S.rules.triba3 ? 'draw another card = look at the top 3, keep 2, put 1 on the bottom' : 'draw another card draws 2', b: '1 Food heals 1 star (never above your starting stars)', c: `your ${BREED[c]} rats can't be stolen or nerfed`, d: 'an inspection of that breed counts only your 2 hottest' })[l] || l}`).join(' · ')}.</p>` : ''}
+    <p>3. Make one choice: <b>play cards</b> (as many as you like; each rival kitchen can be attacked once per round, by anyone), or <b>take a rat</b>, ${S.rules && S.rules.market ? 'or <b>go to market</b>: draw 1 market card and take 1 Food' : 'or <b>draw another card</b>, or <b>take 1 Food</b>'}.</p>
+    <p>Free any time on your turn: fire an inspection you armed last turn; feed rats (each once).${S.rules && S.rules.forage ? ' Rats with a <b>Food</b> condition give Food when it is met: some once on each of your turns, others when they come into your kitchen (see each rat). The Sewer Rat counts as every breed for these.' : ''}${S.rules && S.rules.megaHunger ? ' <b>Feed each Mega Fat Rat 1 Food</b>, or it goes back into the rat deck when you end your turn.' : ''}${S.rules && S.rules.trapFood ? ' Bait a Rat Trap with a rat or with Food.' : ''}</p>${S.rules && S.rules.giant ? '<p><b>Giant Rat</b> (weight 4): whoever takes it from the rat deck pays 1 Food, or it goes back into the rat deck.</p>' : ''}
+    ${S.rules && Object.keys(S.rules.trib || {}).length ? `<h3>Triples</h3><p>While you hold 3 rats of one breed: ${Object.entries(S.rules.trib).map(([c, l]) => `<b>${BREED[c]}:</b> ${({ a: S.rules.triba3 ? (S.rules.market ? 'going to market, look at the top 3 market cards, keep 2, put 1 on the bottom' : 'draw another card = look at the top 3, keep 2, put 1 on the bottom') : 'draw another card draws 2', b: '1 Food heals 1 star (never above your starting stars)', c: `your ${BREED[c]} rats can't be stolen or nerfed`, d: 'an inspection of that breed counts only your 2 hottest' })[l] || l}`).join(' · ')}.</p>` : ''}
     <h3>Market Day</h3><p>${S.rules && S.rules.die ? 'At the start of each round, roll the die (any face can come up again): ' : 'At the start of each round, flip the next card: '}Stink Inspection, Pest Control, Pied Piper, Russian Roulette, Inspector's Day Off, All You Can Eat (everyone takes ${(S.rules && S.rules.mdFoodN) || 1} Food). Tap the Market Day chip to read today's.</p>
     <h3>Kitchen</h3><p>${S.kcap ? `6 places; 3 rats of one breed take 2. A full kitchen can't take in a rat: no taking one, and nobody can deliver or dump one into it. If Pied Piper leaves you over 6, your least useful rat goes back to the rat deck.` : 'No limit.'}</p>
     <h3>Winning</h3><p>Start your turn with ${S.threshold} rat weight to be Rat King, or be the last stall standing. ${S.rules && S.rules.noHeal ? '<b>Last Resort</b> wins stars back: eat a rat, regain stars equal to its weight (never above your starting stars). A Dumbo triple also lets 1 Food heal 1 star.' : '<b>Healing: 1 Food restores 1 star</b> (counts as playing cards; never above your starting stars). Last Resort also wins stars back.'}</p>
@@ -709,6 +710,50 @@ function fly(n, from, to, d, opt = {}) {
   if (REDUCED) d = 1;
   return n.animate(k, { duration: d, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' }).finished;
 }
+// a rat scurrying: three little hops with a squash on each landing
+function hop(n, from, to, d) {
+  if (REDUCED) return fly(n, from, to, 1);
+  const k = [], H = 3, lerp = (a, b, t) => a + (b - a) * t, dir = to.left < from.left ? -1 : 1;
+  for (let i = 0; i <= H * 2; i++) {
+    const t = i / (H * 2), up = i % 2 === 1;
+    const r = { left: lerp(from.left, to.left, t), top: lerp(from.top, to.top, t) - (up ? 22 : 0), width: lerp(from.width, to.width, t), height: lerp(from.height, to.height, t) };
+    k.push({ transform: place(n, r, up ? 1.06 : 1, up ? -8 * dir : 0) + (up ? '' : ' scaleY(.9)'), offset: t });
+  }
+  k[k.length - 1].transform = place(n, to);
+  return n.animate(k, { duration: d, easing: 'linear', fill: 'forwards' }).finished;
+}
+// the Market Day die: tumbles in from the edge of the table and lands on today's face (faces as printed: 1 Stink Inspection,
+// 2 Pest Control, 3 Pied Piper, 4 Russian Roulette, 5 Inspector's Day Off, 6 All You Can Eat)
+const DIEFACE = { stink: 1, pest: 2, pied_piper: 3, roulette: 4, day_off: 5, food1: 6, food2: 6 };
+function pipsHTML(n) { const P = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }; return Array.from({ length: 9 }, (_, i) => `<i${P[n].includes(i + 1) ? ' class="on"' : ''}></i>`).join(''); }
+async function rollDie(face, D) {
+  const w = document.createElement('div'); w.className = 'die3d';
+  w.innerHTML = `<div class="cube">${[[1, 'fr'], [6, 'bk'], [3, 'rt'], [4, 'lf'], [5, 'tp'], [2, 'bt']].map(([n, c]) => `<div class="f f${c}">${pipsHTML(n)}</div>`).join('')}</div>`;
+  $('fx').appendChild(w);
+  const t = $('table').getBoundingClientRect(), s = 64, side = Math.random() < .5 ? -1 : 1;
+  const x0 = t.left + t.width / 2 + side * t.width * .55, y0 = t.top + t.height * .78, x1 = t.left + t.width / 2 - s / 2, y1 = t.top + t.height * .4 - s / 2;
+  const R = { 1: [0, 0], 6: [0, 180], 3: [0, -90], 4: [0, 90], 5: [-90, 0], 2: [90, 0] }[face];
+  const ax = R[0] + 720 * (Math.random() < .5 ? 1 : -1), ay = R[1] + 1080 * side;
+  const tr = (x, y) => `translate(${x}px,${y}px)`, L = (a, b, f) => a + (b - a) * f;
+  const dur = D(1250);
+  const p1 = w.animate([
+    { transform: tr(x0, y0) },
+    { transform: tr(L(x0, x1, .45), L(y0, y1, .45) - 70), offset: .3 },
+    { transform: tr(L(x0, x1, .75), L(y0, y1, .75)), offset: .55 },
+    { transform: tr(L(x0, x1, .9), L(y0, y1, .9) - 22), offset: .72 },
+    { transform: tr(x1, y1), offset: .86 },
+    { transform: tr(x1, y1) },
+  ], { duration: dur, easing: 'ease-out', fill: 'forwards' });
+  const p2 = w.firstChild.animate([
+    { transform: 'rotateX(0deg) rotateY(0deg)' },
+    { transform: `rotateX(${ax * .8}deg) rotateY(${ay * .8}deg)`, offset: .55 },
+    { transform: `rotateX(${ax}deg) rotateY(${ay}deg)`, offset: .86 },
+    { transform: `rotateX(${ax}deg) rotateY(${ay}deg)` },
+  ], { duration: dur, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' });
+  SFX.play('dice'); setTimeout(() => SFX.play('dice'), dur * .55); setTimeout(() => SFX.play('dice'), dur * .86);
+  await Promise.all([p1.finished, p2.finished]); await sleep(D(450));
+  w.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D(250), fill: 'forwards' }).finished.then(() => w.remove());
+}
 function bigRect(r, k = 1.5) { const w = r.width * k, h = r.height * k; return { left: r.left + r.width / 2 - w / 2, top: r.top + r.height / 2 - h / 2, width: w, height: h }; }
 function cardRect() { const c = document.querySelector('#hand .card') || document.createElement('div'); const r = c.getBoundingClientRect(); return { w: r.width || 74, h: r.height || 104 }; }
 function centreStage() { const t = $('table').getBoundingClientRect(), c = cardRect(); return { left: t.left + t.width / 2 - c.w * .75, top: t.top + t.height * .28 - c.h * .75, width: c.w * 1.5, height: c.h * 1.5 }; }
@@ -722,7 +767,7 @@ function floatAt(r, text, cls) {
   f.style.left = (r.left + r.width / 2 - 20) + 'px'; f.style.top = (r.top + r.height / 3) + 'px';
   f.animate([{ transform: 'translateY(0) scale(.6)', opacity: 0 }, { transform: 'translateY(-14px) scale(1.15)', opacity: 1, offset: .25 }, { transform: 'translateY(-44px) scale(1)', opacity: 0 }], { duration: 1400, easing: 'ease-out' }).finished.then(() => f.remove());
 }
-const vb = (id, v) => id === YOU ? ({ loses: 'lose', gains: 'gain', gets: 'get', takes: 'take', draws: 'draw', feeds: 'feed', fires: 'fire', arms: 'arm', plays: 'play', tucks: 'tuck', peeks: 'peek', baits: 'bait', spends: 'spend', wins: 'win' }[v] || v) : v;
+const vb = (id, v) => id === YOU ? ({ loses: 'lose', gains: 'gain', gets: 'get', takes: 'take', draws: 'draw', feeds: 'feed', fires: 'fire', arms: 'arm', plays: 'play', tucks: 'tuck', peeks: 'peek', baits: 'bait', spends: 'spend', wins: 'win', goes: 'go' }[v] || v) : v;
 function ratName(rid) {
   for (const p of (S && S.players) || []) { const r = p.rats.find(x => x.id === rid); if (r) return { name: r.name, owner: p.id }; }
   return null;
@@ -756,7 +801,7 @@ function describe(e) {
   switch (e.k) {
     case 'play': {
       if (e.type === 'v5rat') return `${who(e.by)} ${vb(e.by,'takes')} a rat from the rat deck`;
-      if (e.type === 'v5card') return `${who(e.by)} ${vb(e.by,'draws')} another card`;
+      if (e.type === 'v5card') return S.rules && S.rules.market ? `${who(e.by)} ${vb(e.by,'goes')} to market: a card and 1 Food` : `${who(e.by)} ${vb(e.by,'draws')} another card`;
       if (e.type === 'pouch') return `${who(e.by)} ${vb(e.by,'tucks')} a rat into the Pouch Rat's pouch`;
       if (e.type === 'bait') return `${who(e.by)} ${vb(e.by,'baits')} the Rat Trap: a rat and the trap go back into the rat deck`;
       if (e.type === 'lookout') return `${who(e.by)} ${vb(e.by,'peeks')} at a deck with the Lookout Rat`;
@@ -793,6 +838,7 @@ async function animateEvent(e, backlog) {
   }
   // market day: the new card flips over on its pile
   const mk = e.moves.find(m => m.t === 'market');
+  if (mk && S.rules && S.rules.die && DIEFACE[mk.event] && !REDUCED) await rollDie(DIEFACE[mk.event], D);
   if (mk) {
     const r = rectOf('day'), n = flyer(`<div class="card s-day"><div class="bd">Market Day</div><div class="tt">${esc(mk.name)}</div><div class="ar">${ART.days[mk.event] || ''}</div></div>`);
     const big = centreStage(); SFX.play('flip'); if (/inspect|stink/i.test(mk.name)) setTimeout(() => SFX.play('whistle'), 250);
@@ -843,9 +889,17 @@ async function animateEvent(e, backlog) {
     const src = rectOf(m.from, m.id);
     const el = document.querySelector(`#mine .rat[data-rid="${m.id}"], #seats [data-rid="${m.id}"]`); if (el) el.style.visibility = 'hidden';
     SFX.play('squeak');
-    jobs.push(fly(n, src, m.to === 'ratdeck' ? rectOf('ratdeck') : rectOf(m.to), D(600), { lift: true }).then(() => n.remove()));
+    jobs.push(hop(n, src, m.to === 'ratdeck' ? rectOf('ratdeck') : rectOf(m.to), D(820)).then(() => n.remove()));
   }
   await Promise.all(jobs);
+  // Food from a rat's Food condition: pop it off the rat
+  for (const f of e.forage || []) {
+    const el = f.ratId && document.querySelector(`#mine .rat[data-rid="${f.ratId}"], #seats [data-rid="${f.ratId}"]`);
+    const seat = f.p === YOU ? $('mine') : document.querySelector(`#seats [data-pid="${f.p}"]`);
+    const r = (el || seat) && (el || seat).getBoundingClientRect(); if (!r) continue;
+    floatAt(r, `+${f.n} 🍜`, 'food'); if (el) { el.classList.remove('fed-pop'); void el.offsetWidth; el.classList.add('fed-pop'); }
+    SFX.play('clink'); await sleep(D(220));
+  }
   // the result line: what moved, in words
   const res = results(e);
   if (res.length && $('banner').classList.contains('on') && txt) { $('banner').querySelector('.res').innerHTML = res.join(' · '); clearTimeout(bannerTimer); bannerTimer = setTimeout(() => $('banner').classList.remove('on'), D(2600)); await sleep(D(900)); }

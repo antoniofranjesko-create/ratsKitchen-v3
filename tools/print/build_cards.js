@@ -114,10 +114,10 @@ function poker(c) {
   if (c.ref) return `<div class="card poker" style="--c:${col}"><div class="band">${label}</div><div class="title">Your turn</div>
     <ol class="ref"><li><b>Rat King check:</b> 9+ rat weight = you win.</li><li>Cards on your rats or kitchen <b>resolve</b> (Hot Chilli goes off).</li>
     <li><b>Draw 1</b> market card.</li>
-    <li><b>One choice:</b> play <b>any cards</b> (each rival kitchen can be <span style="color:${SIDE.rival[1]}">attacked</span> once per round) · or take the top rat · or draw another card · or take 1 Food.</li>
+    <li><b>One choice:</b> play <b>any cards</b> (each rival kitchen can be <span style="color:${SIDE.rival[1]}">attacked</span> once per round) · or take the top rat · or <b>go to market</b>: draw 1 card and take 1 Food.</li>
     <li><b>End:</b> a Territorial on you ends.</li></ol>
     <div class="small"><b>Free on your turn:</b> fire your armed inspection; feed rats (each once; an unfed Mega Fat goes back); bait a trap; Lookout.<br>
-    <b>Kitchen:</b> 6 places; 3 rats of one breed take 2. A <b>full</b> kitchen can't take in a rat (no taking, delivering or dumping one into it).<br><b>Triples</b> (3 of a breed): Rex can't be stolen or nerfed · Hairless: drawing another card, look at 3, keep 2 · Dumbo: 1 Food heals 1 star.<br><b>Market Day:</b> roll a die each round.</div></div>`;
+    <b>Kitchen:</b> 6 places; 3 rats of one breed take 2. A <b>full</b> kitchen can't take in a rat (no taking, delivering or dumping one into it).<br><b>Triples</b> (3 of a breed): Rex can't be stolen or nerfed · Hairless: at market, look at 3 cards, keep 2 · Dumbo: 1 Food heals 1 star.<br><b>Market Day:</b> roll a die each round.</div></div>`;
   const nests = c.nests ? `<div class="nests">${c.nests.map(nestBadge).join(c.nests.length > 1 ? '<span class="or">or</span>' : '')}</div>` : '';
   const stats = c.stats ? `<div class="stats">${stat('Weight', c.stats[0])}${stat('Heat', c.stats[1])}</div>` : '';
   return `<div class="card poker" style="--c:${col}"><div class="band">${label}</div><div class="title">${c.title}</div>${c.sub ? `<div class="sub">${c.sub}</div>` : ''}
@@ -203,7 +203,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <li><b>Breeds:</b> every rat is a <b>Rex</b> <i class="bsym">${BSVG.grill}</i> (curl), <b>Hairless</b> <i class="bsym">${BSVG.cold}</i> (bald) or <b>Dumbo</b> <i class="bsym">${BSVG.pantry}</i> (big ear). The Sewer Rat's breed is undiscovered <i class="bsym">${BSVG.none}</i>. Inspections check one breed.</li>
 <li><b>Rat deck:</b> face-down. Any rat leaving play is shuffled back into it, and anything on it is discarded.</li>
 <li><b>Closed stalls:</b> a shut-down stall's hand stays on the table as a face-down pile.</li>
-<li><b>Food</b> is a card in your hand, and each Food has a breed. Spent Food goes back to the Food pile. Food feeds rats and baits traps; it heals only with a Dumbo triple. It comes from rats' <b>Food</b> conditions, the All You Can Eat Market Day and the take-Food choice. If the Food pile is empty, there is no Food to take until some is spent.</li>
+<li><b>Food</b> is a card in your hand, and each Food has a breed. Spent Food goes back to the Food pile. Food feeds rats and baits traps; it heals only with a Dumbo triple. It comes from rats' <b>Food</b> conditions, the All You Can Eat Market Day and going to market. If the Food pile is empty, there is no Food to take until some is spent.</li>
 <li><b>Touch rule:</b> you can affect each rival's kitchen only once per turn.</li></ul>
 <h2>Your turn</h2>
 <ol><li><b>Rat King check:</b> 9+ rat weight now, you win.</li>
@@ -212,12 +212,11 @@ const RULES = `<section class="page rules"><div class="rcols">
 <li><b>Make one choice:</b>
  <ul><li><b>Play cards:</b> as many as you like. <b>Each rival kitchen can be attacked only once per round</b>, by anyone: mark it (a token, or leave the attack card face-up beside it) until the round ends. Firing an inspection, Poach, Stink Bomb and every other card aimed at a rival count as an attack.</li>
  <li><b>Take a rat:</b> the top rat of the rat deck goes into your kitchen. If it's a <b>Rat Trap</b>, the trap goes in instead.</li>
- <li><b>Draw</b> another market card.</li>
- <li><b>Take 1 Food</b> from the Food pile.</li></ul></li>
+ <li><b>Go to market:</b> draw 1 market card and take 1 Food from the Food pile.</li></ul></li>
 <li><b>End:</b> a Territorial on your kitchen ends; discard it.</li></ol>
 <p><b>Free at any point in your turn:</b> fire an inspection you armed last turn; feed rats (each rat once per turn); feed each <b>Mega Fat Rat</b> 1 Food (one you don't feed goes back into the rat deck when you end your turn); bait a Rat Trap with a rat or with Food; use a Lookout Rat; fill a Pouch Rat's pouch.</p>
 <p><b>Food conditions:</b> some rats show a Food condition. <b>On arrival:</b> when the rat comes into your kitchen (taken, delivered, dumped, poached, passed), if the condition holds, take the Food shown; it can trigger again only if the rat moves to another kitchen. <b>Each turn:</b> once on each of your turns, if the condition holds, take the Food shown. The Sewer Rat counts as every breed for Food conditions (not for inspections or triples).</p>
-<p><b>Triples:</b> while you hold 3 or more rats of one breed: <b>Rex</b> — your Rex rats can't be stolen or nerfed (Poach, Switcheroo, Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli); <b>Hairless</b> — when you choose to draw another card, look at the top 3 market cards, keep 2 and put 1 on the bottom; <b>Dumbo</b> — 1 Food heals 1 star (as part of playing cards, never above 5).</p>
+<p><b>Triples:</b> while you hold 3 or more rats of one breed: <b>Rex</b> — your Rex rats can't be stolen or nerfed (Poach, Switcheroo, Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli); <b>Hairless</b> — when you go to market, look at the top 3 market cards, keep 2 and put 1 on the bottom (and take your Food as usual); <b>Dumbo</b> — 1 Food heals 1 star (as part of playing cards, never above 5).</p>
 <p><b>Winning stars back:</b> <b>Last Resort</b>: eat one of your rats (it goes back into the rat deck) and regain stars equal to its weight. With a <b>Dumbo triple</b>, 1 Food also heals 1 star. Never above your starting <b>5 stars</b>.</p>
 <p><b>Reactions</b> are played free on someone else's turn: <b>Grease the Palm</b> cancels an inspection aimed at you; <b>Wok Block</b> cancels any other attack aimed at you.</p>
 <p><b>Kitchen size:</b> your kitchen has <b>6 places</b>; 3 rats of the same breed take only 2. A <b>full</b> kitchen can't take in a rat: you can't take one from the rat deck, and nobody can deliver or dump one into it (Special Delivery, Ratata Quente, Hot Ratato, Poach, Breeder). Pied Piper still passes rats, one in, one out; if a kitchen ends up over 6, its owner sends rats of their choice back into the rat deck.</p>

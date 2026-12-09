@@ -600,7 +600,7 @@ function legalActions(g, p) {
     const m = process.env.V5TURN || 'one', u = p._v5;
     const canDraw = !u.drew && (m === 'plus' || u.total === 0);
     if (canDraw && (g.bins.length || g.alley.length) && (process.env.V5MARKET || canGainRat(p))) push({ type: 'v5rat', label: process.env.V5MARKET ? 'Go to market: take a rat and draw a card' : 'Take a rat from the rat deck' });
-    if (canDraw && !process.env.V5MARKET) push({ type: 'v5card', label: 'Draw another card' });
+    if (canDraw && !process.env.V5MARKET) push({ type: 'v5card', label: process.env.MARKETFOOD ? 'Go to market: draw 1 market card and take 1 Food' : 'Draw another card' });
     if (canDraw && process.env.FOODOPT && !process.env.MKFOOD && !process.env.MARKETFOOD) push({ type: 'v5food', label: `Take ${process.env.FOODTAKE || 1} Food from the Food pile` });
     for (let i = acts.length - 1; i >= 0; i--) if (!v5ok(p, v5cat(p, acts[i]))) {
       // delivery/exterm: keep if either side of its targets is allowed
@@ -658,8 +658,9 @@ const FORAGEMAP = () => Object.fromEntries((process.env.FORAGEMAP || 'plain:mix,
 // lightest your kitchen was the lightest at the table before it arrived, ties count (1) · crowd you have the most rats at the table, ties count (1) ·
 // nerfed a rival's card is on one of your rats (1) · hit your kitchen has been attacked this round (1) · fight it wins a Scrap Fight for the challenger (1)
 const FORAGE_N = { pair: 1, twobreeds: 1, stars3: 1, pouchfull: 1, fewrats: 1, six: 1, four: 2, mix: 1, light: 1, triple: 1, five: 2, pairs: 2, fill: 2, low: 1, fewest: 1, empty: 1, big: 1, fight: 1 };
-function forageFood(g, q, why, n = 1, cond) {
+function forageFood(g, q, why, n = 1, cond, rid) {
   for (let k = 0; k < n; k++) q.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
+  if (g._evOn) (g._forageQ = g._forageQ || []).push({ p: q.id, ratId: rid || null, n });
   if (global.__v5) { global.__v5.forage = (global.__v5.forage || 0) + n; if (cond) global.__v5['fg_' + cond] = (global.__v5['fg_' + cond] || 0) + 1; }
   E.logAdd(g, `${q.name} takes ${n} Food (${why}).`);
 }
@@ -727,7 +728,7 @@ function forageCheck(g) {
       if (r._home === q.id) continue;
       r._home = q.id;
       const f = M[r.kind]; if (!f || f.rep) continue;
-      if (forageOk(g, q, r, f.c, true)) forageFood(g, q, `${r.name}: ${f.c}`, f.n || FORAGE_N[f.c] || 1, f.c);
+      if (forageOk(g, q, r, f.c, true)) forageFood(g, q, `${r.name}: ${f.c}`, f.n || FORAGE_N[f.c] || 1, f.c, r.id);
     }
   }
 }
@@ -735,7 +736,7 @@ function forageCheck(g) {
 function forageTurn(g, p) {
   if (!process.env.FORAGE) return;
   const M = FORAGEMAP();
-  for (const r of p.rats) { const f = M[r.kind]; if (f && f.rep && forageOk(g, p, r, f.c, false)) forageFood(g, p, `${r.name}: ${f.c}, this turn`, f.n || FORAGE_N[f.c] || 1, f.c + '*'); }
+  for (const r of p.rats) { const f = M[r.kind]; if (f && f.rep && forageOk(g, p, r, f.c, false)) forageFood(g, p, `${r.name}: ${f.c}, this turn`, f.n || FORAGE_N[f.c] || 1, f.c + '*', r.id); }
 }
 function kind3Check(g) {
   forageCheck(g);

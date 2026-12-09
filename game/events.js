@@ -56,10 +56,11 @@ function mark(g, info) {
   if (!g._snap) { g._snap = now; return; }
   const moves = diff(g._snap, now, g);
   g._snap = now;
-  if (!moves.length && (!info || info.k === 'sync')) return;
+  if (!moves.length && (!info || info.k === 'sync') && !(g._forageQ && g._forageQ.length)) return;
   g._ev = g._ev || [];
   g._evSeq = (g._evSeq || 0) + 1;
-  g._ev.push(Object.assign({ seq: g._evSeq, round: g._round || 0 }, info || {}, { moves }));
+  const forage = g._forageQ && g._forageQ.length ? g._forageQ.splice(0) : null;   // Food from rats' Food conditions, shown on the rat
+  g._ev.push(Object.assign({ seq: g._evSeq, round: g._round || 0 }, info || {}, { moves }, forage ? { forage } : {}));
   if (g._ev.length > 80) g._ev.splice(0, g._ev.length - 80);
 }
 

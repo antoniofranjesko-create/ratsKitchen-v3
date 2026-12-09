@@ -17,8 +17,8 @@ function rat({ x = 150, y = 120, s = 1, breed = 'grill', fat = 1, fur, eye = INK
   const hx = rx * 0.95 + 18, hy = by - 6;
   let g = '';
   // tail
-  g += `<path d="M${-rx + 4} ${by + 8} C ${-rx - 40} ${by + 20}, ${-rx - 50} ${by - 30}, ${-rx - 80} ${by - 14}" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/>`;
-  g += `<path d="M${-rx + 4} ${by + 8} C ${-rx - 40} ${by + 20}, ${-rx - 50} ${by - 30}, ${-rx - 80} ${by - 14}" fill="none" stroke="${skin}" stroke-width="4.5" stroke-linecap="round"/>`;
+  g += `<g class="tl"><path d="M${-rx + 4} ${by + 8} C ${-rx - 40} ${by + 20}, ${-rx - 50} ${by - 30}, ${-rx - 80} ${by - 14}" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/>`;
+  g += `<path d="M${-rx + 4} ${by + 8} C ${-rx - 40} ${by + 20}, ${-rx - 50} ${by - 30}, ${-rx - 80} ${by - 14}" fill="none" stroke="${skin}" stroke-width="4.5" stroke-linecap="round"/></g>`;
   // legs
   const lp = legs === 'run' ? [[-rx * .6, 10, -25], [-rx * .3, 10, 20], [rx * .4, 10, -20], [rx * .7, 10, 25]] : [[-rx * .55, 0, 0], [-rx * .25, 0, 0], [rx * .35, 0, 0], [rx * .62, 0, 0]];
   for (const [lx, , rot] of lp) g += `<g transform="translate(${lx} ${by + ry - 6}) rotate(${rot})"><rect x="-5" y="0" width="10" height="18" rx="5" fill="${skin}" ${sw}/></g>`;
@@ -34,11 +34,11 @@ function rat({ x = 150, y = 120, s = 1, breed = 'grill', fat = 1, fur, eye = INK
   g += `<path d="M${hx - 30} ${hy - 20} Q ${hx + 4} ${hy - 26} ${hx + 34} ${hy + 4} Q ${hx + 8} ${hy + 22} ${hx - 26} ${hy + 18} Z" fill="${body}" ${sw}/>`;
   g += `<circle cx="${hx + 34}" cy="${hy + 3}" r="5" fill="#e67f86" ${sw}/>`;
   // ears
-  if (breed === 'pantry') g += `<ellipse cx="${hx - 14}" cy="${hy + 2}" rx="17" ry="19" fill="${body}" ${sw}/><ellipse cx="${hx - 14}" cy="${hy + 3}" rx="10" ry="12" fill="${skin}"/>`;
-  else g += `<ellipse cx="${hx - 14}" cy="${hy - 22}" rx="10" ry="12" fill="${body}" ${sw}/><ellipse cx="${hx - 14}" cy="${hy - 22}" rx="5" ry="7" fill="${skin}"/>`;
+  if (breed === 'pantry') g += `<g class="er"><ellipse cx="${hx - 14}" cy="${hy + 2}" rx="17" ry="19" fill="${body}" ${sw}/><ellipse cx="${hx - 14}" cy="${hy + 3}" rx="10" ry="12" fill="${skin}"/></g>`;
+  else g += `<g class="er"><ellipse cx="${hx - 14}" cy="${hy - 22}" rx="10" ry="12" fill="${body}" ${sw}/><ellipse cx="${hx - 14}" cy="${hy - 22}" rx="5" ry="7" fill="${skin}"/></g>`;
   // eye + whiskers
-  g += `<circle cx="${hx + 8}" cy="${hy - 6}" r="4.2" fill="${eye}"/><circle cx="${hx + 9.5}" cy="${hy - 7.5}" r="1.3" fill="#fff"/>`;
-  g += `<path d="M${hx + 28} ${hy + 8} l 22 -4 M${hx + 28} ${hy + 10} l 22 4 M${hx + 26} ${hy + 12} l 18 10" stroke="${INK}" stroke-width="1.5" fill="none"/>`;
+  g += `<g class="ey"><circle cx="${hx + 8}" cy="${hy - 6}" r="4.2" fill="${eye}"/><circle cx="${hx + 9.5}" cy="${hy - 7.5}" r="1.3" fill="#fff"/></g>`;
+  g += `<path class="wk" d="M${hx + 28} ${hy + 8} l 22 -4 M${hx + 28} ${hy + 10} l 22 4 M${hx + 26} ${hy + 12} l 18 10" stroke="${INK}" stroke-width="1.5" fill="none"/>`;
   g += extra;
   return `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})">${g}</g>`;
 }
