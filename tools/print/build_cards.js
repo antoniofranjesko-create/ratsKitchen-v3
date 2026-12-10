@@ -1,5 +1,7 @@
 // Rat's Kitchen long mode (L1.5) — print-and-play card sheets.
 // Poker cards (63 x 88 mm) 9 per A4, mini cards (44 x 63 mm) 16 per A4, edge to edge with crop marks.
+// The print set uses 'rot': cards CW x CH (44 x 67 mm, 1 mm under a 45 x 68 mini Euro sleeve), turned sideways, 18 per A4.
+const CW = +(process.env.CARDW || 44), CH = +(process.env.CARDH || 67), XA = Math.max(0, CH - 63);   // XA: extra art height for taller cards   // card size in mm (mini Euro sleeve 45 x 68)
 // Art: drop an image named <key>.png / .jpg / .webp into tools/print/art/ (keys printed on each placeholder), then rerun.
 // Usage: node tools/print/build_cards.js   -> tools/print/out/cards.html + cards.pdf
 const fs = require('fs'), path = require('path');
@@ -50,7 +52,7 @@ add(4, { key: 'chilli', side: 'rival', title: 'Hot Chilli', icon: '🌶️', tex
 add(3, { key: 'territorial', side: 'rival', title: 'Territorial', icon: '🚧', text: 'Place on a rival\'s kitchen: it <b>can\'t receive rats</b> until the end of their next turn. They discard it then.' });
 add(3, { key: 'inherit', side: 'rival', title: 'Inheritance', icon: '📜', text: 'Place on a rival. If they\'re shut down, <b>take 2 of their cards</b> first.' });
 add(5, { key: 'boardup', side: 'you', title: 'Board Up', icon: '🔨', text: 'Your kitchen <b>can\'t be attacked</b> until your next turn.' });
-add(7, { key: 'lastresort', side: 'you', title: 'Last Resort', icon: '🍽️', text: 'A dish so good it wins customers back: <b>eat one of your rats</b> (it goes back into the rat deck) and <b>regain stars equal to its weight</b>, up to your starting 5. A weight-0 rat gives none.' });
+add(7, { key: 'lastresort', side: 'you', title: 'Last Resort', icon: '🍽️', text: 'A dish so good it wins customers back: <b>eat one of your rats</b> (it goes back into the rat deck) and <b>regain stars equal to its weight</b>, up to your starting stars. A weight-0 rat gives none.' });
 add(5, { key: 'backdoor', side: 'you', title: 'Back Door', icon: '🚪', text: 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then <b>take the top rat</b>. Not while a Territorial is on you.' });
 add(5, { key: 'cat', side: 'you', title: 'Cat', icon: '🐱', text: 'Place on one of your rats: it\'s <b>shielded</b> from the next card aimed at it.' });
 add(2, { key: 'deepclean', side: 'you', title: 'Deep Clean', icon: '🧽', text: 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial.' });
@@ -122,28 +124,28 @@ function poker(c) {
   const nests = c.nests ? `<div class="nests">${c.nests.map(nestBadge).join(c.nests.length > 1 ? '<span class="or">or</span>' : '')}</div>` : '';
   const stats = c.stats ? `<div class="stats">${stat('Weight', c.stats[0])}${stat('Heat', c.stats[1])}</div>` : '';
   return `<div class="card poker" style="--c:${col}"><div class="band">${label}</div><div class="title">${c.title}</div>${c.sub ? `<div class="sub">${c.sub}</div>` : ''}
-    ${artBox(c, c.nests || c.stats ? 15 : 19)}${nests}${stats}<div class="text">${c.text}</div><div class="foot">Rat's Kitchen · long mode</div></div>`;
+    ${artBox(c, (c.nests || c.stats ? 15 : 19) + XA)}${nests}${stats}<div class="text">${c.text}</div><div class="foot">Rat's Kitchen · long mode</div></div>`;
 }
 const stat = (l, v) => `<div class="stat"><div class="sv">${v}</div><div class="sl">${l}</div></div>`;
 function mini(c) {
   if (c.trap) return `<div class="card mini rat trap" style="--c:#2b2622"><div class="mband"><span>${c.title}</span><span>not a rat</span></div>
-      ${artBox({ key: 'trap', icon: '🪤' }, 22)}<div class="mtext big">${c.text}</div></div>`;
+      ${artBox({ key: 'trap', icon: '🪤' }, 22 + XA)}<div class="mtext big">${c.text}</div></div>`;
   if (c.rat) {
     const b = NEST[c.nest || 'none'];
     return `<div class="card mini rat" style="--c:#2b2622"><div class="mband"><span>${c.title}</span><i class="bsym">${b[0]}</i></div>
-      ${artBox({ key: c.key, icon: '🐀', breed: c.nest }, 16)}<div class="mnest"><i class="bsym">${b[0]}</i>${b[1]}</div>
+      ${artBox({ key: c.key, icon: '🐀', breed: c.nest }, 16 + XA)}<div class="mnest"><i class="bsym">${b[0]}</i>${b[1]}</div>
       <div class="stats m">${stat('Weight', c.w)}${stat('Heat', c.h)}${stat('Teeth', c.teeth)}</div><div class="mtext">${c.text}</div></div>`;
   }
   const [label, col] = SIDE[c.side];
   const body = c.food ? 'Spend on a <b>Feed</b> ability, the Mega Fat\'s meal, the Giant\'s arrival or the Alpha\'s guard; or <b>bait a Rat Trap</b> (lures this breed). Heals only with a Dumbo triple.'
     : 'The first time you hold <b>3 rats of one breed</b>, hand this in and take 1 Food. Once per game.';
   const fb = c.food && c.nest ? `<div class="mnest"><i class="bsym">${NEST[c.nest][0]}</i>${NEST[c.nest][1]}</div>` : '';
-  return `<div class="card mini" style="--c:${col}"><div class="mband"><span>${c.title}</span><span>${c.food && c.nest ? `<i class="bsym">${NEST[c.nest][0]}</i>` : label}</span></div>${artBox(c, fb ? 20 : 24)}${fb}<div class="mtext big">${body}</div></div>`;
+  return `<div class="card mini" style="--c:${col}"><div class="mband"><span>${c.title}</span><span>${c.food && c.nest ? `<i class="bsym">${NEST[c.nest][0]}</i>` : label}</span></div>${artBox(c, (fb ? 20 : 24) + XA)}${fb}<div class="mtext big">${body}</div></div>`;
 }
 function sheets(cards, kind) {
-  // 'rot': mini cards (44 x 63 mm) turned sideways, 3 x 6 = 18 per A4
+  // 'rot': cards CW x CH turned sideways, 3 x 6 = 18 per A4
   const ROT = kind === 'rot';
-  const cols = kind === 'poker' || ROT ? 3 : 4, rows = kind === 'poker' ? 3 : ROT ? 6 : 4, W = kind === 'poker' ? 63 : ROT ? 63 : 44, H = kind === 'poker' ? 88 : ROT ? 44 : 63;
+  const cols = kind === 'poker' || ROT ? 3 : 4, rows = kind === 'poker' ? 3 : ROT ? 6 : 4, W = kind === 'poker' ? 63 : ROT ? CH : 44, H = kind === 'poker' ? 88 : ROT ? CW : 63;
   const per = cols * rows, gw = cols * W, gh = rows * H, ml = (210 - gw) / 2, mt = (297 - gh) / 2, out = [];
   for (let s = 0; s < cards.length; s += per) {
     const chunk = cards.slice(s, s + per), cells = chunk.map(c => { const h = (kind === 'poker' || !(c.rat || c.food || c.token)) ? poker(c) : mini(c); return ROT ? `<div class="rot">${h}</div>` : h; }).join('');
@@ -151,7 +153,7 @@ function sheets(cards, kind) {
     for (let i = 0; i <= cols; i++) { const x = ml + i * W; marks += `<i class="v" style="left:${x}mm;top:${mt - 6}mm"></i><i class="v" style="left:${x}mm;top:${mt + gh + 1}mm"></i>`; }
     for (let j = 0; j <= rows; j++) { const y = mt + j * H; marks += `<i class="h" style="top:${y}mm;left:${ml - 6}mm"></i><i class="h" style="top:${y}mm;left:${ml + gw + 1}mm"></i>`; }
     out.push(`<section class="page">${marks}<div class="grid ${ROT ? 'mini' : kind}" style="left:${ml}mm;top:${mt}mm;grid-template-columns:repeat(${cols},${W}mm);grid-auto-rows:${H}mm">${cells}</div>
-      <div class="pnote">${kind === 'poker' ? 'Poker 63 × 88 mm' : 'All cards 44 × 63 mm' + (ROT ? ', printed sideways' : '')} · sheet ${s / per + 1} of ${Math.ceil(cards.length / per)} · print at 100% (no scaling)</div></section>`);
+      <div class="pnote">${kind === 'poker' ? 'Poker 63 × 88 mm' : (ROT ? `All cards ${CW} × ${CH} mm (mini Euro sleeves 45 × 68), printed sideways` : 'All cards 44 × 63 mm')} · sheet ${s / per + 1} of ${Math.ceil(cards.length / per)} · print at 100% (no scaling)</div></section>`);
   }
   return out;
 }
@@ -175,7 +177,7 @@ i.v{position:absolute;width:0;height:5mm;border-left:.2mm solid #000}i.h{positio
 .mband span:last-child{font-family:'Noto Color Emoji',Poppins;font-size:7pt}.mini .art{margin:1.2mm 0 .8mm}.mnest{font:600 9pt Poppins,sans-serif;color:#1d1b19;margin-bottom:.8mm}
 .stats.m .sv{font-size:12pt}.stats.m .sl{font-size:5.6pt}.mtext{font-size:8pt;line-height:1.18}.mtext.big{font-size:8.4pt}
 .rules{padding:12mm 13mm}.rcols{columns:2;column-gap:7mm;font-size:8.1pt;line-height:1.3}.rcols h1{column-span:all;font:600 16pt Poppins,sans-serif;margin:0 0 2mm}.rcols h2{font:600 10.2pt Poppins,sans-serif;margin:2.4mm 0 .8mm;color:#b8322a;break-after:avoid}.rcols p,.rcols li{margin:0 0 1.2mm}.rcols ol,.rcols ul{margin:0 0 1.5mm;padding-left:4.5mm}.rcols ul ul{margin-top:.8mm}.tag{text-align:center;margin-top:3mm!important}
-.rot{position:relative;width:63mm;height:44mm;overflow:hidden}.rot>.card{position:absolute;width:44mm;height:63mm;left:9.5mm;top:-9.5mm;transform:rotate(-90deg)}
+.rot{position:relative;width:${CH}mm;height:${CW}mm;overflow:hidden}.rot>.card{position:absolute;width:${CW}mm;height:${CH}mm;left:${(CH - CW) / 2}mm;top:${(CW - CH) / 2}mm;transform:rotate(-90deg)}
 .grid.mini .poker{padding:0 2.2mm 1.4mm}.grid.mini .band{margin:0 -2.2mm;font-size:5.6pt;padding:.8mm 2.2mm;letter-spacing:.05em}
 .grid.mini .title{font-size:9pt;margin-top:.8mm}.grid.mini .sub{font-size:5.6pt}.grid.mini .art{margin:1mm 0 .8mm}.grid.mini .emo{font-size:14pt}
 .grid.mini .text{font-size:7.8pt;line-height:1.16}.grid.mini .nests{margin-bottom:.7mm;gap:.6mm}.grid.mini .nest{font-size:6.6pt;padding:.2mm 1.2mm .2mm .6mm}.grid.mini .nest .bsym{width:4mm;height:4mm}.grid.mini .or{font-size:5pt}
