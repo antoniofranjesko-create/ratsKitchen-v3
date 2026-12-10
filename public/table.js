@@ -200,6 +200,7 @@ function seatHTML(p) {
   const cls = ['seat'];
   if (p.id === S.active && !S.over) cls.push('active');
   if (!p.alive) cls.push('dead');
+  $('game').classList.toggle('spot', !!S.active && !S.over); $('game').classList.toggle('theirs', !!S.active && S.active !== YOU && !S.over);
   if (MODE && MODE.kind === 'target') cls.push(MODE.act.targets.includes(p.id) ? 'target' : 'dim');
   const flags = [];
   if ((p.kitchenCards || []).some(k => k.key === 'hit')) flags.push('<span class="flag hit" title="Attacked this round">Attacked</span>');
@@ -298,7 +299,9 @@ function renderHand() {
     if (HOVER) {
       const base = el.style.transform;
       el.onmouseenter = () => { el.style.transform = `translate(${x}px,${y - 22}px) rotate(0deg) scale(1.12)`; el.style.zIndex = 200; peek(cardHTML(hand[i], 'lg'), el); };
-      el.onmouseleave = () => { el.style.transform = base; el.style.zIndex = i + 1; unpeek(); };
+      if (!REDUCED) el.onmousemove = ev => { const r = el.getBoundingClientRect(), dx = (ev.clientX - r.left) / r.width - .5, dy = (ev.clientY - r.top) / r.height - .5;
+        el.style.rotate = `${-dy} ${dx} 0 ${Math.round(Math.hypot(dx, dy) * 26)}deg`; el.style.setProperty('--gx', (dx + .5) * 100 + '%'); el.style.setProperty('--gy', (dy + .5) * 100 + '%'); el.classList.add('tilt'); };
+      el.onmouseleave = () => { el.style.transform = base; el.style.zIndex = i + 1; el.style.rotate = ''; el.classList.remove('tilt'); unpeek(); };
     }
   });
 }
@@ -354,6 +357,30 @@ function drawMute() {
 }
 // a red INSPECTED-style stamp over a stall, a shake, and stars flying off
 drawMute();
+// the inspector's magnifying glass passes over a stall
+async function sweep(r, D) {
+  if (REDUCED) return;
+  const g = document.createElement('div'); g.className = 'magnifier'; $('fx').appendChild(g);
+  g.innerHTML = '<svg viewBox="0 0 64 64" width="56" height="56"><circle cx="26" cy="26" r="17" fill="rgba(200,230,255,.35)" stroke="#2a1d14" stroke-width="5"/><circle cx="20" cy="20" r="5" fill="#fff" opacity=".7"/><path d="M38 38 L58 58" stroke="#2a1d14" stroke-width="9" stroke-linecap="round"/><path d="M38 38 L58 58" stroke="#8a5a32" stroke-width="5" stroke-linecap="round"/></svg>';
+  const y = r.top + r.height * .25, a = g.animate([
+    { transform: `translate(${r.left - 20}px,${y + 10}px) rotate(-12deg)`, opacity: 0 },
+    { transform: `translate(${r.left + r.width * .2}px,${y - 6}px) rotate(-4deg)`, opacity: 1, offset: .2 },
+    { transform: `translate(${r.left + r.width * .55}px,${y + 12}px) rotate(6deg)`, offset: .6 },
+    { transform: `translate(${r.left + r.width - 30}px,${y - 4}px) rotate(12deg)`, opacity: 1, offset: .9 },
+    { transform: `translate(${r.left + r.width}px,${y}px) rotate(14deg)`, opacity: 0 }], { duration: D(650), easing: 'ease-in-out', fill: 'forwards' });
+  await a.finished; g.remove();
+}
+// confetti for the winner
+function confetti(n = 70) {
+  if (REDUCED) return;
+  const cols = ['#f0a43a', '#e0503c', '#6fb3d9', '#8fc46a', '#f3e0b5'];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('i'); c.className = 'confetti'; c.style.background = cols[i % cols.length]; $('fx').appendChild(c);
+    const x0 = innerWidth / 2 + (Math.random() - .5) * 120, x1 = x0 + (Math.random() - .5) * innerWidth * .9, y1 = innerHeight * (.55 + Math.random() * .45);
+    c.animate([{ transform: `translate(${x0}px,${innerHeight * .3}px) rotate(0)`, opacity: 1 }, { transform: `translate(${(x0 + x1) / 2}px,${innerHeight * .05 + Math.random() * 80}px) rotate(${Math.random() * 360}deg)`, offset: .3 },
+      { transform: `translate(${x1}px,${y1}px) rotate(${Math.random() * 900}deg)`, opacity: 0 }], { duration: 1800 + Math.random() * 1200, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' }).finished.then(() => c.remove());
+  }
+}
 function stampAt(r, text) {
   if (REDUCED) return;
   const s = document.createElement('div'); s.className = 'stamp'; s.textContent = text;
@@ -668,7 +695,8 @@ function showWinner() {
   const w = P(S.winner);
   if (!WON_SOUNDED) { WON_SOUNDED = true; SFX.play(w && w.id === YOU ? 'fanfare' : 'knock'); }
   const how = w ? (w.weight >= S.threshold ? `Rat King with ${w.weight} weight` : 'Last stall standing') : 'Nobody is left standing';
-  showOverlay(`<div class="sheet winner">${w ? awning(colOf(w.id)) : ''}<p>The alley has a new king</p><h2>${esc(w ? (w.id === YOU ? 'You win' : w.name) : 'No winner')}</h2><p>${how}</p>
+  const king = w && w.weight >= S.threshold; if (w) setTimeout(() => confetti(king ? 90 : 60), 250);
+  showOverlay(`<div class="sheet winner">${w ? awning(colOf(w.id)) : ''}${king ? '<div class="crown" aria-hidden="true">👑</div>' : ''}<p>The alley has a new king</p><h2>${esc(w ? (w.id === YOU ? 'You win' : w.name) : 'No winner')}</h2><p>${how}</p>
     <div class="menu"><button class="btn primary" id="wAgain">Play again</button><button class="btn" id="wExit">Leave table</button></div></div>`, ov => {
     ov.onclick = null;
     $('wAgain').onclick = () => { WON_SOUNDED = false; closeOverlay(); socket.emit('restart'); };
@@ -879,6 +907,7 @@ async function animateEvent(e, backlog) {
       await fly(n, centreStage(), at, D(300));
       await fly(n, at, rectOf('discard'), D(300));
     } else {
+      if (m.from === 'deck' && m.to === 'h:' + YOU && !REDUCED) n.animate([{ rotate: 'y 90deg' }, { rotate: 'y 0deg' }], { duration: D(460), easing: 'ease-out' });
       await fly(n, from, rectOf(m.to), D(m.from === 'food' || m.to === 'food' ? 380 : 460), { lift: m.from.startsWith('h:') && m.to.startsWith('h:') });
     }
     n.remove();
@@ -910,12 +939,12 @@ async function animateEvent(e, backlog) {
     if (!seat) continue;
     if (m.t === 'stars') {
       floatAt(seat.getBoundingClientRect(), (m.d > 0 ? '+' : '−') + Math.abs(m.d) + ' ★', m.d > 0 ? 'plus' : 'minus');
-      if (m.d < 0) { const rr = seat.getBoundingClientRect(); stampAt(rr, Math.abs(m.d) >= 2 ? 'INSPECTED' : 'FINED'); starBurst(rr, Math.abs(m.d)); quake(); SFX.play('thud'); setTimeout(() => SFX.play('clink'), 160); }
+      if (m.d < 0) { const rr = seat.getBoundingClientRect(); await sweep(rr, D); stampAt(rr, Math.abs(m.d) >= 2 ? 'INSPECTED' : 'FINED'); starBurst(rr, Math.abs(m.d)); quake(); SFX.play('thud'); setTimeout(() => SFX.play('clink'), 160); }
       else SFX.play('sparkle');
       const lampsEl = seat.querySelector('.lamps');
       if (lampsEl) { const on = [...lampsEl.children].filter(i => !i.classList.contains('out')); if (m.d < 0) on.slice(m.d).forEach(i => i.classList.add('out')); }
       if (m.d < 0 && seat.classList.contains('seat')) { seat.classList.remove('shake'); void seat.offsetWidth; seat.classList.add('shake'); }
-    } else { SFX.play('knock'); stampAt(seat.getBoundingClientRect(), 'SHUT DOWN'); seat.classList.add('dead'); banner(`${whose(m.pid)} stall is shut down`, D(2600)); }
+    } else { SFX.play('knock'); stampAt(seat.getBoundingClientRect(), 'SHUT DOWN'); seat.classList.add('dead'); if (!REDUCED) { seat.classList.remove('shutting'); void seat.offsetWidth; seat.classList.add('shutting'); setTimeout(() => SFX.play('thud'), 380); } banner(`${whose(m.pid)} stall is shut down`, D(2600)); }
   }
   if (e.moves.some(m => m.t === 'stars' || m.t === 'out')) await sleep(D(700));
   else if (txt) await sleep(D(250));
