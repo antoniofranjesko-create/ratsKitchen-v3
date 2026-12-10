@@ -1260,6 +1260,10 @@ function apply0(g, p, act, targetId, ratId) {
 }
 
 function endTurn(g) {
+  { // FOODCAP (10 Dec test): at the end of your turn, Food above the cap goes back to the Food pile
+    const p0 = g.players[g.active], cap = +(process.env.FOODCAP || 0);
+    if (cap && p0) { let n = p0.hand.filter(c => c.card === 'food').length - cap; while (n-- > 0) { const k = p0.hand.findIndex(c => c.card === 'food'); p0.hand.splice(k, 1); if (global.__v5) global.__v5.capped = (global.__v5.capped || 0) + 1; } }
+  }
   const p = g.players[g.active];
   // MEGAHUNGER=choose: a Mega Fat not fed this turn goes back into the rat deck
   if (process.env.MEGAHUNGER === 'choose' && p.alive) for (const r of p.rats.filter(x => x.kind === 'megafat' && !(p._megaFed || {})[x.id])) {
