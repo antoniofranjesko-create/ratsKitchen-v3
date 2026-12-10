@@ -657,7 +657,8 @@ const FORAGEMAP = () => Object.fromEntries((process.env.FORAGEMAP || 'plain:mix,
 // fewest owner has the fewest stars at the table, ties count (1) · empty it is the kitchen's only rat (1) · big a Mega Fat or Giant is already there (1) ·
 // lightest your kitchen was the lightest at the table before it arrived, ties count (1) · crowd you have the most rats at the table, ties count (1) ·
 // nerfed a rival's card is on one of your rats (1) · hit your kitchen has been attacked this round (1) · fight it wins a Scrap Fight for the challenger (1)
-const FORAGE_N = { pair: 1, twobreeds: 1, stars3: 1, pouchfull: 1, fewrats: 1, six: 1, four: 2, mix: 1, light: 1, triple: 1, five: 2, pairs: 2, fill: 2, low: 1, fewest: 1, empty: 1, big: 1, fight: 1 };
+const FORAGE_EVENT = { tuck: 1, hurt: 1, fight: 1 };   // conditions that are events, not states
+const FORAGE_N = { tuck: 1, hurt: 1, pair: 1, twobreeds: 1, stars3: 1, pouchfull: 1, fewrats: 1, six: 1, four: 2, mix: 1, light: 1, triple: 1, five: 2, pairs: 2, fill: 2, low: 1, fewest: 1, empty: 1, big: 1, fight: 1 };
 function forageFood(g, q, why, n = 1, cond, rid) {
   for (let k = 0; k < n; k++) q.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
   if (g._evOn) (g._forageQ = g._forageQ || []).push({ p: q.id, ratId: rid || null, n });
@@ -698,7 +699,7 @@ function forageOk(g, q, r, c, arriving) {
   return !!(f && f());
 }
 // card text for a rat's Food condition (shown online and printed)
-const FORAGE_TXT = { pair: 'you have 2 of its breed', twobreeds: 'your kitchen has 2 or more breeds', stars3: 'you are on 3 stars or fewer', pouchfull: 'a rat is in its pouch', fewrats: 'you have 3 rats or fewer', mix: 'your kitchen has all 3 breeds', light: 'your kitchen weighs under 4', empty: 'it is your only rat', hit: 'your kitchen has been attacked this round',
+const FORAGE_TXT = { tuck: 'a rat goes into its pouch', hurt: 'you lose stars', pair: 'you have 2 of its breed', twobreeds: 'your kitchen has 2 or more breeds', stars3: 'you are on 3 stars or fewer', pouchfull: 'a rat is in its pouch', fewrats: 'you have 3 rats or fewer', mix: 'your kitchen has all 3 breeds', light: 'your kitchen weighs under 4', empty: 'it is your only rat', hit: 'your kitchen has been attacked this round',
   triple: 'you have 3 of its breed', four: 'you have 4 or more of its breed', six: 'you have 6 rats in your kitchen', low: 'you are on 2 stars or fewer',
   pairs: 'you have 2 of every breed', fill: 'it takes your kitchen\'s last place', big: 'a Mega Fat or Giant is already there', fewest: 'you have the fewest stars at the table',
   lightest: 'your kitchen is the lightest at the table', crowd: 'you have the most rats at the table', nerfed: 'a rival\'s card is on one of your rats' };
@@ -706,16 +707,16 @@ function forageText(kind) {
   if (!process.env.FORAGE) return '';
   const f = FORAGEMAP()[kind]; let t = '';
   if (f && FORAGE_TXT[f.c]) { const n = f.n || FORAGE_N[f.c] || 1;
-    t = f.rep ? `Food: once on each of your turns, if ${FORAGE_TXT[f.c]}, take ${n} Food.` : `Food: when it comes into your kitchen, if ${FORAGE_TXT[f.c]}, take ${n} Food.`; }
+    t = FORAGE_EVENT[f.c] ? `Food: when ${FORAGE_TXT[f.c]}, take ${n} Food.` : f.rep ? `Food: once on each of your turns, if ${FORAGE_TXT[f.c]}, take ${n} Food.` : `Food: when it comes into your kitchen, if ${FORAGE_TXT[f.c]}, take ${n} Food.`; }
   if (kind === 'sewer' && process.env.SEWERWILD) t = (t ? t + ' ' : '') + 'Counts as every breed for Food conditions.';
   return t;
 }
-const FORAGE_SHORT = { pair: '2 of its breed', twobreeds: '2 or more breeds', stars3: 'you on 3 stars or fewer', pouchfull: 'a rat in its pouch', fewrats: '3 rats or fewer', mix: 'all 3 breeds', light: 'kitchen under 4', empty: 'your only rat', hit: 'your kitchen attacked this round', triple: '3 of its breed',
+const FORAGE_SHORT = { tuck: 'a rat goes into its pouch', hurt: 'you lose stars', pair: '2 of its breed', twobreeds: '2 or more breeds', stars3: 'you on 3 stars or fewer', pouchfull: 'a rat in its pouch', fewrats: '3 rats or fewer', mix: 'all 3 breeds', light: 'kitchen under 4', empty: 'your only rat', hit: 'your kitchen attacked this round', triple: '3 of its breed',
   four: '4+ of its breed', six: '6 rats in your kitchen', low: 'you on 2 stars or fewer', pairs: '2 of every breed', fill: 'it fills your kitchen', big: 'a Mega Fat or Giant there' };
 function forageShort(kind) {   // compact form for printed cards
   if (!process.env.FORAGE) return '';
   const f = FORAGEMAP()[kind]; let t = '';
-  if (f && FORAGE_SHORT[f.c]) t = `<b>Food ${f.rep ? 'each turn' : 'on arrival'}:</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food`;
+  if (f && FORAGE_SHORT[f.c]) t = FORAGE_EVENT[f.c] ? `<b>Food when</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food` : `<b>Food ${f.rep ? 'each turn' : 'on arrival'}:</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food`;
   if (kind === 'sewer' && process.env.SEWERWILD) t = (t ? t + '<br>' : '') + '<b>Food:</b> counts as every breed.';
   return t;
 }
@@ -724,6 +725,9 @@ function forageCheck(g) {
   const M = FORAGEMAP();
   for (const q of g.players) {
     if (!q.alive) continue;
+    // 'hurt': each such rat gives Food when its owner loses stars (once per loss)
+    if (q._starsSeen != null && q.stars < q._starsSeen) for (const r of q.rats) { const f = M[r.kind]; if (f && f.c === 'hurt') forageFood(g, q, `${r.name}: you lost ${q._starsSeen - q.stars === 1 ? 'a star' : 'stars'}`, f.n || 1, 'hurt', r.id); }
+    q._starsSeen = q.stars;
     for (const r of q.rats) {
       if (r._home === q.id) continue;
       r._home = q.id;
@@ -1210,6 +1214,7 @@ function apply0(g, p, act, targetId, ratId) {
       if (!mama || !r) break;
       p.rats = p.rats.filter(x => x !== r); mama._pouch = r;
       E.logAdd(g, `${p.name} tucks a ${r.name} into the Pouch Rat's pouch.`);
+      { const f = process.env.FORAGE && FORAGEMAP()[mama.kind]; if (f && f.c === 'tuck') forageFood(g, p, `${mama.name}: a rat goes into its pouch`, f.n || 1, 'tuck', mama.id); }
       if (global.__v5) global.__v5.pouches = (global.__v5.pouches || 0) + 1;
       break;
     }

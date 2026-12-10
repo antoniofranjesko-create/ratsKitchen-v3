@@ -1,5 +1,7 @@
 // ── LONG MODE (branch long-mode): this server runs long mode v1 by default ──
 // Any of these can still be overridden with an environment variable.
+// L3.2 (10 Dec): Food conditions can't be farmed: only Grub (kitchen under 4) and Lookout (only rat) give Food each turn, and both
+// switch off as the kitchen grows; Street (all 3 breeds) gives it on arrival, Pouch when a rat goes into its pouch, Scavenger when you lose stars.
 // L3.1 (9 Dec): five rats give Food once on each of your turns (Street all 3 breeds, Lookout only rat, Grub kitchen under 4,
 // Scavenger 3 stars or fewer, Pouch a rat in its pouch); "go to market" = draw 1 market card + take 1 Food (replaces the
 // separate draw and take-Food choices).
@@ -12,7 +14,7 @@
 const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '9',
   FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '1', KCAP: '6', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:7,grease:5,wok:5,hotratato:6,delivery:8', MEGAFAT: '3', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
   MEGAHUNGER: 'choose', FOODTYPES: '1', TRAPFOOD: '1', GIANT: '1', NOFOODHEAL: '1',
-  FORAGE: '1', FORAGEMAP: 'plain:mix:1:r,lookout:empty:1:r,grub:light:1:r,scav:stars3:1:r,pouch:pouchfull:1:r,runner:triple,fat:four:2,alpha:six', MARKETFOOD: '1', SEWERWILD: '1',
+  FORAGE: '1', FORAGEMAP: 'plain:mix,lookout:empty:1:r,grub:light:1:r,scav:hurt,pouch:tuck,runner:triple,fat:four:2,alpha:six', MARKETFOOD: '1', SEWERWILD: '1',
   MDFOOD: '1', MDDIE: '1', TRIB: 'red:c,blue:a,green:b', TRIBA3: '1' };
 // Restore point: the L2.8 rules from before the Food update. Set RK_PRESET=L2.8 (e.g. on Render) to play them again;
 // the code as it was is commit 6febb52 on long-mode.
@@ -490,7 +492,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L3.1';
+const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L3.2';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {
