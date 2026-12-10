@@ -62,16 +62,16 @@ const CARDS = {
   eartag:      { name: 'Ear Tag',         cls: 'attack', desc: 'Clip onto a rival\'s rat. It stays with the rat wherever it goes. On Pest Control, the rat goes back into the rat deck.' },
   deepclean:   { name: 'Deep Clean',      cls: 'buff', desc: 'Discard every card rivals have put on your rats and kitchen (Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial).' },
   backdoor:    { name: 'Back Door',       cls: 'buff', desc: 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then take the top rat.' },
-  cat:         { name: 'Cat',             cls: 'buff', desc: 'Play on one of your rats (not Fat) to shield it — blocks the next single attack on that rat.' },
+  cat:         { name: 'Cat',             cls: 'buff', desc: 'Play on one of your rats to shield it — blocks the next single attack on that rat.' },
   lastresort:  { name: 'Last Resort',     cls: 'buff', desc: 'A dish so good it wins customers back: eat one of your rats (it goes back into the rat deck) and regain stars equal to its weight, up to your starting stars. A weight-0 rat gives none.' },
-  delivery:    { name: 'Special Delivery',cls: 'engine', desc: 'Take any rat from the alley and put it in ANY kitchen — yours, or a rival\'s.' },
+  delivery:    { name: 'Special Delivery',cls: 'engine', desc: 'Put the top rat of the rat deck into ANY kitchen — yours, or a rival\'s.' },
   pelican:     { name: 'Pelican Delivery',cls: 'engine', desc: 'Place in YOUR kitchen. At the start of your next turn the pelican drops a rat from the alley into it — a delayed Special Delivery.' },
   recycle:     { name: 'Recycle Day',     cls: 'engine', desc: 'Take any one of the last 3 discarded action cards back into your hand.' },
   rattrap:     { name: 'Rat Trap',        cls: 'engine', desc: 'Place on a rival kitchen. The next rat to enter it is caught — and YOU take it into your kitchen. Springs once; expires at your next turn if nothing walks in.' },
   exterm:      { name: 'Exterminator',    cls: 'engine', desc: 'Remove any one rat — yours or a rival-s — to the bins. Cool your own heat, or set a rival back.' },
   inherit:     { name: 'Inheritance',     cls: 'engine', desc: 'Place on a rival. If THAT rival is later shut down, you take 2 of their cards at random.' },
-  wd_snap:     { name: 'Snap Inspection',  cls: 'drawn', desc: 'WHEN DRAWN, reveal at once — it fires on YOU. Has one fixed colour: you lose 1 star per rat you hold of that colour. Hold none of it and the inspector walks past. Cannot be held or played.' },
-  wd_snap2:    { name: 'Snap Inspection',  sub: 'Two Colour', cls: 'drawn', desc: 'WHEN DRAWN, reveal at once — it fires on YOU. Has two fixed colours: you lose 1 star per rat you hold of EITHER. Harder to dodge than the one-colour version. Cannot be held or played.' },
+  wd_snap:     { name: 'Snap Inspection',  cls: 'drawn', desc: 'WHEN DRAWN, reveal at once — it fires on YOU. If you have any rat of its breed, lose 1 star. Cannot be held or played.' },
+  wd_snap2:    { name: 'Snap Inspection',  sub: 'Two Colour', cls: 'drawn', desc: 'WHEN DRAWN, reveal at once — it fires on YOU. If you have any rat of its breed, lose 1 star. Cannot be held or played.' },
   wd_mole:     { name: 'Snap Inspection',  sub: 'Naked Mole Rat', cls: 'drawn', desc: 'WHEN DRAWN, reveal at once — it fires on YOU. The mole is blind to colour: a flat -1 star, no matter what you hold. Cannot be held or played.' },
   desperate:   { name: 'Dodgy Inspector', cls: 'engine', desc: 'He docks your rating — lose 1 star — but he is on the take, and looks the other way while you help yourself to any rat from the alley.' },
   fight:       { name: 'Scrap Fight',     cls: 'attack', desc: 'Challenge a rival. Both secretly pick one of their rats and reveal: longer Teeth wins. The winner-s rat goes to the bins; the loser loses 1 star.' },
@@ -555,17 +555,17 @@ function ratToBins(g, p, rat) {
 }
 
 // ── inspections ──────────────────────────────────────────────────────────────
-function fireMole(g, owner, t) {
+function fireMole(g, owner, t, label) {
   if (tryWok(g, t)) { logAdd(g, `${t.name} wok-blocks the inspection.`); return; }
+  logAdd(g, label ? `${label} inspects ${t.name}: -1 star.` : `Naked Mole Rat inspects ${t.name}: -1 star.`);
   damage(g, t, 1);
-  logAdd(g, `Naked Mole Rat inspects ${t.name}: -1 star.`);
   tollPay(g, owner, t);
 }
 function fireScheduled(g, owner, t, cols) {
   if (tryWok(g, t)) { logAdd(g, `${t.name} wok-blocks the inspection.`); return; }
   const d = heatOf(t, cols);
+  logAdd(g, d > 0 ? `Scheduled inspection hits ${t.name} for ${d} (${cols.join('/')}).` : `Scheduled inspection finds no ${cols.join('/')} heat at ${t.name}.`);
   damage(g, t, d);
-  logAdd(g, `Scheduled inspection hits ${t.name} for ${d} (${cols.join('/')}).`);
   tollPay(g, owner, t);
 }
 // Toll Rat: a RIVAL who inspects you gives you a card (not a Snap you draw yourself)
@@ -590,7 +590,7 @@ function tryCat(g, t, rat) {
 
 function damage(g, t, d, src) {
   if (d <= 0) return;
-  t.stars -= d;
+  t.stars = Math.max(0, t.stars - d);
   if (t.stars <= 0) eliminate(g, t);
 }
 function eliminate(g, t) {
@@ -615,6 +615,7 @@ function eliminate(g, t) {
     }
   }
   t.alive = false;
+  if (g._roundSeen && !g._roundSeen[t.id] && (g._roundCounter || 0) > 0) g._roundCounter--;   // their turn this round won't come
   for (const r of t.rats) g.bins.push({ id: r.id, rat: r });   // rats to rat-bin
   for (const r of (t.traps || [])) g.bins.push({ id: r.id, rat: r }); t.traps = [];
   t.rats = [];

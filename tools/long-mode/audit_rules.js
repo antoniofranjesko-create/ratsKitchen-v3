@@ -15,7 +15,9 @@ const mk=(n=4)=>{ const g=mk0(n); g.marketDeck=g.marketDeck.filter(m=>m.event===
   ok('rat deck 42 (39 rats + 3 traps)', rats.length===42 && rats.filter(r=>r.kind==='trap').length===3, 'got '+rats.length);
   ok('Giant x1, Mega Fat x3', rats.filter(r=>r.kind==='giant').length===1 && rats.filter(r=>r.kind==='megafat').length===3);
   ok('start: 7 market cards, no Food', g.players.every(p=>p.hand.length===7 && !p.hand.some(c=>c.card==='food') && !(p.food>0)), g.players.map(p=>p.hand.length).join(','));
-  ok('5 stars each, Rat King 9', g.players.every(p=>p.stars===5) && E.THRESHOLD===9, 'RK '+E.THRESHOLD);
+  { const st=P=>E.newGame(Array.from({length:P},(_,i)=>({id:'s'+i,name:'S'+i,bot:true}))).players.map(p=>p.stars);
+    const s3=st(3),s4=st(4),s5=st(5),s6=st(6),s8=st(8);
+    ok('stars 6/6/5/4 (3/4/5/6 players; 7–8 use 4), Rat King 8', s3.every(x=>x===6)&&s4.every(x=>x===6)&&s5.every(x=>x===5)&&s6.every(x=>x===4)&&s8.every(x=>x===4)&&E.THRESHOLD===8, [s3[0],s4[0],s5[0],s6[0],s8[0]].join('/')+' RK '+E.THRESHOLD); }
   const md=g.marketDeck.map(m=>m.event).sort(); ok('Market Day faces: 6 incl. All You Can Eat and Day Off', md.length===6 && md.includes('food1') && md.includes('day_off'), md.join(','));
 }
 // --- Food conditions
@@ -56,13 +58,19 @@ ok('Sewer wild NOT used for triple bonuses', (()=>{const g=mk(3),p=g.players[0];
 // --- Last Resort
 { const g=mk(3),p=g.players[0]; g.active=0;A.startTurn(g); p.stars=2; p.rats=[R('megafat','red',3)]; p.hand.push({id:'lr',card:'lastresort'});
   const a=A.legalActions(g,p).find(x=>x.type==='eat_lastresort'); A.apply(g,p,a,null,p.rats[0].id); ok('Last Resort: eat weight 3 -> +3 stars', p.stars===5 && p.rats.length===0, 'stars '+p.stars);
-  p.stars=4; p.rats=[R('megafat','red',3)]; p.hand.push({id:'lr2',card:'lastresort'}); A.apply(g,p,A.legalActions(g,p).find(x=>x.type==='eat_lastresort'),null,p.rats[0].id); ok('Last Resort capped at 5', p.stars===5); }
+  p.stars=4; p.rats=[R('megafat','red',3)]; p.hand.push({id:'lr2',card:'lastresort'}); A.apply(g,p,A.legalActions(g,p).find(x=>x.type==='eat_lastresort'),null,p.rats[0].id); ok('Last Resort capped at starting stars', p.stars===(p.maxStars||5), 'max '+p.maxStars); }
 // --- soak
+{ // Snap Inspection: flat 1 star if you hold that breed, nothing otherwise
+  const g=mk(4),p=g.players[0]; p.hand=p.hand.filter(c=>c.card!=='wok'&&c.card!=='grease'); const s0=p.stars; p.rats=[R('fat','blue',2),R('megafat','blue',3)];
+  A.resolveDraw(g,p,{id:'sn1',card:'wd_snap',cols:['blue']},false);
+  ok('Snap: holding the breed costs exactly 1 star (not heat)', p.stars===s0-1, 'stars '+s0+'→'+p.stars);
+  const s1=p.stars; A.resolveDraw(g,p,{id:'sn2',card:'wd_snap',cols:['green']},false);
+  ok('Snap: no rat of the breed → nothing', p.stars===s1, 'stars '+p.stars); }
 let games=0,stalls=0,errs=0,maxFood=0,starBad=0,md={},trib={},over27=0;
 for(const P of [3,4,5,6]) for(let n=0;n<300;n++){ try{ const g=E.newGame(Array.from({length:P},(_,i)=>({id:'b'+i,name:'B'+i,bot:true}))); let t=0;
   while(!g.over && t<1500){ A.startTurn(g); if(g.over) break; A.botTurn(g); if(g.over) break; A.endTurn(g); t++;
-    let f=0; for(const q of g.players){ f+=q.hand.filter(c=>c.card==='food').length+(q.food||0)+(q.traps||[]).filter(x=>x.bait).length+q.rats.filter(r=>r.kind==='hog').reduce((s,r)=>s+Math.max(0,r.w-1),0); if(q.stars>5||(q.alive&&q.stars<1)) starBad++; } maxFood=Math.max(maxFood,f); g.__mx=Math.max(g.__mx||0,f);
+    let f=0; for(const q of g.players){ f+=q.hand.filter(c=>c.card==='food').length+(q.food||0)+(q.traps||[]).filter(x=>x.bait).length+q.rats.filter(r=>r.kind==='hog').reduce((s,r)=>s+Math.max(0,r.w-1),0); if(q.stars>(q.maxStars||5)||q.stars<0||(q.alive&&q.stars<1)) starBad++; } maxFood=Math.max(maxFood,f); g.__mx=Math.max(g.__mx||0,f);
     if(g.market) md[g.market.event]=(md[g.market.event]||0)+0; }
   if(!g.over) stalls++; games++; if(g.__mx>27) over27++; }catch(e){ errs++; if(errs<3) console.log('ERR',e.message, e.stack.split('\n')[1]); } }
-ok('soak: no crashes', errs===0, `${games} games`); ok('soak: no stalls (1500 turns)', stalls===0, 'stalls '+stalls); ok('soak: stars stay 1–5 for live stalls', starBad===0, 'bad '+starBad);
+ok('soak: no crashes', errs===0, `${games} games`); ok('soak: no stalls (1500 turns)', stalls===0, 'stalls '+stalls); ok('soak: stars stay 1–starting for live stalls, never below 0', starBad===0, 'bad '+starBad);
 console.log(`INFO soak: Food in play passed the 27-card Food pile in ${over27} of ${games} games (${(100*over27/games).toFixed(1)}%; peak ${maxFood}). At the table the pile simply runs dry (rule: empty pile = no Food).`);

@@ -12,18 +12,20 @@ function startTurn(g) {
   // A round = one pass of all alive players. _roundCounter counts down; at 0
   // (incl. game start) we flip the next Market Day, which applies all round.
   if ((g._roundCounter || 0) <= 0) {
+    g._roundSeen = null;
     flipMarketDay(g);
     EV.mark(g, { k: 'market' });
     g._roundCounter = g.players.filter(pp => pp.alive).length;
     g._roundHit = {};   // KROUND: kitchens already attacked this round
+    g._roundSeen = {};  // who has had a turn this round (a stall that closes before its turn shortens the round)
     // test lever ROUNDCARD: at the start of each round everyone draws 1 market card
     if (process.env.ROUNDCARD && !g.over) for (const q of g.players) if (q.alive) { const c = E.drawCard(g); if (c) resolveDraw(g, q, c, false); if (g.over) return; }
     if (g.over) return;   // a market effect ended the game
   }
-  g._roundCounter--;
-
   const p = g.players[g.active];
   if (!p.alive) return;   // market effect eliminated the active player pre-turn
+  g._roundCounter--;
+  if (g._roundSeen) g._roundSeen[p.id] = true;
   p.turns++;
   // v4.1: Rat King is crowned here — at the start of your own turn, if you
   // still hold the weight after everyone has had a go at you.
@@ -55,7 +57,7 @@ function startTurn(g) {
     const n = g.players.length; let to = null;
     for (let k = 1; k < n; k++) { const q = g.players[(g.players.indexOf(p) + k) % n]; if (q.alive && q !== p) { to = q; break; } }
     if (process.env.MEGAHUNGER !== 'deck' && to && !isFull(to) && E.ratEnters(g, to, r)) E.logAdd(g, `${p.name}'s hungry Mega Fat Rat wanders off to ${to.name}'s kitchen.`);
-    else { if (!to || isFull(to)) g.bins.push({ id: r.id, rat: r }); E.logAdd(g, `${p.name}'s hungry Mega Fat Rat wanders off back into the alley.`); }
+    else { if (!to || isFull(to)) g.bins.push({ id: r.id, rat: r }); E.logAdd(g, `${p.name}'s hungry Mega Fat Rat goes back into the rat deck.`); }
     if (global.__v5) global.__v5.megaWander = (global.__v5.megaWander || 0) + 1;
   }
   if (process.env.V5) { const S = global.__v5 = global.__v5 || { rat: 0, card: 0, att: 0, def: 0, turns: 0 }; S.turns++; }
@@ -144,7 +146,10 @@ function resolveDraw(g, p, c, record) {
     g.discard.push(c);
     note({ isRat: false, name: 'Snap Inspection', cols, cls: 'drawn' });
     E.logAdd(g, `${p.name} draws a ${cols.join('/').toUpperCase()} Snap Inspection — it fires immediately!`);
-    E.fireScheduled(g, p, p, cols);
+    if (process.env.SNAP1) {   // SNAP1 (test): a drawn Snap costs a flat 1 star if you hold any rat of its breed
+      if (E.heatOf(p, cols) > 0 || p.rats.some(r => r.col && cols.includes(r.col))) E.fireMole(g, p, p, `The ${cols.join('/')} Snap Inspection`);
+      else E.logAdd(g, `Snap Inspection: ${p.name} has no ${cols.join('/')} rats — the inspector walks past.`);
+    } else E.fireScheduled(g, p, p, cols);
     if (p.alive) E.checkWin(g, p);
     if (process.env.TOLLSNAP && p.alive && !g.over && p.rats.some(r => r.prop === 'tax')) {
       const c2 = E.drawCard(g); if (c2) { E.logAdd(g, `Toll Rat: ${p.name} takes a card from the deck.`); if (global.__v5) global.__v5.tollSnap = (global.__v5.tollSnap || 0) + 1; resolveDraw(g, p, c2, false); }
@@ -194,7 +199,7 @@ function flipMarketDay(g) {
       if (pool.length === 1 && g.alley.length) {
         const cand = pool[0];
         const b = E.takeFromAlley(g, null);
-        if (E.ratEnters(g, cand, b.rat)) { E.logAdd(g, `Rat Release: ${cand.name} (fewest rats) takes a ${b.rat.name} from the alley.`); E.checkWin(g, cand); }
+        if (E.ratEnters(g, cand, b.rat)) { E.logAdd(g, `Rat Release: ${cand.name} (fewest rats) takes a ${b.rat.name} from the rat deck.`); E.checkWin(g, cand); }
       } else {
         // still tied (or no bin rat): each tied player draws from the deck
         E.logAdd(g, `Rat Release: tied on rats and cards — ${pool.map(q=>q.name).join(', ')} each draw from the deck.`);
@@ -311,7 +316,7 @@ function refreshGuard(g) {
 }
 // KFULL (4 Dec): a kitchen using all its places can't take in another rat (taking one, Delivery, dumps, Poach, Breeder)
 const isFull = p => !!(process.env.KFULL && process.env.KCAP && kitchenSlots(p) >= +process.env.KCAP);
-function canGainRat(p) { return process.env.V5 ? !isFull(p) : p._ratsIn < 1; }
+function canGainRat(p) { return process.env.V5 ? !isFull(p) && !(p.territorial > 0) : p._ratsIn < 1; }   // a Territorial kitchen can't take a rat in
 const foodTotal = p => (p.food || 0) + p.hand.reduce((s, c) => s + E.foodVal(c), 0);
 const HEALCOST = +(process.env.HEALCOST || 2);
 const COSTLY = process.env.CARDCOST ? { exterm: 1, delivery: 1, poach: 1 } : {};
@@ -484,7 +489,7 @@ function legalActions(g, p) {
     if (t === 'delivery' && g.alley.length) {
       const tg = freeZones(opps).filter(o => o.territorial === 0 && !isFull(o)).map(o => o.id);
       if (canGainRat(p) && !p._playedRat) tg.unshift(p.id);
-      if (tg.length) push({ id: c.id, type: t, needsAlleyRat: true, needsTarget: true, targets: tg, label: 'Special Delivery (alley rat → any kitchen)' });
+      if (tg.length) push({ id: c.id, type: t, needsAlleyRat: true, needsTarget: true, targets: tg, label: 'Special Delivery (top rat of the rat deck → any kitchen)' });
     }
     // ---- dodgy inspector: lose a star, take any alley rat ----
     if (t === 'desperate' && p.stars >= 2 && g.alley.length && canGainRat(p) && !p._playedRat)
@@ -1019,7 +1024,7 @@ function apply0(g, p, act, targetId, ratId) {
         if (win === p || !process.env.FIGHTCH) E.damage(g, lose, 1);
         if (S && win === p) S.fightwin = (S.fightwin || 0) + 1;
         if (process.env.FORAGE && win === p && (FORAGEMAP()[wr.kind] || {}).c === 'fight' && !FORAGEMAP()[wr.kind].rep) forageFood(g, p, `${wr.name} wins a Scrap Fight`, FORAGEMAP()[wr.kind].n || 1, 'fight');
-        E.logAdd(g, `Scrap Fight: ${p.name}'s ${mine.name} (Teeth ${mine.teeth}) vs ${t.name}'s ${theirs.name} (Teeth ${theirs.teeth}) — ${win.name} wins, ${lose.name} loses a star.`);
+        E.logAdd(g, `Scrap Fight: ${p.name}'s ${mine.name} (Teeth ${mine.teeth}) vs ${t.name}'s ${theirs.name} (Teeth ${theirs.teeth}) — ${win.name} wins${(win === p || !process.env.FIGHTCH) ? `, ${lose.name} loses a star` : ' (no star lost when the challenger loses)'}; the winning ${wr.name} goes back into the rat deck.`);
       }
       p._actedAttack = true; break;
     }
@@ -1058,7 +1063,8 @@ function apply0(g, p, act, targetId, ratId) {
     case 'grease': { bin(takeCard(act.id)); t.armed = null; p._actedAttack = true; E.logAdd(g, `${p.name} greases ${t.name}'s inspector.`); break; }
     case 'cat': {
       bin(takeCard(act.id));
-      const r = p.rats.find(x => x.id === ratId && x.kind !== 'fat' && x.kind !== 'alpha');
+      const ok = x => (process.env.CATFAT || x.kind !== 'fat') && x.kind !== 'alpha' && !x._catShield;
+      const r = p.rats.find(x => x.id === ratId && ok(x)) || p.rats.find(ok);   // a chosen rat that can't take the Cat falls back to one that can
       if (r) { r._catShield = true; E.logAdd(g, `${p.name} shields a ${r.name} with a Cat.`); }
       p._actedBuild = true; break;
     }
@@ -1085,12 +1091,12 @@ function apply0(g, p, act, targetId, ratId) {
       const b = E.takeFromAlley(g, ratId);
       if (b && dest.id === p.id) {
         if (E.ratEnters(g, p, b.rat)) { p._ratsIn++; p._playedRat = true; }
-        E.logAdd(g, `${p.name} takes a ${b.rat.name} from the alley.`);
+        E.logAdd(g, `${p.name} delivers a ${b.rat.name} from the rat deck to their own kitchen.`);
         p._actedBuild = true;
       } else if (b) {
         E.ratEnters(g, dest, b.rat);
         if (!p._hitZones) p._hitZones = {}; p._hitZones[dest.id] = true;
-        E.logAdd(g, `${p.name} delivers a ${b.rat.name} from the alley to ${dest.name}'s kitchen.`);
+        E.logAdd(g, `${p.name} delivers a ${b.rat.name} from the rat deck to ${dest.name}'s kitchen.`);
         p._actedAttack = true;
       }
       break;
@@ -1273,7 +1279,7 @@ function endTurn(g) {
   // MEGAHUNGER=choose: a Mega Fat not fed this turn goes back into the rat deck
   if (process.env.MEGAHUNGER === 'choose' && p.alive) for (const r of p.rats.filter(x => x.kind === 'megafat' && !(p._megaFed || {})[x.id])) {
     p.rats = p.rats.filter(x => x !== r); g.bins.push({ id: r.id, rat: r });
-    E.logAdd(g, `${p.name}'s hungry Mega Fat Rat wanders back into the alley.`);
+    E.logAdd(g, `${p.name}'s hungry Mega Fat Rat goes back into the rat deck.`);
     if (global.__v5) global.__v5.megaWander = (global.__v5.megaWander || 0) + 1;
   }
   // TARGETTIMING: Territorial on you ends at the end of your own turn (you discard it)
@@ -1765,4 +1771,4 @@ function botTarget(g, p, act) {
   return cands.sort((a, b) => (E.weight(b) - E.weight(a)))[0].id;
 }
 
-module.exports = { forageText, forageShort, startTurn, legalActions, apply, endTurn, botTurn };
+module.exports = { forageText, forageShort, startTurn, legalActions, apply, endTurn, botTurn, resolveDraw };

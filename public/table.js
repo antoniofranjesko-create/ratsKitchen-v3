@@ -40,8 +40,8 @@ const T = {
   sched1: ['Scheduled Inspection', '<b>Arm it</b> in front of you. On your <b>next</b> turn, fire it at a rival for free: they lose stars equal to the total heat of their rats of this breed. Not fired that turn → it expires. One armed at a time.'],
   sched2: ['Scheduled Inspection', '<b>Arm it</b> in front of you. On your <b>next</b> turn, fire it at a rival for free and <b>pick one</b> of its two breeds: they lose stars equal to the heat of their rats of that breed. Expires if not fired.'],
   fire: ['Scheduled Inspection', 'Fired at a rival: they lose stars equal to the heat of their rats of the breed.'],
-  wd_snap: ['Snap Inspection', 'Fires on <b>you</b> the moment you draw it: lose stars equal to the heat of your rats of this breed. Then discard it.'],
-  wd_snap2: ['Snap Inspection', 'Fires on <b>you</b> the moment you draw it: lose stars equal to the heat of your rats of this breed. Then discard it.'],
+  wd_snap: ['Snap Inspection', 'Fires on <b>you</b> the moment you draw it: if you have any rat of this breed, lose <b>1 star</b>. Then discard it.'],
+  wd_snap2: ['Snap Inspection', 'Fires on <b>you</b> the moment you draw it: if you have any rat of this breed, lose <b>1 star</b>. Then discard it.'],
   wd_mole: ['Snap Inspection', 'Fires on <b>you</b> the moment you draw it: lose <b>1 star</b>. Then discard it.'],
   poach: ['Poach', 'Steal a <b>weight-1</b> rat from a rival\'s kitchen. You choose which.'],
   fight: ['Scrap Fight', 'Challenge a rival (you both need a rat). Each secretly picks one of their own rats; reveal together. <b>Longer Teeth wins</b>; the winning rat goes back into the rat deck. If <b>you</b> win, they lose 1 star.'],
@@ -559,7 +559,7 @@ function choose(a) {
   if (!a) return;
   if (a.type === 'cat' || a.type === 'eat_lastresort' || a.type === 'backdoor') {
     const mine = (me() || {}).rats || [];
-    const el = mine.filter(r => a.type !== 'cat' || !r.shielded).map(r => r.id);
+    const el = mine.filter(r => a.type !== 'cat' || (!r.shielded && r.kind !== 'alpha')).map(r => r.id);
     MODE = { kind: 'myrat', act: a, eligible: el, msg: a.type === 'cat' ? 'Shield which rat? Tap it.' : a.type === 'backdoor' ? 'Swap which rat? Tap it; the top rat of the rat deck comes in.' : 'Which rat? You regain 1 star per point of its weight.' };
     return render();
   }
