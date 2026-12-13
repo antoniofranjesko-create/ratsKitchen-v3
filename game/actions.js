@@ -29,7 +29,7 @@ function startTurn(g) {
   p.turns++;
   // v4.1: Rat King is crowned here — at the start of your own turn, if you
   // still hold the weight after everyone has had a go at you.
-  g._crown = p.id; E.checkWin(g, p); g._crown = null;
+  if (!process.env.CHILLIFIRST) { g._crown = p.id; E.checkWin(g, p); g._crown = null; }
   if (g.over) return;
   // Turn header — the client styles lines starting with '▸' as a heading, so
   // the log reads as grouped turns rather than one undifferentiated stream.
@@ -49,7 +49,7 @@ function startTurn(g) {
   // MEGAHUNGER (7 Dec): a Mega Fat Rat must be fed 1 Food at the start of its owner's turn, or it wanders off
   // to the next kitchen on the left (back into the rat deck if that kitchen is full or closed to rats)
   p._megaFed = {};
-  forageTurn(g, p);
+  if (!process.env.CHILLIFIRST) forageTurn(g, p);
   if (process.env.FOODFLOOR && foodTotal(p) < +process.env.FOODFLOOR) { p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); E.logAdd(g, `${p.name} has no Food and takes 1 from the Food pile.`); if (global.__v5) global.__v5.floorFood = (global.__v5.floorFood || 0) + 1; }
   if (process.env.MEGAHUNGER && process.env.MEGAHUNGER !== 'choose') for (const r of p.rats.filter(x => x.kind === 'megafat')) {
     if (payFood(g, p, 1)) { E.logAdd(g, `${p.name} feeds the Mega Fat Rat 1 Food.`); if (global.__v5) global.__v5.megaFed = (global.__v5.megaFed || 0) + 1; continue; }
@@ -90,6 +90,9 @@ function startTurn(g) {
       }
     }
   }
+  // CHILLIFIRST (13 Dec): Rat King is checked AFTER cards on your rats resolve, so a Hot Chilli can stop a crown
+  if (process.env.CHILLIFIRST) { g._crown = p.id; E.checkWin(g, p); g._crown = null; if (g.over) return; }
+  if (process.env.CHILLIFIRST) forageTurn(g, p);   // each-turn Food (Grub, Lookout) after the crown check
 
   // 2) armed Scheduled ages; must fire this turn or expire
   if (p.armed) {
@@ -400,7 +403,7 @@ function legalActions(g, p) {
     }
     if (!t) continue;
     // ---- inspections ----
-    if (t === 'mole' && true) { const tg=freeZones(opps); if(tg.length) push({ id: c.id, type: t, needsTarget: true, targets: tg.map(o => o.id), label: 'Health Inspection — Snap (-1 star)' }); }
+    if (t === 'mole' && !noArm) { const tg=freeZones(opps); if(tg.length) push({ id: c.id, type: t, needsTarget: true, targets: tg.map(o => o.id), label: 'Health Inspection — Snap (-1 star)' }); }
     if ((t === 'sched1' || t === 'sched2') && !noArm && !p.armed)
       push({ id: c.id, type: t, label: `Arm ${E.CARDS[t].sub}` });
     // ---- poach: weight-1 rat, not Boiler, not in an Alpha-guarded kitchen ----
@@ -1019,6 +1022,14 @@ function apply0(g, p, act, targetId, ratId) {
       if (mine.teeth === theirs.teeth) { p.rats = p.rats.filter(x => x !== mine); t.rats = t.rats.filter(x => x !== theirs); g.bins.push({ id: mine.id, rat: mine }, { id: theirs.id, rat: theirs }); }
       else {
         const [win, wr, lose] = mine.teeth > theirs.teeth ? [p, mine, t] : [t, theirs, p];
+        if (process.env.FIGHTLOSE) {
+          // 13 Dec (Koko): the LOSING rat goes back into the rat deck; the winner keeps its rat; no star lost
+          const lr = lose === p ? mine : theirs;
+          lose.rats = lose.rats.filter(x => x !== lr); g.bins.push({ id: lr.id, rat: lr });
+          if (S && win === p) S.fightwin = (S.fightwin || 0) + 1;
+          E.logAdd(g, `Scrap Fight: ${p.name}'s ${mine.name} (Teeth ${mine.teeth}) vs ${t.name}'s ${theirs.name} (Teeth ${theirs.teeth}) — ${win.name}'s ${wr.name} wins; ${lose.name}'s ${lr.name} goes back into the rat deck.`);
+          p._actedAttack = true; break;
+        }
         win.rats = win.rats.filter(x => x !== wr); g.bins.push({ id: wr.id, rat: wr });
         // 22 Nov: the loser only loses a star when the challenger wins
         if (win === p || !process.env.FIGHTCH) E.damage(g, lose, 1);
@@ -1282,6 +1293,8 @@ function endTurn(g) {
     E.logAdd(g, `${p.name}'s hungry Mega Fat Rat goes back into the rat deck.`);
     if (global.__v5) global.__v5.megaWander = (global.__v5.megaWander || 0) + 1;
   }
+  if (process.env.CROWNDECL && p.alive) { const r = E.weight(p) >= E.THRESHOLD; if (r && !p._crownReady) E.logAdd(g, `${p.name} ends the turn on Rat King weight and takes the crown.`); p._crownReady = r; }
+  if (process.env.CROWNNOW && p.alive && E.weight(p) >= E.THRESHOLD) { g.over = true; g.winner = p.id; E.logAdd(g, `${p.name} ends the turn on Rat King weight and wins.`); return; }   // test only: win at the end of your own turn
   // TARGETTIMING: Territorial on you ends at the end of your own turn (you discard it)
   if (process.env.TARGETTIMING && p.territorial) { p.territorial = 0; p._terrBy = null; }
   while (!process.env.NOHANDLIMIT && p.hand.length > HAND) {   // NOHANDLIMIT (25 Nov, Koko): no hand limit in long mode

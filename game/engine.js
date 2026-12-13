@@ -74,7 +74,7 @@ const CARDS = {
   wd_snap2:    { name: 'Snap Inspection',  sub: 'Two Colour', cls: 'drawn', desc: 'WHEN DRAWN, reveal at once — it fires on YOU. If you have any rat of its breed, lose 1 star. Cannot be held or played.' },
   wd_mole:     { name: 'Snap Inspection',  sub: 'Naked Mole Rat', cls: 'drawn', desc: 'WHEN DRAWN, reveal at once — it fires on YOU. The mole is blind to colour: a flat -1 star, no matter what you hold. Cannot be held or played.' },
   desperate:   { name: 'Dodgy Inspector', cls: 'engine', desc: 'He docks your rating — lose 1 star — but he is on the take, and looks the other way while you help yourself to any rat from the alley.' },
-  fight:       { name: 'Scrap Fight',     cls: 'attack', desc: 'Challenge a rival. Both secretly pick one of their rats and reveal: longer Teeth wins. The winner-s rat goes to the bins; the loser loses 1 star.' },
+  fight:       { name: 'Scrap Fight',     cls: 'attack', desc: 'Challenge a rival. Both secretly pick one of their rats and reveal: longer Teeth wins. The losing rat goes back into the rat deck; no star is lost.' },
   copycat:     { name: 'Copycat',         cls: 'engine', desc: 'Use the Feed ability of any rat on the table once, paying its cost.' },
   muzzle:      { name: 'Muzzle',          cls: 'nerf', desc: 'Tuck under a rival-s rat: it loses its ability while the Muzzle stays.' },
   disease:     { name: 'Disease',         cls: 'nerf', desc: 'Tuck under a rival-s rat: +1 heat.' },
@@ -186,7 +186,7 @@ const MARKET_EVENTS = [
   { event: 'blackout',     name: 'Blackout',          desc: 'Every player discards 1 card.' },
   { event: 'pied_piper',   name: 'Pied Piper',        desc: 'Every player passes one of their own rats one seat to the left, simultaneously.' },
   { event: 'roulette',     name: 'Russian Roulette',  desc: 'Everyone antes a card; one Naked Mole Rat is shuffled in and dealt back. Whoever draws it is inspected (-1 star).' },
-  { event: 'day_off',      name: "Inspector's Day Off",desc: 'No Health Inspection may be armed this round. Already-armed inspections still fire.' },
+  { event: 'day_off',      name: "Inspector's Day Off",desc: 'No inspection card may be played or armed this round. Armed inspections and drawn Snaps still fire.' },
 ];
 // MD2 (25 Nov, Koko): cut Rat Release, Frenzy, Blackout; add Stink Inspection and Pest Control (they trigger Stink Bombs and Ear Tags)
 // MDFOOD (7 Dec test): Market Day cards where everyone takes Food (MDFOOD = copies of 'take 1'; NIGHTFEAST=1 adds one 'take 2')
@@ -249,6 +249,9 @@ function assignScheduledColours(cards) {
   // shuffle slots
   for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [slots[i],slots[j]]=[slots[j],slots[i]]; }
 
+  // 13 Dec: match the printed deck exactly — 1-breed cards 2 of each breed, 2-breed cards 2 each of
+  // Rex/Hairless, Hairless/Dumbo, Dumbo/Rex (the random deal gave same-breed pairs like Dumbo/Dumbo in ~1 game in 5)
+  if (process.env.V5) { sched1s.forEach((c, i) => { c.cols = [COLOURS[i % nc]]; }); sched2s.forEach((c, i) => { c.cols = [COLOURS[i % nc], COLOURS[(i + 1) % nc]]; }); return; }
   // 1-colour cards: one slot each
   for (const c of sched1s) c.cols = [slots.pop()];
   // 2-colour cards: two DIFFERENT slots each; if the two drawn match, swap the
@@ -635,7 +638,8 @@ function eliminate(g, t) {
 function checkWin(g, p) {
   // v4.1: Rat King is only crowned at the START of the holder's own turn
   // (startTurn sets g._crown). Everyone gets one round to knock them down.
-  if (p.alive && g._crown === p.id && winWeight(p, g.turn) >= THRESHOLD) {
+  // CROWNDECL (test, 13 Dec): you must also have ENDED your previous turn on Rat King weight (you took the crown token)
+  if (p.alive && g._crown === p.id && winWeight(p, g.turn) >= THRESHOLD && (!process.env.CROWNDECL || p._crownReady)) {
     g.over = true; g.winner = p.id;
     logAdd(g, `${p.name} becomes RAT KING with weight ${weight(p)}!`);
     return true;

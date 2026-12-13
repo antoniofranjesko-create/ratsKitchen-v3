@@ -44,7 +44,7 @@ const T = {
   wd_snap2: ['Snap Inspection', 'Fires on <b>you</b> the moment you draw it: if you have any rat of this breed, lose <b>1 star</b>. Then discard it.'],
   wd_mole: ['Snap Inspection', 'Fires on <b>you</b> the moment you draw it: lose <b>1 star</b>. Then discard it.'],
   poach: ['Poach', 'Steal a <b>weight-1</b> rat from a rival\'s kitchen. You choose which.'],
-  fight: ['Scrap Fight', 'Challenge a rival (you both need a rat). Each secretly picks one of their own rats; reveal together. <b>Longer Teeth wins</b>; the winning rat goes back into the rat deck. If <b>you</b> win, they lose 1 star.'],
+  fight: ['Scrap Fight', 'Challenge a rival (you both need a rat). Each secretly chooses one of their own rats; reveal together. <b>Longer Teeth wins</b>; the <b>losing</b> rat goes back into the rat deck. No star is lost.'],
   klepto: ['Kleptomaniac', 'Take a random card from a rival\'s hand.'],
   hotratato: ['Ratata Quente', 'Dump one of <b>your</b> rats into a rival\'s kitchen (not into a full kitchen).'],
   hotrat: ['Hot Ratato', 'Throw this junk rat into a rival\'s kitchen (not into a full kitchen), where it stays as a rat (weight 0, heat 1).'],
@@ -53,7 +53,7 @@ const T = {
   stink: ['Stink Bomb', 'Tuck under a rival\'s rat. It stays with the rat wherever it goes. On <b>Stink Inspection</b>, its owner loses <b>1 star</b>.'],
   eartag: ['Ear Tag', 'Clip onto a rival\'s rat. It stays with the rat wherever it goes. On <b>Pest Control</b>, the rat goes back into the rat deck.'],
   disease: ['Disease', 'Tuck under a rival\'s rat: <b>+1 heat</b>.'],
-  chilli: ['Hot Chilli', 'Place on a rival\'s rat. At the start of <b>their</b> next turn it goes off: the rat goes back into the rat deck.'],
+  chilli: ['Hot Chilli', 'Place on a rival\'s rat. At the start of <b>their</b> next turn, <b>before their Rat King check</b>, it goes off: the rat goes back into the rat deck.'],
   territorial: ['Territorial', 'Place on a rival\'s kitchen: it <b>can\'t receive rats</b> until the end of their next turn. They discard it then.'],
   inherit: ['Inheritance', 'Place on a rival. If they\'re shut down, <b>take 2 of their cards</b> first.'],
   boardup: ['Board Up', 'Your kitchen <b>can\'t be attacked</b> until your next turn.'],
@@ -590,7 +590,9 @@ function eligibleTheirs(a, k) {
   const f = { chilli: r => r.prop !== 'no_explode' && r.prop !== 'no_move' && !r.chilli, poach: r => r.prop !== 'no_steal' && r.prop !== 'no_move' && r.w <= 1,
     muzzle: r => r.prop && r.prop !== 'no_explode' && !r.muzzled, disease: r => r.prop !== 'no_explode' && !r.diseased,
     stink: r => r.prop !== 'no_explode' && !r.stink, eartag: r => r.prop !== 'no_explode' && r.prop !== 'no_move' && !r.tagged }[a.type];
-  return f ? rats.filter(f) : rats;
+  if (f) rats = rats.filter(f);
+  // Rex triple: those rats can't be stolen or nerfed, so they can't be picked
+  return f ? rats.filter(r => !r.guarded) : rats;
 }
 function pickTheirRat(a, pid) {
   const k = P(pid), el = eligibleTheirs(a, k);
@@ -665,7 +667,7 @@ $('menuBtn').onclick = () => {
 };
 function showRules() {
   showSheet(`<h2>Your turn</h2>
-    <p>1. Cards on your rats resolve (a Hot Chilli goes off).${S.rules && S.rules.foodFloor ? ' No Food in hand? Take 1 from the Food pile.' : ''}</p><p>2. Draw 1 market card. A Snap Inspection fires on you.</p>
+    <p>1. Cards on your rats resolve (a Hot Chilli goes off). Then the Rat King check: 8+ rat weight, you win.${S.rules && S.rules.foodFloor ? ' No Food in hand? Take 1 from the Food pile.' : ''}</p><p>2. Draw 1 market card. A Snap Inspection fires on you.</p>
     <p>3. Make one choice: <b>play cards</b> (as many as you like; each rival kitchen can be attacked once per round, by anyone), or <b>take a rat</b>, ${S.rules && S.rules.market ? 'or <b>go to market</b>: draw 1 market card and take 1 Food' : 'or <b>draw another card</b>, or <b>take 1 Food</b>'}.</p>
     <p>Free any time on your turn: fire an inspection you armed last turn; feed rats (each once).${S.rules && S.rules.forage ? ' Rats with a <b>Food</b> condition give Food: some once on each of your turns while it holds, some when they come into your kitchen, some when something happens (see each rat). The Sewer Rat counts as every breed for these.' : ''}${S.rules && S.rules.megaHunger ? ' <b>Feed each Mega Fat Rat 1 Food</b>, or it goes back into the rat deck when you end your turn.' : ''}${S.rules && S.rules.trapFood ? ' Bait a Rat Trap with a rat or with Food.' : ''}</p>${S.rules && S.rules.giant ? '<p><b>Giant Rat</b> (weight 4): whoever takes it from the rat deck pays 1 Food, or it goes back into the rat deck.</p>' : ''}
     ${S.rules && Object.keys(S.rules.trib || {}).length ? `<h3>Triples</h3><p>While you hold 3 rats of one breed: ${Object.entries(S.rules.trib).map(([c, l]) => `<b>${BREED[c]}:</b> ${({ a: S.rules.triba3 ? (S.rules.market ? 'going to market, look at the top 3 market cards, keep 2, put 1 on the bottom' : 'draw another card = look at the top 3, keep 2, put 1 on the bottom') : 'draw another card draws 2', b: '1 Food heals 1 star (never above your starting stars)', c: `your ${BREED[c]} rats can't be stolen or nerfed`, d: 'an inspection of that breed counts only your 2 hottest' })[l] || l}`).join(' · ')}.</p>` : ''}

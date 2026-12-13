@@ -59,6 +59,23 @@ ok('Sewer wild NOT used for triple bonuses', (()=>{const g=mk(3),p=g.players[0];
 { const g=mk(3),p=g.players[0]; g.active=0;A.startTurn(g); p.stars=2; p.rats=[R('megafat','red',3)]; p.hand.push({id:'lr',card:'lastresort'});
   const a=A.legalActions(g,p).find(x=>x.type==='eat_lastresort'); A.apply(g,p,a,null,p.rats[0].id); ok('Last Resort: eat weight 3 -> +3 stars', p.stars===5 && p.rats.length===0, 'stars '+p.stars);
   p.stars=4; p.rats=[R('megafat','red',3)]; p.hand.push({id:'lr2',card:'lastresort'}); A.apply(g,p,A.legalActions(g,p).find(x=>x.type==='eat_lastresort'),null,p.rats[0].id); ok('Last Resort capped at starting stars', p.stars===(p.maxStars||5), 'max '+p.maxStars); }
+// --- L3.4 (13 Dec): Hot Chilli resolves before the Rat King check; Scrap Fight loser's rat goes back; Day Off blocks every inspection card
+{ const crown=(chilli)=>{ const g=mk(4),p=g.players[0]; p.rats=[R('fat','red',2,{teeth:1}),R('fat','blue',2,{teeth:2}),R('fat','green',2,{teeth:8}),R('fat','red',2,{teeth:12})]; if(chilli) p.rats[0]._chilliBy='p1'; g.active=0; g._roundCounter=4; A.startTurn(g); return [g.over, E.weight(p)]; };
+  const [o1,w1]=crown(false), [o2,w2]=crown(true);
+  ok('Rat King at 8 with nothing on your rats: you win', o1===true, 'weight '+w1);
+  ok('Hot Chilli on your rat goes off before the Rat King check (8 → 6, no crown)', o2===false && w2===6, 'over '+o2+', weight '+w2); }
+{ const g=mk(4),p=g.players[0],t=g.players[1]; g.active=0; A.startTurn(g); for(const x of g.players) x.hand=x.hand.filter(c=>c.card!=='wok'&&c.card!=='grease'); const s0=t.stars, s1=p.stars;
+  p.rats=[R('street','red',1,{teeth:30})]; t.rats=[R('fat','blue',2,{teeth:10})]; p.hand.push({id:'sf1',card:'fight'});
+  A.apply(g,p,{type:'fight',id:'sf1'},t.id,p.rats[0].id);
+  ok('Scrap Fight: the losing rat goes back into the rat deck, the winner keeps its rat, no star lost', p.rats.length===1 && t.rats.length===0 && t.stars===s0 && p.stars===s1, `challenger ${p.rats.length} rat, defender ${t.rats.length}, stars ${t.stars}`);
+  const g2=mk(4),q=g2.players[0],u=g2.players[1]; g2.active=0; A.startTurn(g2); for(const x of g2.players) x.hand=x.hand.filter(c=>c.card!=='wok'&&c.card!=='grease');
+  q.rats=[R('street','red',1,{teeth:5})]; u.rats=[R('fat','blue',2,{teeth:20})]; q.hand.push({id:'sf2',card:'fight'});
+  A.apply(g2,q,{type:'fight',id:'sf2'},u.id,q.rats[0].id);
+  ok('Scrap Fight: a challenger who loses loses its own rat', q.rats.length===0 && u.rats.length===1); }
+{ const g=mk(4),p=g.players[0]; g.active=0; A.startTurn(g); g.players[1].rats=[R('fat','blue',2)]; p.hand.push({id:'hi1',card:'mole'},{id:'sc1',card:'sched1',cols:['blue']});
+  g.market={event:'day_off'}; const L=A.legalActions(g,p).map(a=>a.type);
+  ok("Inspector's Day Off: no Health Inspection played and nothing armed", !L.includes('mole') && !L.includes('sched1'), L.filter(x=>/mole|sched/.test(x)).join(',')||'none');
+  g.market={event:'food1'}; const L2=A.legalActions(g,p).map(a=>a.type); ok('…and both are playable on other days', L2.includes('mole') && L2.includes('sched1')); }
 // --- soak
 { // Snap Inspection: flat 1 star if you hold that breed, nothing otherwise
   const g=mk(4),p=g.players[0]; p.hand=p.hand.filter(c=>c.card!=='wok'&&c.card!=='grease'); const s0=p.stars; p.rats=[R('fat','blue',2),R('megafat','blue',3)];
