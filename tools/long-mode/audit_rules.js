@@ -9,7 +9,7 @@ const mk=(n=4)=>{ const g=mk0(n); g.marketDeck=g.marketDeck.filter(m=>m.event===
 // --- setup counts
 { const g=mk0(4); const all=[...g.deck,...g.players.flatMap(p=>p.hand),...g.discard];
   const nonFood=all.filter(c=>c.card!=='food');
-  ok('market deck = 103 + 4 Hot Ratato', nonFood.length===107, 'got '+nonFood.length);
+  ok('market deck = 97 + 4 Hot Ratato (L3.5: Health Inspection and Stink Bomb cut)', nonFood.length===101, 'got '+nonFood.length);
   ok('Last Resort x7', all.filter(c=>c.card==='lastresort').length===7);
   const rats=[...g.bins,...g.alley].map(b=>b.rat).filter(Boolean);
   ok('rat deck 42 (39 rats + 3 traps)', rats.length===42 && rats.filter(r=>r.kind==='trap').length===3, 'got '+rats.length);
@@ -18,7 +18,7 @@ const mk=(n=4)=>{ const g=mk0(n); g.marketDeck=g.marketDeck.filter(m=>m.event===
   { const st=P=>E.newGame(Array.from({length:P},(_,i)=>({id:'s'+i,name:'S'+i,bot:true}))).players.map(p=>p.stars);
     const s3=st(3),s4=st(4),s5=st(5),s6=st(6),s8=st(8);
     ok('stars 6/6/5/4 (3/4/5/6 players; 7–8 use 4), Rat King 8', s3.every(x=>x===6)&&s4.every(x=>x===6)&&s5.every(x=>x===5)&&s6.every(x=>x===4)&&s8.every(x=>x===4)&&E.THRESHOLD===8, [s3[0],s4[0],s5[0],s6[0],s8[0]].join('/')+' RK '+E.THRESHOLD); }
-  const md=g.marketDeck.map(m=>m.event).sort(); ok('Market Day faces: 6 incl. All You Can Eat and Day Off', md.length===6 && md.includes('food1') && md.includes('day_off'), md.join(','));
+  const md=g.marketDeck.map(m=>m.event).sort(); ok('Market Day faces: 4 (Pest Control, Pied Piper, Russian Roulette, All You Can Eat)', md.length===4 && md.includes('food1') && !md.includes('day_off') && !md.includes('stink'), md.join(','));
 }
 // --- Food conditions
 const R=(kind,col,w=1,extra={})=>({id:Math.random().toString(36).slice(2),kind,name:kind,w,heat:1,col,...extra});

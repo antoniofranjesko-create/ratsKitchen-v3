@@ -60,7 +60,7 @@ const T = {
   lastresort: ['Last Resort', 'A dish so good it wins customers back: <b>eat one of your rats</b> (it goes back into the rat deck) and <b>regain stars equal to its weight</b>, up to your starting stars. A weight-0 rat gives none.'],
   backdoor: ['Back Door', 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then <b>take the top rat</b>. Not while a Territorial is on you.'],
   cat: ['Cat', 'Place on one of your rats: it\'s <b>shielded</b> from the next card aimed at it.'],
-  deepclean: ['Deep Clean', 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Stink Bomb, Ear Tag, Hot Chilli, Territorial.'],
+  deepclean: ['Deep Clean', 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Ear Tag, Hot Chilli, Territorial.'],
   delivery: ['Special Delivery', 'Put the top rat of the rat deck into <b>any</b> kitchen (not into a full kitchen). Counts as Attack or Defend, by where it goes.'],
   grease: ['Grease the Palm', 'On another player\'s turn: <b>cancel one inspection</b> aimed at you. Played for you automatically.'],
   wok: ['Wok Block', 'On another player\'s turn: <b>cancel any other attack</b> aimed at you. Played for you automatically.'],

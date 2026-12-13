@@ -821,7 +821,7 @@ function apply0(g, p, act, targetId, ratId) {
     }
     if (act.type === 'v5card' && process.env.TRIBA3 && E.tribCols(p, 'a').length) {
       // TRIBA3 (7 Dec, Koko): with a Hairless triple, "draw another card" = look at the top 3 market cards, keep 2, put 1 on the bottom
-      if (process.env.MARKETFOOD) { p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); S.food = (S.food || 0) + 1; }
+      if (process.env.MARKETFOOD) for (let k = 0; k < +(process.env.MARKETFOODN || 1); k++) { p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); S.food = (S.food || 0) + 1; }
       S.card++; const top = []; for (let k = 0; k < 3; k++) { const c = E.drawCard(g); if (c) top.push(c); }
       if (global.__v5) global.__v5.tribA = (global.__v5.tribA || 0) + 1;
       if (top.length <= 2) { for (const c of top) if (p.alive && !g.over) resolveDraw(g, p, c, true); return; }
@@ -831,7 +831,7 @@ function apply0(g, p, act, targetId, ratId) {
     }
     if (act.type === 'keep2') { keep2(g, p, act.id); return; }
     if (act.type === 'v5card') {
-      if (process.env.MARKETFOOD) { p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); S.food = (S.food || 0) + 1; }   // MARKETFOOD (8 Dec test): go to market = 1 card + 1 Food
+      if (process.env.MARKETFOOD) for (let k = 0; k < +(process.env.MARKETFOODN || 1); k++) { p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); S.food = (S.food || 0) + 1; }   // MARKETFOOD (8 Dec test): go to market = 1 card + 1 Food
       S.card++; const c = E.drawCard(g); if (c) resolveDraw(g, p, c, true);
       if (E.tribCols(p, 'a').length && p.alive && !g.over) { const c2 = E.drawCard(g); if (c2) resolveDraw(g, p, c2, true); if (global.__v5) global.__v5.tribA = (global.__v5.tribA || 0) + 1; }
       return;
