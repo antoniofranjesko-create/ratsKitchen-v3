@@ -28,14 +28,16 @@ function foodAfter(setup){ const g=mk(3),p=g.players[0]; g.active=0; A.startTurn
 // call the internal check through a harmless action: use startTurn of a fresh turn for repeat ones
 const arrivalFood=(setup)=>{ const g=mk(3),p=g.players[0]; g.active=0; A.startTurn(g); p.hand=p.hand.filter(c=>c.card!=='food'); setup(g,p);
   for(const r of p.rats) if(!('_home' in r)) r._home=null; const b=p.hand.filter(c=>c.card==='food').length; A.legalActions(g,p); A.apply(g,p,A.legalActions(g,p).find(a=>a.type==='end')||{type:'end'}); return p.hand.filter(c=>c.card==='food').length-b; };
-ok('Fat: 4 of its breed -> +2', arrivalFood((g,p)=>{p.rats=[R('fat','red',2,{_home:'p0'}),R('fat','red',2,{_home:'p0'}),R('grub','red',1,{_home:'p0'}),R('fat','red',2)];})===2);
+ok('Fat: 4 of its breed -> +1 (L3.6: every condition gives 1 Food)', arrivalFood((g,p)=>{p.rats=[R('fat','red',2,{_home:'p0',_fOn:false}),R('fat','red',2,{_home:'p0',_fOn:false}),R('grub','red',1,{_home:'p0'}),R('fat','red',2)];})===3, 'the two Fats already there also reach 4 of their breed');
 ok('Runner: 3 of its breed -> +1', arrivalFood((g,p)=>{p.rats=[R('fat','blue',2,{_home:'p0'}),R('fat','blue',2,{_home:'p0'}),R('runner','blue')];})===1);
-ok('Alpha: 6 rats -> +1', arrivalFood((g,p)=>{p.rats=[...[1,2,3,4,5].map(()=>R('ratato','red',0,{_home:'p0'})),R('alpha','blue',2)];})===1);
+ok('Alpha: no Food condition (L3.6)', arrivalFood((g,p)=>{p.rats=[...[1,2,3,4,5].map(()=>R('ratato','red',0,{_home:'p0'})),R('alpha','blue',2)];})===0);
 const turnFood=(setup)=>{const g=mk(3),p=g.players[0];g.marketDeck=g.marketDeck.filter(m=>!['food1','pied_piper'].includes(m.event));setup(g,p);g.active=0;p.hand=[];A.startTurn(g);return p.hand.filter(c=>c.card==='food').length;};
 ok('Street on arrival: all 3 breeds -> +1', arrivalFood((g,p)=>{p.rats=[R('fat','red',2,{_home:'p0'}),R('fat','blue',2,{_home:'p0'}),R('plain','green')];})===1);
 ok('Street on arrival: 2 breeds + Sewer (wild) -> +1', arrivalFood((g,p)=>{p.rats=[R('fat','red',2,{_home:'p0'}),R('sewer',null,1,{_home:'p0'}),R('plain','green')];})===1);
 ok('Street on arrival: only 2 breeds -> 0', arrivalFood((g,p)=>{p.rats=[R('fat','red',2,{_home:'p0'}),R('plain','green')];})===0);
-ok('Street does not pay again on later turns', turnFood((g,p)=>{p.rats=[R('fat','red',2,{_home:'p0'}),R('fat','blue',2,{_home:'p0'}),R('plain','green',1,{_home:'p0'})];})===0);
+ok('Street does not pay again on later turns', turnFood((g,p)=>{p.rats=[R('fat','red',2,{_home:'p0'}),R('fat','blue',2,{_home:'p0'}),R('plain','green',1,{_home:'p0',_fOn:true})];})===0);
+ok('Street already there pays when another rat makes all 3 breeds (L3.6)', arrivalFood((g,p)=>{p.rats=[R('fat','red',2,{_home:'p0'}),R('plain','green',1,{_home:'p0',_fOn:false}),R('fat','blue',2)];})===1);
+ok('…and not again when a 4th rat arrives while all 3 breeds are still there', arrivalFood((g,p)=>{p.rats=[R('fat','red',2,{_home:'p0'}),R('plain','green',1,{_home:'p0',_fOn:true}),R('fat','blue',2,{_home:'p0'}),R('grub','red',1)];})===0);
 ok('Scavenger: +1 Food when you lose stars', (()=>{const g=mk(3),p=g.players[0];g.active=0;A.startTurn(g);p.hand=[];p.rats=[R('scav','red')];A.apply(g,p,{type:'end'});p.stars-=2;A.apply(g,p,{type:'end'});return p.hand.filter(c=>c.card==='food').length===1;})());
 ok('Scavenger: nothing without a star loss', turnFood((g,p)=>{p.stars=2;p.rats=[R('scav','red',1,{_home:'p0'})];})===0);
 ok('Pouch: +1 Food when a rat goes into its pouch', (()=>{const g=mk(3),p=g.players[0];g.active=0;A.startTurn(g);p.hand=[];const m=Object.assign(R('pouch','red',1,{_home:'p0'}),{prop:'pouch'});const s=R('plain','blue',1,{_home:'p0'});p.rats=[m,s];const a=A.legalActions(g,p).find(x=>x.type==='pouch');if(!a)return false;A.apply(g,p,a,null,s.id);return p.hand.filter(c=>c.card==='food').length===1;})());
@@ -76,6 +78,10 @@ ok('Sewer wild NOT used for triple bonuses', (()=>{const g=mk(3),p=g.players[0];
   g.market={event:'day_off'}; const L=A.legalActions(g,p).map(a=>a.type);
   ok("Inspector's Day Off: no Health Inspection played and nothing armed", !L.includes('mole') && !L.includes('sched1'), L.filter(x=>/mole|sched/.test(x)).join(',')||'none');
   g.market={event:'food1'}; const L2=A.legalActions(g,p).map(a=>a.type); ok('…and both are playable on other days', L2.includes('mole') && L2.includes('sched1')); }
+{ const g=mk(4),p=g.players[0]; g.active=0; A.startTurn(g); p.traps=[{id:'tr1',kind:'trap',name:'Rat Trap'}]; p.hand=p.hand.filter(c=>c.card!=='food'); p.hand.push({id:'f1',card:'food',col:'red'});
+  const a=A.legalActions(g,p).find(x=>x.type==='paytrap'); if(a) A.apply(g,p,a);
+  ok('Rat Trap: pay 1 Food and it goes back into the rat deck (L3.6)', !!a && p.traps.length===0 && !p.hand.some(c=>c.card==='food'));
+  ok('…and no Food-baiting lure any more', !A.legalActions(g,p).some(x=>x.type==='baitfood')); }
 // --- soak
 { // Snap Inspection: flat 1 star if you hold that breed, nothing otherwise
   const g=mk(4),p=g.players[0]; p.hand=p.hand.filter(c=>c.card!=='wok'&&c.card!=='grease'); const s0=p.stars; p.rats=[R('fat','blue',2),R('megafat','blue',3)];

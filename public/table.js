@@ -429,7 +429,7 @@ if (HOVER) {
 const TRAPSVG = '<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><rect x="2" y="13" width="20" height="7" rx="1.5" fill="#8a6a43" stroke="#2b2622" stroke-width="1.2"/><path d="M5 13 V9 a7 4 0 0 1 14 0 V13" fill="none" stroke="#2b2622" stroke-width="1.8"/><circle cx="12" cy="16.5" r="1.6" fill="#f3d36b" stroke="#2b2622" stroke-width=".8"/></svg>';
 function trapHTML(cls, bait) { return `<div class="rat trap ${cls || ''}${bait ? ' baited' : ''}" title="Rat Trap${bait ? ' baited with ' + (BREED[bait] || '') + ' Food' : ''}"><div class="rn">Rat Trap</div><div class="ti">${TRAPSVG}</div><div class="rs">${bait ? `${bait !== 'any' ? bsym(bait) : ''}${BREED[bait] || ''} Food bait` : 'takes a place'}</div></div>`; }
 const trapsHTML = (p, cls) => { const b = p.trapBaits || []; let h = ''; for (let i = 0; i < (p.traps || 0); i++) h += trapHTML(cls, b[i]); return h; };
-function showTrapInfo() { showSheet(`<h2>Rat Trap</h2><p>Not a rat: no weight, heat or breed. It takes one of your kitchen places.</p><p><b>On your turn</b> (free), bait it with one of your rats: the rat and the trap both go back into the rat deck.</p>${S.rules && S.rules.trapFood ? '<p><b>Or bait it with 1 Food</b> (free). The next rat of that Food\'s breed that a rival takes from the rat deck comes to your trap instead: you keep the rat, the trap goes, and that rival gets the Food. If two traps match, the one baited first gets it.</p>' : ''}`); }
+function showTrapInfo() { showSheet(`<h2>Rat Trap</h2><p>Not a rat: no weight, heat or breed. It takes one of your kitchen places.</p><p><b>On your turn</b> (free), bait it with one of your rats: the rat and the trap both go back into the rat deck.</p>${S.rules && S.rules.trapPay ? '<p><b>Or pay 1 Food</b> (free, on your turn): the trap goes back into the rat deck.</p>' : ''}${S.rules && S.rules.trapFood ? '<p><b>Or bait it with 1 Food</b> (free). The next rat of that Food\'s breed that a rival takes from the rat deck comes to your trap instead: you keep the rat, the trap goes, and that rival gets the Food. If two traps match, the one baited first gets it.</p>' : ''}`); }
 function startBait(a) {
   const p = me(); if (!a || !p) return;
   MODE = { kind: 'myrat', act: a, eligible: p.rats.map(r => r.id), msg: 'Bait the trap with which rat? Tap it: the rat and the trap go back into the rat deck.' }; render();
@@ -493,6 +493,7 @@ function renderBar() {
   if (acts.some(a => a.type === 'feedmega')) h += btn('bMega', 'Feed Mega Fat: 1 Food', 'primary');
   if (by('bait')) h += btn('bBait', 'Bait the trap');
   if (acts.some(a => a.type === 'baitfood')) h += btn('bBaitFood', 'Bait the trap with Food');
+  if (acts.some(a => a.type === 'paytrap')) h += btn('bPayTrap', 'Pay 1 Food: trap goes');
   if (by('pouch')) h += btn('bPouch', 'Pouch a rat');
   if (acts.some(a => a.type === 'lookout')) h += btn('bLook', 'Lookout: peek');
   if (by('end')) h += btn('bEnd', 'End turn', fire || u.total || u.drew ? '' : 'quiet');
@@ -508,6 +509,7 @@ function renderBar() {
     if (fm.length === 1) return send(fm[0], null, fm[0].ratId);
     MODE = { kind: 'myrat', act: { type: 'feedmega' }, feeds: fm, eligible: fm.map(f => f.ratId), msg: 'Feed which Mega Fat Rat? Tap it (1 Food).' }; render();
   });
+  on('bPayTrap', () => send(by('paytrap')));
   on('bBaitFood', () => {
     const bf = acts.filter(a => a.type === 'baitfood');
     showSheet(`<h2>Bait the Rat Trap with Food</h2><p>The next rat of that breed that a rival takes from the rat deck comes to your trap instead. You keep the rat, the trap goes, and the rival gets the Food.</p><div class="menu">${bf.map(a => `<button class="btn" data-c="${a.col}">${bsym(a.col)}${BREED[a.col] || a.col} Food</button>`).join('')}</div>`, sh => {

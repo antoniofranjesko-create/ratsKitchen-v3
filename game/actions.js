@@ -341,7 +341,7 @@ function payFood(g, p, n) {
 //   V5TURN=ad   : play 1 attack and/or 1 defence | take a rat | draw a card
 //   V5TURN=plus : play 1 card AND then take a rat or draw a card
 const BREEDCOST = () => +(process.env.BREEDCOST || 3);
-const V5FREE = { keep2: 1, feedmega: 1, baitfood: 1, pouch: 1, bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
+const V5FREE = { keep2: 1, feedmega: 1, baitfood: 1, paytrap: 1, pouch: 1, bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
 const V5DEF = { deepclean: 1, tonic_heal: 1, food_heal: 1, eat_lastresort: 1, boardup: 1, cat: 1, gambit: 1, copycat: 1, backdoor: 1 };
 // ARMDEF: arming an inspection names no rival yet, so it counts as a card on yourself
 if (process.env.ARMDEF) { V5DEF.sched1 = 1; V5DEF.sched2 = 1; }
@@ -563,6 +563,8 @@ function legalActions(g, p) {
 
   // ── RAT TRAP (5 Dec): bait it with one of your rats, both go back into the rat deck ──
   if ((p.traps || []).length && p.rats.length) push({ type: 'bait', needsRat: true, label: 'Bait the Rat Trap (a rat and the trap go back into the rat deck)' });
+  // TRAPPAY (14 Dec, Koko): free on your turn, discard 1 Food to send a Rat Trap away (no lure)
+  if (process.env.TRAPPAY && (p.traps || []).length && p.hand.some(c => c.card === 'food')) push({ type: 'paytrap', label: 'Pay 1 Food: the Rat Trap goes back into the rat deck' });
   if (process.env.TRAPFOOD && (p.traps || []).some(t => !t.bait)) {
     const cols = [...new Set(p.hand.filter(c => c.card === 'food' && c.col).map(c => c.col))];
     for (const col of cols) push({ type: 'baitfood', col, label: `Bait the Rat Trap with ${col} Food (it lures the next ${col} rat drawn)` });
@@ -715,7 +717,7 @@ function forageText(kind) {
   if (!process.env.FORAGE) return '';
   const f = FORAGEMAP()[kind]; let t = '';
   if (f && FORAGE_TXT[f.c]) { const n = f.n || FORAGE_N[f.c] || 1;
-    t = FORAGE_EVENT[f.c] ? `Food: when ${FORAGE_TXT[f.c]}, take ${n} Food.` : f.rep ? `Food: once on each of your turns, if ${FORAGE_TXT[f.c]}, take ${n} Food.` : `Food: when it comes into your kitchen, if ${FORAGE_TXT[f.c]}, take ${n} Food.`; }
+    t = FORAGE_EVENT[f.c] ? `Food: when ${FORAGE_TXT[f.c]}, take ${n} Food.` : f.rep ? (process.env.FORAGEANY ? `Food: each turn while ${FORAGE_TXT[f.c]}, take ${n} Food.` : `Food: once on each of your turns, if ${FORAGE_TXT[f.c]}, take ${n} Food.`) : process.env.FORAGEANY ? `Food: when ${FORAGE_TXT[f.c]} (as this rat or another arrives), take ${n} Food. Again only after it stops being true.` : `Food: when it comes into your kitchen, if ${FORAGE_TXT[f.c]}, take ${n} Food.`; }
   if (kind === 'sewer' && process.env.SEWERWILD) t = (t ? t + ' ' : '') + 'Counts as every breed for Food conditions.';
   return t;
 }
@@ -724,7 +726,7 @@ const FORAGE_SHORT = { tuck: 'a rat goes into its pouch', hurt: 'you lose stars'
 function forageShort(kind) {   // compact form for printed cards
   if (!process.env.FORAGE) return '';
   const f = FORAGEMAP()[kind]; let t = '';
-  if (f && FORAGE_SHORT[f.c]) t = FORAGE_EVENT[f.c] ? `<b>Food when</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food` : `<b>Food ${f.rep ? 'each turn' : 'on arrival'}:</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food`;
+  if (f && FORAGE_SHORT[f.c]) t = FORAGE_EVENT[f.c] ? `<b>Food when</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food` : process.env.FORAGEANY ? (f.rep ? `<b>Food each turn while</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food` : `<b>Food when you have</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food`) : `<b>Food ${f.rep ? 'each turn' : 'on arrival'}:</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food`;
   if (kind === 'sewer' && process.env.SEWERWILD) t = (t ? t + '<br>' : '') + '<b>Food:</b> counts as every breed.';
   return t;
 }
@@ -736,6 +738,15 @@ function forageCheck(g) {
     // 'hurt': each such rat gives Food when its owner loses stars (once per loss)
     if (q._starsSeen != null && q.stars < q._starsSeen) for (const r of q.rats) { const f = M[r.kind]; if (f && f.c === 'hurt') forageFood(g, q, `${r.name}: you lost ${q._starsSeen - q.stars === 1 ? 'a star' : 'stars'}`, f.n || 1, 'hurt', r.id); }
     q._starsSeen = q.stars;
+    if (process.env.FORAGEANY) {
+      // FORAGEANY (test, 14 Dec): a "when your kitchen gets …" condition pays when it turns true after ANY rat arrives,
+      // for each rat that carries it (not only when that rat itself arrives); it can pay again only after it has turned false
+      const arrived = q.rats.some(r => r._home !== q.id); for (const r of q.rats) if (r._home !== q.id) { r._home = q.id; r._fOn = undefined; }
+      for (const r of q.rats) { const f = M[r.kind]; if (!f || f.rep || f.c === 'hurt' || f.c === 'tuck') continue;
+        const on = forageOk(g, q, r, f.c, false);
+        if (on && !r._fOn && (arrived || r._fOn === undefined)) forageFood(g, q, `${r.name}: ${f.c}`, f.n || FORAGE_N[f.c] || 1, f.c, r.id);
+        r._fOn = on; }
+    } else
     for (const r of q.rats) {
       if (r._home === q.id) continue;
       r._home = q.id;
@@ -1084,7 +1095,7 @@ function apply0(g, p, act, targetId, ratId) {
       bin(takeCard(act.id));
       p.rats = p.rats.filter(x => x.id !== r.id);
       g.bins.push({ id: r.id, rat: r });
-      while (g.alley.length) g.bins.push(g.alley.pop());   // shuffle: the face-down top rat goes back in too
+      if (!process.env.RATDISC) while (g.alley.length) g.bins.push(g.alley.pop());   // shuffle: the face-down top rat goes back in too
       E.refillAlley(g);
       const b = E.takeFromAlley(g, null);
       if (b) E.ratEnters(g, p, b.rat);
@@ -1206,6 +1217,14 @@ function apply0(g, p, act, targetId, ratId) {
       if (global.__v5) global.__v5.megaFed = (global.__v5.megaFed || 0) + 1;
       break;
     }
+    case 'paytrap': {
+      const c = p.hand.find(x => x.card === 'food'); if (!c || !(p.traps || []).length) break;
+      p.hand.splice(p.hand.indexOf(c), 1); const tr = p.traps.shift(); g.bins.push({ id: tr.id, rat: tr });
+      if (!process.env.RATDISC) { while (g.alley.length) g.bins.push(g.alley.pop()); E.refillAlley(g); }
+      E.logAdd(g, `${p.name} pays 1 Food to get rid of a Rat Trap.`);
+      if (global.__v5) global.__v5.trapPaid = (global.__v5.trapPaid || 0) + 1;
+      break;
+    }
     case 'baitfood': {
       const t = (p.traps || []).find(x => !x.bait), c = p.hand.find(x => x.card === 'food' && x.col === act.col);
       if (!t || !c) break;
@@ -1220,7 +1239,7 @@ function apply0(g, p, act, targetId, ratId) {
       if (tr.bait) { p.hand.push(tr.bait); tr.bait = null; }   // Food bait comes back to your hand
       p.rats = p.rats.filter(x => x.id !== r.id);
       g.bins.push({ id: r.id, rat: r }); g.bins.push({ id: tr.id, rat: tr });
-      while (g.alley.length) g.bins.push(g.alley.pop()); E.refillAlley(g);   // shuffled back in
+      if (!process.env.RATDISC) while (g.alley.length) g.bins.push(g.alley.pop()); E.refillAlley(g);   // shuffled back in
       E.logAdd(g, `${p.name} baits the Rat Trap with a ${r.name}: both go back into the rat deck.`);
       if (global.__v5) global.__v5.baits = (global.__v5.baits || 0) + 1;
       break;
@@ -1385,6 +1404,8 @@ function botTurnV5(g, p) {
     if (pch) { const c = p.rats.filter(r => r.id !== pch.mamaId && r.w === 1 && r.prop !== 'pouch' && r.kind !== 'hog').sort((x, y) => (y.heat - x.heat) || ((x.prop ? 1 : 0) - (y.prop ? 1 : 0)))[0]; if (c) { apply(g, p, pch, null, c.id); continue; } }
     const fm = acts.find(a => a.type === 'feedmega');
     if (fm) { apply(g, p, fm, null, fm.ratId); continue; }
+    const pt = acts.find(a => a.type === 'paytrap');
+    if (pt && (isFull(p) || kitchenSlots(p) >= (+process.env.KCAP || 6) - 1) && foodTotal(p) > p.rats.filter(r => r.kind === 'megafat').length) { apply(g, p, pt); continue; }
     const bf = acts.find(a => a.type === 'baitfood');
     if (bf && foodTotal(p) >= 2 && !isFull(p)) { apply(g, p, bf); continue; }
     const bait = acts.find(a => a.type === 'bait');

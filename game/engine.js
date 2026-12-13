@@ -526,7 +526,14 @@ const ALLEY_SIZE = process.env.V5 ? 1 : 3;
 function refillAlley(g) {
   while (g.alley.length < ALLEY_SIZE) {
     let idx = -1;
-    if (process.env.V5) { if (g.bins.length) idx = Math.floor(Math.random() * g.bins.length); }   // V5: face-down rat deck; returned rats are shuffled back in
+    if (process.env.V5 && process.env.RATDISC) {
+      // RATDISC (test, 14 Dec): rats leaving play go face-up onto a rat discard pile; when the rat deck runs out, shuffle the discard pile into a new deck
+      if (!g._deckIds) g._deckIds = new Set(g.bins.map(b => b.id));
+      let pool = g.bins.map((b, i) => g._deckIds.has(b.id) ? i : -1).filter(i => i >= 0);
+      if (!pool.length && g.bins.length) { g._deckIds = new Set(g.bins.map(b => b.id)); pool = g.bins.map((b, i) => i); g._ratReshuffles = (g._ratReshuffles || 0) + 1; logAdd(g, 'The rat deck is empty: the rat discard pile is shuffled into a new rat deck.'); }
+      if (pool.length) { idx = pool[Math.floor(Math.random() * pool.length)]; g._deckIds.delete(g.bins[idx].id); }
+    }
+    else if (process.env.V5) { if (g.bins.length) idx = Math.floor(Math.random() * g.bins.length); }   // V5: face-down rat deck; returned rats are shuffled back in
     else for (let i = g.bins.length - 1; i >= 0; i--) { if (g.bins[i].rat) { idx = i; break; } }
     if (idx < 0) break;                       // bins exhausted
     const got = g.bins.splice(idx, 1)[0];
