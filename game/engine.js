@@ -522,9 +522,10 @@ function ratEnters(g, p, rat) {
 function ratToBinsBottom(g, rat) { g.bins.unshift({ id: rat.id, rat }); }
 
 // Keep the Alley topped up to 3 face-up rats from the bins.
-const ALLEY_SIZE = process.env.V5 ? 1 : 3;
+const ALLEY_SIZE = process.env.V5 ? (+process.env.ROW || 1) : 3;   // ROW (test, 15 Dec): N rats face-up to choose from
 function refillAlley(g) {
-  while (g.alley.length < ALLEY_SIZE) {
+  let guard = 0;
+  while (g.alley.length < ALLEY_SIZE && guard++ < 60) {
     let idx = -1;
     if (process.env.V5 && process.env.RATDISC) {
       // RATDISC (test, 14 Dec): rats leaving play go face-up onto a rat discard pile; when the rat deck runs out, shuffle the discard pile into a new deck
@@ -539,16 +540,25 @@ function refillAlley(g) {
     const got = g.bins.splice(idx, 1)[0];
     if (got.rat && got.rat._pouch) { g.bins.push({ id: got.rat._pouch.id, rat: got.rat._pouch }); got.rat._pouch = null; }   // a pouched rat went back into the deck with its Pouch Rat
     if (got.rat && got.rat.kind === 'hog') got.rat.w = 1;
+    if (got.rat && got.rat._fat) { got.rat.w -= got.rat._fat; if (process.env.FATHEAT) got.rat.heat -= got.rat._fat; got.rat._fat = 0; }   // FATTEN: the tucked Food goes back to the pile
     if (got.rat) { got.rat._chilliBy = null; got.rat._catShield = false; got.rat._stink = 0; got.rat._tag = 0; }   // placed cards (Hot Chilli, Cat) are discarded when a rat leaves play
     if (got.rat && got.rat._muzzled) { got.rat.prop = got.rat._muzzled; got.rat._muzzled = null; }   // tucked nerfs are discarded when a rat leaves play
     if (got.rat && got.rat._dis) { got.rat.heat -= got.rat._dis; got.rat._dis = 0; }   // fed food is discarded when a Hog leaves play
+    if (process.env.ROW && got.rat && got.rat.kind === 'trap' && g._rowReady) {
+      // ROW: a Rat Trap turned up for the face-up row snaps into the kitchen of the player whose take caused the refill
+      const q = g.players[g.active];
+      if (q && q.alive) { (q.traps = q.traps || []).push(got.rat); logAdd(g, `A Rat Trap is turned up and snaps shut in ${q.name}'s kitchen.`); if (global.__v5) global.__v5.trapsIn = (global.__v5.trapsIn || 0) + 1; continue; }
+    }
+    if (process.env.HEATW && got.rat) { if (!['sewer', 'grub', 'trap', 'hotrat'].includes(got.rat.kind)) got.rat.heat = Math.max(1, got.rat.w); }   // HEATW (test): a rat's heat = its weight
     g.alley.push(got);
   }
+  g._rowReady = true;
 }
 // Take a specific rat out of the Alley by id (or the first if unspecified).
 const FOODCOLS = ['red', 'blue', 'green'];
 function foodCol() { return process.env.FOODTYPES ? { col: FOODCOLS[Math.floor(Math.random() * 3)] } : {}; }
 function takeFromAlley(g, ratId) {
+  if (ratId === 'light') { let j = 0; g.alley.forEach((c, k) => { if (c.rat.w < g.alley[j].rat.w || (c.rat.w === g.alley[j].rat.w && c.rat.heat > g.alley[j].rat.heat)) j = k; }); ratId = g.alley[j] && g.alley[j].rat.id; }
   let i = ratId ? g.alley.findIndex(c => c.rat && c.rat.id === ratId) : -1;
   if (i < 0) {   // no choice given: heaviest rat, then coolest
     i = 0;
@@ -576,6 +586,11 @@ function fireScheduled(g, owner, t, cols) {
   const d = heatOf(t, cols);
   logAdd(g, d > 0 ? `Scheduled inspection hits ${t.name} for ${d} (${cols.join('/')}).` : `Scheduled inspection finds no ${cols.join('/')} heat at ${t.name}.`);
   damage(g, t, d);
+  // CATCH (test, 15 Dec): an inspection that finds CATCH+ heat also catches the heaviest rat of that breed: it goes back into the rat deck
+  if (process.env.CATCH && d >= +process.env.CATCH && t.alive) {
+    const pool = t.rats.filter(r => cols.includes(r.col) && r.col);
+    if (pool.length) { pool.sort((a, b) => b.w - a.w || b.heat - a.heat); const r = pool[0]; t.rats = t.rats.filter(x => x !== r); g.bins.push({ id: r.id, rat: r }); logAdd(g, `The inspector catches ${t.name}'s ${r.name}: it goes back into the rat deck.`); if (global.__v5) global.__v5.caught = (global.__v5.caught || 0) + 1; }
+  }
   tollPay(g, owner, t);
 }
 // Toll Rat: a RIVAL who inspects you gives you a card (not a Snap you draw yourself)
@@ -646,7 +661,9 @@ function checkWin(g, p) {
   // v4.1: Rat King is only crowned at the START of the holder's own turn
   // (startTurn sets g._crown). Everyone gets one round to knock them down.
   // CROWNDECL (test, 13 Dec): you must also have ENDED your previous turn on Rat King weight (you took the crown token)
-  if (p.alive && g._crown === p.id && winWeight(p, g.turn) >= THRESHOLD && (!process.env.CROWNDECL || p._crownReady)) {
+  // RKDROP (test, 15 Dec): Rat King needs 1 less weight for each closed stall (min 5), so the end game can't stall
+  const RKNEED = process.env.RKDROP ? Math.max(5, THRESHOLD - g.players.filter(x => !x.alive).length) : THRESHOLD;
+  if (p.alive && g._crown === p.id && winWeight(p, g.turn) >= RKNEED && (!process.env.CROWNDECL || p._crownReady)) {
     g.over = true; g.winner = p.id;
     logAdd(g, `${p.name} becomes RAT KING with weight ${weight(p)}!`);
     return true;

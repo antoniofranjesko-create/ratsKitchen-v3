@@ -341,7 +341,7 @@ function payFood(g, p, n) {
 //   V5TURN=ad   : play 1 attack and/or 1 defence | take a rat | draw a card
 //   V5TURN=plus : play 1 card AND then take a rat or draw a card
 const BREEDCOST = () => +(process.env.BREEDCOST || 3);
-const V5FREE = { keep2: 1, feedmega: 1, baitfood: 1, paytrap: 1, pouch: 1, bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
+const V5FREE = { keep2: 1, feedmega: 1, baitfood: 1, paytrap: 1, fatten: 1, pouch: 1, bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
 const V5DEF = { deepclean: 1, tonic_heal: 1, food_heal: 1, eat_lastresort: 1, boardup: 1, cat: 1, gambit: 1, copycat: 1, backdoor: 1 };
 // ARMDEF: arming an inspection names no rival yet, so it counts as a card on yourself
 if (process.env.ARMDEF) { V5DEF.sched1 = 1; V5DEF.sched2 = 1; }
@@ -569,6 +569,9 @@ function legalActions(g, p) {
     const cols = [...new Set(p.hand.filter(c => c.card === 'food' && c.col).map(c => c.col))];
     for (const col of cols) push({ type: 'baitfood', col, label: `Bait the Rat Trap with ${col} Food (it lures the next ${col} rat drawn)` });
   }
+  // ── FATTEN (test, 15 Dec): free on your turn, tuck 1 Food under one of your rats with no Food on it: +1 weight (FATHEAT: and +1 heat) ──
+  if (process.env.FATTEN && foodTotal(p) >= 1) for (const r of p.rats.filter(x => !x._fat && !['hog', 'megafat', 'giant', 'hotrat'].includes(x.kind)))
+    push({ type: 'fatten', ratId: r.id, label: `Fatten the ${r.name}: tuck 1 Food under it (+1 weight${process.env.FATHEAT ? ', +1 heat' : ''})` });
   // ── HUNGRY MEGA FAT (7 Dec, MEGAHUNGER=choose): feed each Mega Fat 1 Food this turn, or it leaves at the end of your turn ──
   if (process.env.MEGAHUNGER === 'choose' && foodTotal(p) >= 1) for (const r of p.rats.filter(x => x.kind === 'megafat' && !(p._megaFed || {})[x.id]))
     push({ type: 'feedmega', ratId: r.id, label: 'Feed the Mega Fat Rat 1 Food (or it leaves at the end of your turn)' });
@@ -825,7 +828,7 @@ function apply0(g, p, act, targetId, ratId) {
     if (act.type === 'v5rat') {
       S.rat++;
       // V5MARKET (trial): 'go to market' = take a rat (if there's room) and draw a card; MKFOOD adds 1 Food
-      if (!process.env.V5MARKET || canGainRat(p)) { const b = E.takeFromAlley(g, null); if (b) { if (E.ratEnters(g, p, b.rat)) E.logAdd(g, `${p.name} takes a ${b.rat.name} from the rat deck.`); else if (!b.rat._luredBy) E.logAdd(g, `${p.name}'s kitchen is closed to rats — it goes back.`); delete b.rat._luredBy; } }
+      if (!process.env.V5MARKET || canGainRat(p)) { const b = E.takeFromAlley(g, process.env.ROW ? ratId : null); if (b) { if (E.ratEnters(g, p, b.rat)) E.logAdd(g, `${p.name} takes a ${b.rat.name} from the rat deck.`); else if (!b.rat._luredBy) E.logAdd(g, `${p.name}'s kitchen is closed to rats — it goes back.`); delete b.rat._luredBy; } }
       if (process.env.V5MARKET && p.alive && !g.over) { const c = E.drawCard(g); if (c) resolveDraw(g, p, c, true); }
       if (process.env.MKFOOD && p.alive) p.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
       return;
@@ -1110,7 +1113,7 @@ function apply0(g, p, act, targetId, ratId) {
       const dest = (t && act.targets && act.targets.includes(t.id)) ? t : null;
       if (!dest) break;   // no legal kitchen chosen — card stays in hand
       bin(takeCard(act.id));
-      const b = E.takeFromAlley(g, ratId);
+      const b = E.takeFromAlley(g, ratId || (process.env.ROW && dest.id !== p.id ? 'light' : null));
       if (b && dest.id === p.id) {
         if (E.ratEnters(g, p, b.rat)) { p._ratsIn++; p._playedRat = true; }
         E.logAdd(g, `${p.name} delivers a ${b.rat.name} from the rat deck to their own kitchen.`);
@@ -1209,6 +1212,13 @@ function apply0(g, p, act, targetId, ratId) {
       } else if (b && process.env.V5) { E.logAdd(g, `${p.name}'s kitchen is closed to rats — the Breeder's rat goes back.`); }   // ratEnters already returned it to the rat deck
       p._bredThisTurn = true; p._actedBuild = true; break;
     }
+    case 'fatten': {
+      const r = p.rats.find(x => x.id === (act.ratId || ratId)); if (!r || r._fat || !payFood(g, p, 1)) break;
+      r._fat = 1; r.w += 1; if (process.env.FATHEAT) r.heat += 1;
+      E.logAdd(g, `${p.name} fattens the ${r.name} (weight ${r.w}).`);
+      if (global.__v5) global.__v5.fatten = (global.__v5.fatten || 0) + 1;
+      break;
+    }
     case 'feedmega': {
       const r = p.rats.find(x => x.id === (act.ratId || ratId) && x.kind === 'megafat');
       if (!r || (p._megaFed || {})[r.id] || !payFood(g, p, 1)) break;
@@ -1286,7 +1296,7 @@ function apply0(g, p, act, targetId, ratId) {
       } else if (act.feed === 'alpha') {
         p._alphaGuard = true;
       } else if (act.feed === 'grow') {
-        fr.w = Math.min(3, fr.w + 1);
+        fr.w = Math.min(3, fr.w + 1); if (process.env.HEATW) fr.heat = Math.max(1, fr.w) + (fr._dis || 0);
         E.logAdd(g, `${p.name} feeds the Hog Rat — it grows to weight ${fr.w}.`);
       } else if (act.feed === 'spice') {
         const victim = p.rats.find(x => x._chilliBy);
@@ -1404,6 +1414,12 @@ function botTurnV5(g, p) {
     if (pch) { const c = p.rats.filter(r => r.id !== pch.mamaId && r.w === 1 && r.prop !== 'pouch' && r.kind !== 'hog').sort((x, y) => (y.heat - x.heat) || ((x.prop ? 1 : 0) - (y.prop ? 1 : 0)))[0]; if (c) { apply(g, p, pch, null, c.id); continue; } }
     const fm = acts.find(a => a.type === 'feedmega');
     if (fm) { apply(g, p, fm, null, fm.ratId); continue; }
+    const fts = acts.filter(a => a.type === 'fatten');
+    if (fts.length && foodTotal(p) > p.rats.filter(r => r.kind === 'megafat' && !(p._megaFed || {})[r.id]).length) {
+      const bh = col => p.rats.filter(r => r.col === col).reduce((s2, r) => s2 + r.heat, 0);
+      fts.sort((x, y) => { const rx = p.rats.find(r => r.id === x.ratId), ry = p.rats.find(r => r.id === y.ratId); return (rx && ry) ? bh(rx.col) - bh(ry.col) : 0; });
+      apply(g, p, fts[0]); continue;
+    }
     const pt = acts.find(a => a.type === 'paytrap');
     if (pt && (isFull(p) || kitchenSlots(p) >= (+process.env.KCAP || 6) - 1) && foodTotal(p) > p.rats.filter(r => r.kind === 'megafat').length) { apply(g, p, pt); continue; }
     const bf = acts.find(a => a.type === 'baitfood');
