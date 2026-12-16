@@ -388,7 +388,8 @@ function legalActions(g, p) {
   const opps = E.opponents(g, p).filter(o => o.boardup === 0);
   const push = (a) => acts.push(a);
   if (p._look3) { for (const c of p._look3) push({ type: 'keep2', id: c.id, card: c.card, label: `Put back ${(E.CARDS[c.card] || {}).name || c.card}` }); return acts; }
-  const freeZones = list => list.filter(o => !p._hitZones[o.id] && !(process.env.KROUND && g._roundHit && g._roundHit[o.id]));   // zone-once (+ KROUND: once per round per kitchen)
+  const fair = o => process.env.FAIRGAME && E.weight(o) >= E.THRESHOLD;   // FAIRGAME (test, 16 Dec): a kitchen on Rat King weight isn't protected by the once-per-round limit
+  const freeZones = list => list.filter(o => !p._hitZones[o.id] && !(process.env.KROUND && g._roundHit && g._roundHit[o.id] && !fair(o)));   // zone-once (+ KROUND: once per round per kitchen)
   const capped = false;   // unlimited card play (confirmed direction)
   const noArm = g.market && g.market.event === 'day_off';   // Inspector's Day Off
 
@@ -525,7 +526,7 @@ function legalActions(g, p) {
   }
   if (p.armed && p.armed.age >= 1) {
     const colsLabel = (p.armed.cols || []).join('/');
-    const rh = o => process.env.KROUND && g._roundHit && g._roundHit[o.id];
+    const rh = o => process.env.KROUND && g._roundHit && g._roundHit[o.id] && !(process.env.FAIRGAME && E.weight(o) >= E.THRESHOLD);
     const blocked = E.opponents(g, p).filter(o => o.boardup > 0 || p._hitZones[o.id] || rh(o));
     const legal = E.opponents(g, p).filter(o => o.boardup === 0 && !p._hitZones[o.id] && !rh(o));
     if (!legal.length && blocked.length) {

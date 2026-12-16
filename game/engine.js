@@ -664,6 +664,8 @@ function checkWin(g, p) {
   // RKDROP (test, 15 Dec): Rat King needs 1 less weight for each closed stall (min 5), so the end game can't stall
   const RKNEED = process.env.RKDROP ? Math.max(5, THRESHOLD - g.players.filter(x => !x.alive).length) : THRESHOLD;
   if (p.alive && g._crown === p.id && winWeight(p, g.turn) >= RKNEED && (!process.env.CROWNDECL || p._crownReady)) {
+    // CROWNS (test, 16 Dec): each crowned turn earns a badge; the game ends at CROWNS badges (total, not in a row)
+    if (+process.env.CROWNS > 1) { p._badges = (p._badges || 0) + 1; if (p._badges < +process.env.CROWNS) { logAdd(g, `${p.name} holds the crown: badge ${p._badges} of ${process.env.CROWNS}.`); return false; } }
     g.over = true; g.winner = p.id;
     logAdd(g, `${p.name} becomes RAT KING with weight ${weight(p)}!`);
     return true;
