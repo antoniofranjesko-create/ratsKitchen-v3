@@ -413,6 +413,8 @@ function newGame(playerDefs) {
   }
   // shuffle the set-aside WD cards back into the deck
   for (const c of setAside) g.deck.push(c);
+  // MDDRAWN=n (test, 16 Dec): each Market Day becomes n cards in the market deck that fire when drawn (then leave the game; the drawer draws again); no round die
+  if (+process.env.MDDRAWN > 0) { for (const md of buildMarketDeck()) for (let k = 0; k < +process.env.MDDRAWN; k++) g.deck.push({ id: rid(), mdcard: { ...md, id: rid() } }); g.marketDeck = []; }
   shuffle(g.deck);
   refillAlley(g);
   // STARTRATS (test lever): each player starts with N rats from the rat deck

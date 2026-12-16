@@ -13,6 +13,7 @@ function startTurn(g) {
   // (incl. game start) we flip the next Market Day, which applies all round.
   if ((g._roundCounter || 0) <= 0) {
     g._roundSeen = null;
+    if (+process.env.MDDRAWN > 0) g._round = (g._round || 0) + 1; else
     flipMarketDay(g);
     EV.mark(g, { k: 'market' });
     g._roundCounter = g.players.filter(pp => pp.alive).length;
@@ -130,6 +131,14 @@ function startTurn(g) {
 // action cards actually land in hand. Returns 'again' if a Runner chains.
 function resolveDraw(g, p, c, record) {
   const note = o => { if (record) g.justDrew.push(o); };
+  if (c.mdcard) {   // MDDRAWN: a Market Day drawn from the market deck fires once, leaves the game, and the drawer draws again
+    const r0 = g._round; g.market = null; g.marketDeck = [c.mdcard];
+    E.logAdd(g, `${p.name} draws a Market Day card.`); flipMarketDay(g);
+    g._round = r0; g.marketDiscard = g.marketDiscard.filter(m => m.id !== c.mdcard.id); g.market = null;
+    if (global.__md) global.__md[c.mdcard.event] = (global.__md[c.mdcard.event] || 0) + 1;
+    if (g.over || !p.alive) return null;
+    const c2 = E.drawCard(g); return c2 ? resolveDraw(g, p, c2, record) : null;
+  }
   if (c.rat) {
     if (c.rat.kind === 'hotrat') {
       // Hot Ratato is HELD in hand, to be thrown into a rival later.
