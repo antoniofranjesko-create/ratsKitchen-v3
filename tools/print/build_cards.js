@@ -117,7 +117,7 @@ function poker(c) {
   if (c.ref) return `<div class="card poker" style="--c:${col}"><div class="band">${label}</div><div class="title">Your turn</div>
     <ol class="ref"><li>Cards on your rats <b>resolve</b> (Hot Chilli goes off).</li><li><b>Rat King check:</b> ${RK}+ rat weight = you win.</li>
     <li><b>Each-turn Food</b> (Grub, Lookout).</li><li><b>Draw 1</b> market card.</li>
-    <li><b>One choice:</b> play <b>any cards</b> (each rival kitchen can be <span style="color:${SIDE.rival[1]}">attacked</span> once per round) · or take the top rat · or <b>go to market</b>: draw 1 card and take 1 Food.</li>
+    <li><b>One choice:</b> play <b>any cards</b> (<span style="color:${SIDE.rival[1]}">attack</span> each rival kitchen once per turn) · or take the top rat · or <b>go to market</b>: draw 1 card and take 1 Food.</li>
     <li><b>End:</b> an unfed Mega Fat goes back; a Territorial on you ends.</li></ol>
     <div class="small"><b>Free on your turn:</b> fire your armed inspection; feed rats (each once); bait a trap or pay 1 Food to clear it; Lookout.<br>
     <b>Kitchen:</b> 6 places; 3 rats of one breed take 2. A <b>full</b> kitchen can't take in a rat (no taking, delivering or dumping one into it).<br><b>Triples</b> (3 of a breed): Rex can't be stolen or nerfed · Hairless: at market, look at 3 cards, keep 2 · Dumbo: 1 Food heals 1 star.<br><b>Market Day:</b> roll the d4 each round (d6 with optional days).</div></div>`;
@@ -214,7 +214,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <li><b>Each-turn Food:</b> Grub and Lookout Rats give their Food if their condition holds.</li>
 <li><b>Draw 1</b> market card. A Snap Inspection fires on you straight away.</li>
 <li><b>Make one choice:</b>
- <ul><li><b>Play cards:</b> as many as you like. <b>Each rival kitchen can be attacked only once per round</b>, by anyone: mark it (a token, or leave the attack card face-up beside it) until the round ends. Firing an inspection, Poach, Muzzle and every other card aimed at a rival count as an attack.</li>
+ <ul><li><b>Play cards:</b> as many as you like, but <b>you can attack each rival kitchen only once per turn</b>. Firing an inspection, Poach, Muzzle and every other card aimed at a rival count as an attack.</li>
  <li><b>Take a rat:</b> the top rat of the rat deck goes into your kitchen. If it's a <b>Rat Trap</b>, the trap goes in instead.</li>
  <li><b>Go to market:</b> draw 1 market card and take 1 Food from the Food pile.</li></ul></li>
 <li><b>End:</b> a Mega Fat Rat you didn't feed goes back into the rat deck; a Territorial on your kitchen ends (discard it).</li></ol>

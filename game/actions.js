@@ -39,7 +39,7 @@ function startTurn(g) {
   p._actedBuild = false;
   p._plays = 0;           // play counter (unlimited play — retained for telemetry / optional future cap)
   p._ratsIn = 0;
-  p._playedRat = false;   // one rat into your kitchen per turn (Ratato/hand-play)
+  p._playedRat = false; p._ownDone = false;   // OWNONCE: one card on your own kitchen per turn   // one rat into your kitchen per turn (Ratato/hand-play)
   p._hitZones = {};
   p._sowUsed = false;
   p._bredThisTurn = false;
@@ -411,7 +411,7 @@ function v5ok(p, cat) {
   if (m === 'one') return u.total < 1;
   if (m === 'two') return u.total < 2;   // 22 Nov: any 2 cards, no attack/defence split
   if (m === 'cat3') return u.total < (p._playCap || +(process.env.PLAYCAP || 2)) && !u[cat];
-  if (m === 'side' && process.env.KROUND) return cat !== 'mixed' && (cat !== 'def' || !process.env.KRDEF || !u.def);   // KROUND: no card limit (KRDEF: still 1 Defend)
+  if (m === 'side' && (process.env.KROUND || process.env.ANYCARDS)) return cat !== 'mixed' && (cat !== 'def' || !process.env.KRDEF || !u.def);   // KROUND or ANYCARDS: no card limit (KRDEF: still 1 Defend); ANYCARDS (18 Dec) keeps 'as many cards as you like' without the once-per-round rule
   if (m === 'side') return cat !== 'mixed' && u.total < (p._playCap || +(process.env.PLAYCAP || 2)) && !u[cat];
   return !u[cat];   // ad
 }
@@ -432,7 +432,7 @@ function legalActions(g, p) {
     if (process.env.V5 && !v5ok(p, 'att') && !v5ok(p, 'def') && !v5ok(p, 'nb')) break;
     const t = c.card;
     // ---- Ratato Rat held in hand → play into a rival kitchen (attack) ----
-    if (c.ratcard && c.ratcard.kind === 'hotrat' && true && !p._playedRat) {
+    if (c.ratcard && c.ratcard.kind === 'hotrat' && true && !(process.env.OWNONCE ? false : p._playedRat)) {
       const tg = freeZones(opps).filter(o => !isFull(o));
       if (tg.length) push({ id: c.id, type: 'play_ratato', needsTarget: true, targets: tg.map(o => o.id), label: 'Throw Hot Ratato into a rival' });
       continue;
@@ -474,7 +474,7 @@ function legalActions(g, p) {
     if (t === 'copycat' && process.env.COPY) {
       const all = g.players.filter(x => x.alive).flatMap(x => x.rats);
       const ft = foodTotal(p);
-      const can = (all.some(r => r.prop === 'breed') && ft >= BREEDCOST() && g.alley.length) || (all.some(r => r.prop === 'feed_draw') && ft >= 1) || (all.some(r => r.prop === 'scavenge') && ft >= 1 && g.closed && g.closed.length);
+      const can = (all.some(r => r.prop === 'breed') && ft >= BREEDCOST() && g.alley.length) || (all.some(r => r.prop === 'feed_draw') && ft >= 1) || (all.some(r => r.prop === 'scavenge') && (process.env.SCAVFREE || ft >= 1) && g.closed && g.closed.length);
       if (can) push({ id: c.id, type: t, label: 'Copycat' });
     }
     // ---- Muzzle / Disease (test): tuck under a rival's rat; Spice can't be debuffed ----
@@ -527,11 +527,11 @@ function legalActions(g, p) {
     // counts as touching that kitchen.
     if (t === 'delivery' && g.alley.length) {
       const tg = freeZones(opps).filter(o => o.territorial === 0 && !isFull(o)).map(o => o.id);
-      if (canGainRat(p) && !p._playedRat) tg.unshift(p.id);
+      if (canGainRat(p) && !(process.env.OWNONCE ? false : p._playedRat)) tg.unshift(p.id);
       if (tg.length) push({ id: c.id, type: t, needsAlleyRat: true, needsTarget: true, targets: tg, label: 'Special Delivery (top rat of the rat deck → any kitchen)' });
     }
     // ---- dodgy inspector: lose a star, take any alley rat ----
-    if (t === 'desperate' && p.stars >= 2 && g.alley.length && canGainRat(p) && !p._playedRat)
+    if (t === 'desperate' && p.stars >= 2 && g.alley.length && canGainRat(p) && !(process.env.OWNONCE ? false : p._playedRat))
       push({ id: c.id, type: t, needsAlleyRat: true, label: 'Dodgy Inspector (-1 star → alley rat)' });
     // ---- pelican delivery: delayed Special Delivery on YOUR OWN kitchen ----
     if (t === 'pelican' && g.alley.length && !p._pelicanBy)
@@ -594,7 +594,7 @@ function legalActions(g, p) {
   }
   // Breeder Rat: FREE once per turn — take any rat from the Alley
   if (!p._bredThisTurn && canGainRat(p) && p.rats.some(r => r.prop === 'breed')
-      && g.alley.length && canGainRat(p) && !p._playedRat && (!process.env.SHEET || foodTotal(p) >= BREEDCOST()))
+      && g.alley.length && canGainRat(p) && !(process.env.OWNONCE ? false : p._playedRat) && (!process.env.SHEET || foodTotal(p) >= BREEDCOST()))
     push({ type: 'breed', needsAlleyRat: !process.env.V5, label: process.env.SHEET ? `Breeder: pay ${BREEDCOST()} Food, take the top rat` : 'Breeder: take an alley rat (free)' });
 
   // ── RAT TRAP (5 Dec): bait it with one of your rats, both go back into the rat deck ──
@@ -663,6 +663,8 @@ function legalActions(g, p) {
   }
   // end turn
   push({ type: 'end', label: 'End turn' });
+  // OWNONCE (test, 18 Dec): one card aimed at your own kitchen per turn (Defend cards, Special Delivery to yourself); replaces the one-rat-in rule
+  if (process.env.OWNONCE && p._ownDone) { for (const a of acts) if (a.type === 'delivery' && a.targets) a.targets = a.targets.filter(t => t !== p.id); const keep = acts.filter(a => !V5DEF[a.type] && !(a.type === 'delivery' && a.targets && !a.targets.length)); acts.length = 0; acts.push(...keep); }
   return acts;
 }
 
@@ -725,6 +727,7 @@ function forageOk(g, q, r, c, arriving) {
   const f = {
     mix: () => Object.keys(cols).length + wild >= 3,
     light: () => before < 4,
+    always: () => true,   // FORAGER test: a weight-0 rat that brings in 1 Food every turn
     triple: () => same >= 3,
     four: () => same >= 4,
     five: () => same >= 5,
@@ -748,7 +751,7 @@ function forageOk(g, q, r, c, arriving) {
   return !!(f && f());
 }
 // card text for a rat's Food condition (shown online and printed)
-const FORAGE_TXT = { tuck: 'a rat goes into its pouch', hurt: 'you lose stars', pair: 'you have 2 of its breed', twobreeds: 'your kitchen has 2 or more breeds', stars3: 'you are on 3 stars or fewer', pouchfull: 'a rat is in its pouch', fewrats: 'you have 3 rats or fewer', mix: 'your kitchen has all 3 breeds', light: 'your kitchen weighs under 4', empty: 'it is your only rat', hit: 'your kitchen has been attacked this round',
+const FORAGE_TXT = { always: 'it is in your kitchen', tuck: 'a rat goes into its pouch', hurt: 'you lose stars', pair: 'you have 2 of its breed', twobreeds: 'your kitchen has 2 or more breeds', stars3: 'you are on 3 stars or fewer', pouchfull: 'a rat is in its pouch', fewrats: 'you have 3 rats or fewer', mix: 'your kitchen has all 3 breeds', light: 'your kitchen weighs under 4', empty: 'it is your only rat', hit: 'your kitchen has been attacked this round',
   triple: 'you have 3 of its breed', four: 'you have 4 or more of its breed', six: 'you have 6 rats in your kitchen', low: 'you are on 2 stars or fewer',
   pairs: 'you have 2 of every breed', fill: 'it takes your kitchen\'s last place', big: 'a Mega Fat or Giant is already there', fewest: 'you have the fewest stars at the table',
   lightest: 'your kitchen is the lightest at the table', crowd: 'you have the most rats at the table', nerfed: 'a rival\'s card is on one of your rats' };
@@ -760,7 +763,7 @@ function forageText(kind) {
   if (kind === 'sewer' && process.env.SEWERWILD) t = (t ? t + ' ' : '') + 'Counts as every breed for Food conditions.';
   return t;
 }
-const FORAGE_SHORT = { tuck: 'a rat goes into its pouch', hurt: 'you lose stars', pair: '2 of its breed', twobreeds: '2 or more breeds', stars3: 'you on 3 stars or fewer', pouchfull: 'a rat in its pouch', fewrats: '3 rats or fewer', mix: 'all 3 breeds', light: 'kitchen under 4', empty: 'your only rat', hit: 'your kitchen attacked this round', triple: '3 of its breed',
+const FORAGE_SHORT = { always: 'in your kitchen', tuck: 'a rat goes into its pouch', hurt: 'you lose stars', pair: '2 of its breed', twobreeds: '2 or more breeds', stars3: 'you on 3 stars or fewer', pouchfull: 'a rat in its pouch', fewrats: '3 rats or fewer', mix: 'all 3 breeds', light: 'kitchen under 4', empty: 'your only rat', hit: 'your kitchen attacked this round', triple: '3 of its breed',
   four: '4+ of its breed', six: '6 rats in your kitchen', low: 'you on 2 stars or fewer', pairs: '2 of every breed', fill: 'it fills your kitchen', big: 'a Mega Fat or Giant there' };
 function forageShort(kind) {   // compact form for printed cards
   if (!process.env.FORAGE) return '';
@@ -837,6 +840,7 @@ function apply(g, p, act, targetId, ratId) {
   EV.mark(g, { k: 'sync' });   // anything that happened before this play is its own event
   const held = act.id ? p.hand.find(c => c.id === act.id) : null;
   const res = apply0(g, p, act, targetId, ratId);
+  if (process.env.OWNONCE && (V5DEF[act.type] || (act.type === 'delivery' && targetId === p.id))) p._ownDone = true;
   if (process.env.KROUND && targetId && targetId !== p.id && !['feed', 'v5rat', 'v5card', 'v5food', 'end'].includes(act.type)) { g._roundHit = g._roundHit || {}; g._roundHit[targetId] = true; }
   if (hk) global.__applyHook.post(hk);
   kind3Check(g);
@@ -1093,7 +1097,7 @@ function apply0(g, p, act, targetId, ratId) {
       const all = g.players.filter(x => x.alive).flatMap(x => x.rats);
       let done = false;
       if (all.some(r => r.prop === 'breed') && foodTotal(p) >= BREEDCOST() && g.alley.length && E.weight(p) < THRESHOLD) { payFood(g, p, BREEDCOST()); const b = E.takeFromAlley(g, null); if (b) E.ratEnters(g, p, b.rat); done = 'breeder'; }
-      else if (all.some(r => r.prop === 'scavenge') && g.closed && g.closed.length && foodTotal(p) >= 1) { payFood(g, p, 1); p.hand.push(g.closed.splice(Math.floor(Math.random() * g.closed.length), 1)[0]); done = 'scavenger'; }
+      else if (all.some(r => r.prop === 'scavenge') && g.closed && g.closed.length && (process.env.SCAVFREE || foodTotal(p) >= 1)) { if (!process.env.SCAVFREE) payFood(g, p, 1); p.hand.push(g.closed.splice(Math.floor(Math.random() * g.closed.length), 1)[0]); done = 'scavenger'; }
       else if (all.some(r => r.prop === 'feed_draw') && foodTotal(p) >= 1) { payFood(g, p, 1); const c = E.drawCard(g); if (c) resolveDraw(g, p, c, true); done = 'runner'; }
       if (!done) break;   // nothing to copy: card stays in hand
       bin(takeCard(act.id));
@@ -1310,8 +1314,8 @@ function apply0(g, p, act, targetId, ratId) {
       break;
     }
     case 'feed': {
-      // pay 1 Food
-      if (!payFood(g, p, 1)) break;
+      // pay 1 Food (SCAVFREE test: the Scavenger's card is free)
+      if (!(process.env.SCAVFREE && act.feed === 'scav') && !payFood(g, p, 1)) break;
       if (global.__v5) global.__v5.feed = (global.__v5.feed || 0) + 1;
       const fr = p.rats.find(x => x.id === (act.ratId || ratId));
       if (!fr) break;

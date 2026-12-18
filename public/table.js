@@ -550,9 +550,9 @@ function whyNot(c) {
   if (!myTurn()) return 'You can play this on your turn.';
   if (u.drew) return 'You took a rat, Food or a card this turn, so no cards can be played.';
   if (/^wd_/.test(k)) return 'This fires when drawn.';
-  const m = { poach: 'No rival has a weight-1 rat you can poach, or those kitchens were attacked this round.', cat: 'None of your rats can take a Cat.', lastresort: 'You need a rat to eat.',
+  const m = { poach: 'No rival has a weight-1 rat you can poach, or you already attacked those kitchens this turn.', cat: 'None of your rats can take a Cat.', lastresort: 'You need a rat to eat.',
     backdoor: 'You need a rat, and no Territorial on your kitchen.', sched1: 'You already have an inspection armed, or it\'s Inspector\'s Day Off.', sched2: 'You already have an inspection armed, or it\'s Inspector\'s Day Off.',
-    deepclean: 'Nothing on your rats or kitchen to clean.', delivery: 'No kitchen can take a rat right now.', hotratato: 'You need a rat to dump, and a rival kitchen not attacked this round.' };
+    deepclean: 'Nothing on your rats or kitchen to clean.', delivery: 'No kitchen can take a rat right now.', hotratato: 'You need a rat to dump, and a rival kitchen you haven't attacked this turn.' };
   return m[k] || 'No legal target right now: each rival kitchen can be attacked once a round, and Board Up blocks attacks.';
 }
 const THEIR = { poach: 1, chilli: 1, muzzle: 1, disease: 1, stink: 1, eartag: 1 };
@@ -670,7 +670,7 @@ $('menuBtn').onclick = () => {
 function showRules() {
   showSheet(`<h2>Your turn</h2>
     <p>1. Cards on your rats resolve (a Hot Chilli goes off). Then the Rat King check: 8+ rat weight, you win.${S.rules && S.rules.foodFloor ? ' No Food in hand? Take 1 from the Food pile.' : ''}</p><p>2. Draw 1 market card. A Snap Inspection fires on you.</p>
-    <p>3. Make one choice: <b>play cards</b> (as many as you like; each rival kitchen can be attacked once per round, by anyone), or <b>take a rat</b>, ${S.rules && S.rules.market ? 'or <b>go to market</b>: draw 1 market card and take 1 Food' : 'or <b>draw another card</b>, or <b>take 1 Food</b>'}.</p>
+    <p>3. Make one choice: <b>play cards</b> (as many as you like; you can attack each rival kitchen once per turn), or <b>take a rat</b>, ${S.rules && S.rules.market ? 'or <b>go to market</b>: draw 1 market card and take 1 Food' : 'or <b>draw another card</b>, or <b>take 1 Food</b>'}.</p>
     <p>Free any time on your turn: fire an inspection you armed last turn; feed rats (each once).${S.rules && S.rules.forage ? ' Rats with a <b>Food</b> condition give Food: some once on each of your turns while it holds, some when they come into your kitchen, some when something happens (see each rat). The Sewer Rat counts as every breed for these.' : ''}${S.rules && S.rules.megaHunger ? ' <b>Feed each Mega Fat Rat 1 Food</b>, or it goes back into the rat deck when you end your turn.' : ''}${S.rules && S.rules.trapFood ? ' Bait a Rat Trap with a rat or with Food.' : ''}</p>${S.rules && S.rules.giant ? '<p><b>Giant Rat</b> (weight 4): whoever takes it from the rat deck pays 1 Food, or it goes back into the rat deck.</p>' : ''}
     ${S.rules && Object.keys(S.rules.trib || {}).length ? `<h3>Triples</h3><p>While you hold 3 rats of one breed: ${Object.entries(S.rules.trib).map(([c, l]) => `<b>${BREED[c]}:</b> ${({ a: S.rules.triba3 ? (S.rules.market ? 'going to market, look at the top 3 market cards, keep 2, put 1 on the bottom' : 'draw another card = look at the top 3, keep 2, put 1 on the bottom') : 'draw another card draws 2', b: '1 Food heals 1 star (never above your starting stars)', c: `your ${BREED[c]} rats can't be stolen or nerfed`, d: 'an inspection of that breed counts only your 2 hottest' })[l] || l}`).join(' · ')}.</p>` : ''}
     <h3>Market Day</h3><p>${S.rules && S.rules.die ? 'At the start of each round, roll the die (any face can come up again): ' : 'At the start of each round, flip the next card: '}Stink Inspection, Pest Control, Pied Piper, Russian Roulette, Inspector's Day Off, All You Can Eat (everyone takes ${(S.rules && S.rules.mdFoodN) || 1} Food). Tap the Market Day chip to read today's.</p>
