@@ -339,9 +339,35 @@ function payFood(g, p, n) {
   let left = n;
   const tok = Math.min(p.food || 0, left); p.food = (p.food || 0) - tok; left -= tok;
   if (left <= 0) return true;
-  const ord = p.hand.filter(c => E.foodVal(c)).sort((a, b) => n >= 2 ? E.foodVal(b) - E.foodVal(a) : E.foodVal(a) - E.foodVal(b)).sort((a, b) => (a.tonic ? 1 : 0) - (b.tonic ? 1 : 0));   // spend plain Food before Tonic
+  const keep = process.env.RECIPES ? (bestRecipe(g, p) || []) : [];
+  const ord = p.hand.filter(c => E.foodVal(c)).sort((a, b) => (keep.includes(a.ing) ? 1 : 0) - (keep.includes(b.ing) ? 1 : 0)).sort((a, b) => n >= 2 ? E.foodVal(b) - E.foodVal(a) : E.foodVal(a) - E.foodVal(b)).sort((a, b) => (a.tonic ? 1 : 0) - (b.tonic ? 1 : 0));   // spend plain Food before Tonic
   for (const c of ord) { if (left <= 0) break; p.hand.splice(p.hand.indexOf(c), 1); if (!(process.env.FOODCARD && c.card === 'food')) g.discard.push(c); left -= E.foodVal(c); }   // spent Food goes back to the Food pile
   return true;
+}
+
+// ── RECIPES (test, 18 Dec) ──────────────────────────────────────────────────
+const ingHave = p => { const h = {}; for (const c of p.hand) if (c.card === 'food' && c.ing !== undefined) h[c.ing] = (h[c.ing] || 0) + 1; return h; };
+function bestRecipe(g, p) { if (!g._recipes) return null; const h = ingHave(p); let best = null, bn = 9; for (const r of g._recipes) { const need = r.filter(i => !h[i]).length; if (need < bn) { bn = need; best = r; } } return best; }
+// take 1 Food at market: a face-up one from the row (FOODROW, default 2) or the top of the pile
+function takeIng(g, p) {
+  const row = g._frow || []; let pick = -1;
+  const r = bestRecipe(g, p), h = ingHave(p);
+  if (r) pick = row.findIndex(f => r.includes(f.ing) && !h[f.ing]);
+  const got = pick >= 0 ? row.splice(pick, 1)[0] : E.foodCol();
+  if (pick >= 0) row.push(E.foodCol());
+  p.hand.push({ id: E.rid(), card: 'food', ...got });
+  if (global.__rc) global.__rc[pick >= 0 ? 'faceup' : 'blind']++;
+}
+// cook: play the 3 Food of a recipe from your hand, take a Golden Spoon (once per turn, free)
+function tryCook(g, p) {
+  if (!g._recipes || g.over || !p.alive || p._cookedTurn === g.turn) return;
+  const h = ingHave(p); const r = g._recipes.find(rr => rr.every(i => h[i]));
+  if (!r) return;
+  for (const i of r) { const k = p.hand.findIndex(c => c.card === 'food' && c.ing === i); p.hand.splice(k, 1); }
+  p._cookedTurn = g.turn; p._badges = (p._badges || 0) + 1; p._dishes = (p._dishes || 0) + 1;
+  if (global.__rc) global.__rc.dish++;
+  E.logAdd(g, `${p.name} cooks ${r.map(i => E.INGREDIENTS[i]).join(' + ')}: Golden Spoon ${p._badges}.`);
+  if (p._badges >= +(process.env.CROWNS || 3)) { g.over = true; g.winner = p.id; g._winBy = 'dish'; E.logAdd(g, `${p.name} wins with ${p._badges} Golden Spoons!`); }
 }
 // ── V5 TEST turn structure ─────────────────────────────────────────────────
 // After the normal draw you choose: play card(s) within a budget, OR take the
@@ -845,7 +871,7 @@ function apply0(g, p, act, targetId, ratId) {
     }
     if (act.type === 'v5card' && process.env.TRIBA3 && E.tribCols(p, 'a').length) {
       // TRIBA3 (7 Dec, Koko): with a Hairless triple, "draw another card" = look at the top 3 market cards, keep 2, put 1 on the bottom
-      if (process.env.MARKETFOOD) for (let k = 0; k < +(process.env.MARKETFOODN || 1); k++) { p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); S.food = (S.food || 0) + 1; }
+      if (process.env.MARKETFOOD) for (let k = 0; k < +(process.env.MARKETFOODN || 1); k++) { if (process.env.RECIPES) takeIng(g, p); else p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); S.food = (S.food || 0) + 1; }
       S.card++; const top = []; for (let k = 0; k < 3; k++) { const c = E.drawCard(g); if (c) top.push(c); }
       if (global.__v5) global.__v5.tribA = (global.__v5.tribA || 0) + 1;
       if (top.length <= 2) { for (const c of top) if (p.alive && !g.over) resolveDraw(g, p, c, true); return; }
@@ -855,7 +881,7 @@ function apply0(g, p, act, targetId, ratId) {
     }
     if (act.type === 'keep2') { keep2(g, p, act.id); return; }
     if (act.type === 'v5card') {
-      if (process.env.MARKETFOOD) for (let k = 0; k < +(process.env.MARKETFOODN || 1); k++) { p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); S.food = (S.food || 0) + 1; }   // MARKETFOOD (8 Dec test): go to market = 1 card + 1 Food
+      if (process.env.MARKETFOOD) for (let k = 0; k < +(process.env.MARKETFOODN || 1); k++) { if (process.env.RECIPES) takeIng(g, p); else p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); S.food = (S.food || 0) + 1; }   // MARKETFOOD (8 Dec test): go to market = 1 card + 1 Food
       S.card++; const c = E.drawCard(g); if (c) resolveDraw(g, p, c, true);
       if (E.tribCols(p, 'a').length && p.alive && !g.over) { const c2 = E.drawCard(g); if (c2) resolveDraw(g, p, c2, true); if (global.__v5) global.__v5.tribA = (global.__v5.tribA || 0) + 1; }
       return;
@@ -1355,8 +1381,9 @@ function endTurn(g) {
 // ── SMART BOT (ported from tuned sim) ────────────────────────────────────────
 function botTurn(g) {
   const p = g.players[g.active];
+  if (process.env.RECIPES) { tryCook(g, p); if (g.over) return; }
   if (process.env.V5 && !g._roll && lookOn(g, p)) return botTurnLook(g, p);
-  if (process.env.V5) return botTurnV5(g, p);
+  if (process.env.V5) { const rr = botTurnV5(g, p); if (process.env.RECIPES) tryCook(g, p); return rr; }
   let guard = 0;
   while (!g.over && guard++ < 8) {
     const acts = legalActions(g, p);
@@ -1557,7 +1584,9 @@ function botTurnV5(g, p) {
       } else if (drawOpen && u.total === 0) {
         const needFood = foodTotal(p) < 2 && (p.stars < (p.maxStars || E.STARS) - 1 || p.rats.some(r => ['feed_grow', 'breed', 'feed_draw', 'scavenge', 'alpha_feed'].includes(r.prop)));
         const playable = acts.filter(a => a.id && !a.disabled).length;
-        if (has('v5food') && needFood && Math.random() < (PP ? PP.food : 0.5)) choice = has('v5food');
+        const rNeed = process.env.RECIPES && process.env.RBOT ? (() => { const r = bestRecipe(g, p), h = ingHave(p); return r ? r.filter(i => !h[i]).length : 9; })() : 9;   // RBOT (test): a cook-minded bot goes to market when it is RBOT or fewer Food short of a recipe
+        if (rNeed <= +process.env.RBOT && process.env.MARKETFOOD && has('v5card') && Math.random() < 0.8) choice = has('v5card');
+        else if (has('v5food') && needFood && Math.random() < (PP ? PP.food : 0.5)) choice = has('v5food');
         else if (process.env.MARKETFOOD && has('v5card') && needFood && Math.random() < (PP ? PP.food : 0.5)) choice = has('v5card');
         else if (p.hand.length <= 1 && has('v5card')) choice = has('v5card');
         else if (PP && has('v5card') && playable === 0 && p.hand.filter(c => c.card !== 'food').length <= 3 && (!want || p.rats.length >= 5)) choice = has('v5card');   // nothing to play and kitchen filling: restock the hand

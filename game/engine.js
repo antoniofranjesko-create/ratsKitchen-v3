@@ -417,6 +417,7 @@ function newGame(playerDefs) {
   if (+process.env.MDDRAWN > 0) { for (const md of buildMarketDeck()) for (let k = 0; k < +process.env.MDDRAWN; k++) g.deck.push({ id: rid(), mdcard: { ...md, id: rid() } }); g.marketDeck = []; }
   shuffle(g.deck);
   refillAlley(g);
+  if (process.env.RECIPES) { g._recipes = dealRecipes(); g._frow = Array.from({ length: +(process.env.FOODROW ?? 2) }, () => foodCol()); }
   // STARTRATS (test lever): each player starts with N rats from the rat deck
   for (let k = 0; k < +(process.env.STARTRATS || 0); k++) for (const q of g.players) { const b = takeFromAlley(g, null); if (b) q.rats.push(b.rat); }
   logAdd(g, `Game start — ${P} players, first to weight ${THRESHOLD} wins.`);
@@ -558,7 +559,11 @@ function refillAlley(g) {
 }
 // Take a specific rat out of the Alley by id (or the first if unspecified).
 const FOODCOLS = ['red', 'blue', 'green'];
-function foodCol() { return process.env.FOODTYPES ? { col: FOODCOLS[Math.floor(Math.random() * 3)] } : {}; }
+function foodCol() { return { ...(process.env.FOODTYPES ? { col: FOODCOLS[Math.floor(Math.random() * 3)] } : {}), ...(process.env.RECIPES ? { ing: Math.floor(Math.random() * ING_N()) } : {}) }; }
+// RECIPES (test, 18 Dec): Food cards are ingredients (ING_N types, default 6); 3 recipes of 3 different ingredients are dealt at the start and stay all game
+const ING_N = () => +(process.env.INGN || 6);
+const INGREDIENTS = ['Cheese', 'Bread', 'Chilli', 'Garlic', 'Noodles', 'Fish', 'Rice', 'Egg', 'Onion', 'Pepper'];
+function dealRecipes() { const all = []; const n = ING_N(); for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) all.push([a, b, c]); return shuffle(all).slice(0, +(process.env.RECIPEN || 3)); }
 function takeFromAlley(g, ratId) {
   if (ratId === 'light') { let j = 0; g.alley.forEach((c, k) => { if (c.rat.w < g.alley[j].rat.w || (c.rat.w === g.alley[j].rat.w && c.rat.heat > g.alley[j].rat.heat)) j = k; }); ratId = g.alley[j] && g.alley[j].rat.id; }
   let i = ratId ? g.alley.findIndex(c => c.rat && c.rat.id === ratId) : -1;
@@ -694,5 +699,5 @@ module.exports = { foodCol, FOODCOLS,
   refillAlley, takeFromAlley, ALLEY_SIZE,
   ratEnters, ratToBins, fireMole, fireScheduled, tryCat, damage,
   eliminate, checkWin, logAdd, shuffle, rid, makeRat, deckConfig,
-  buildMarketDeck, MARKET_EVENTS,
+  buildMarketDeck, MARKET_EVENTS, INGREDIENTS, foodCol,
 };
