@@ -1856,13 +1856,13 @@ function botTarget(g, p, act) {
     return p.id;   // cool own heat
   }
   if (act.type === 'play_ratato' || act.type === 'territorial' || act.type === 'chilli')
-    return cands.sort((a, b) => E.weight(b) - E.weight(a))[0].id; // hurt the leader
+    return cands.sort((a, b) => (E.weight(b) + 3 * (b._badges || 0)) - (E.weight(a) + 3 * (a._badges || 0)))[0].id; // hurt the leader (spoons count)
   if (act.type === 'inherit') return cands.sort((a, b) => a.stars - b.stars)[0].id;   // the weakest stall
   const PP = p.persona ? PERSONA[p.persona] : null;
   if (PP && act.type === 'fire' && p.armed) {
     // aim where it hurts most; a finisher prefers a stall it can shut down
     const dmg = o => E.heatOf(o, p.armed.cols || []);
-    const sc = o => dmg(o) * 2 + (PP.finish && dmg(o) >= o.stars ? 10 : 0) + (E.weight(o) >= THRESHOLD - 2 ? 3 : 0);
+    const sc = o => dmg(o) * 2 + (PP.finish && dmg(o) >= o.stars ? 10 : 0) + (E.weight(o) >= THRESHOLD - 2 ? 3 : 0) + 2 * (o._badges || 0);
     return cands.sort((a, b) => sc(b) - sc(a))[0].id;
   }
   if (PP && PP.finish && ['mole', 'fight', 'stink'].includes(act.type)) {
@@ -1877,8 +1877,9 @@ function botTarget(g, p, act) {
     if (safe.length) return safe.sort((a, b) => E.weight(b) - E.weight(a))[0].id;
     return null;   // no kitchen it can dump on without handing over the crown: don't dump
   }
-  // steal/inspect: prefer close-to-win, then biggest hoard
-  return cands.sort((a, b) => (E.weight(b) - E.weight(a)))[0].id;
+  // steal/inspect: prefer close-to-win (weight, plus Golden Spoons already held: bot fix 18 Dec), then biggest hoard
+  const thr = o => E.weight(o) + 3 * (o._badges || 0);
+  return cands.sort((a, b) => (thr(b) - thr(a)))[0].id;
 }
 
 module.exports = { cookable, forageText, forageShort, startTurn, legalActions, apply, endTurn, botTurn, resolveDraw };
