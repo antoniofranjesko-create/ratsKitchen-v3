@@ -14,7 +14,7 @@
 const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '5', SNAP1: '1', CHILLIFIRST: '1', FIGHTLOSE: '1',
   FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '0', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '', ANYCARDS: '1', MDDRAWN: '1', OWNONCE: '1', SCAVFREE: '1', CROWNS: '3', RECIPES: '1', RBOT: '1', KCAP: '5', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:4,grease:3,wok:5,hotratato:6,delivery:8,mole:0,sched1:3,sched2:6', STINKN: '0', MDCUT: 'day_off,stink,pest', MEGAFAT: '3', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
   MEGAHUNGER: 'choose', FOODTYPES: '1', TRAPFOOD: '', GIANT: '1', NOFOODHEAL: '1',
-  FORAGE: '1', FORAGEMAP: 'plain:mix,lookout:empty:1:r,grub:light:1:r,scav:hurt,pouch:tuck,runner:triple,fat:four:1', FORAGEANY: '1', TRAPPAY: '1', MARKETFOOD: '1', SEWERWILD: '1',
+  FORAGE: '1', FORAGEMAP: 'plain:mix:1:r,lookout:empty:1:r,grub:light:1:r,scav:low:1:r,pouch:pouchfull:1:r,runner:triple:1:r,fat:four:1:r,ratato:always:1', FORAGEANY: '1', TRAPPAY: '1', MARKETFOOD: '1', SEWERWILD: '1',
   MDFOOD: '1', MDDIE: '1', TRIB: 'red:c,blue:a,green:b', TRIBA3: '1' };
 // Restore point: the L2.8 rules from before the Food update. Set RK_PRESET=L2.8 (e.g. on Render) to play them again;
 // the code as it was is commit 6febb52 on long-mode.
@@ -496,7 +496,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L4.1';
+const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L4.2';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {

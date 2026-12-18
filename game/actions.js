@@ -769,6 +769,7 @@ const FORAGE_TXT = { always: 'it is in your kitchen', tuck: 'a rat goes into its
 function forageText(kind) {
   if (!process.env.FORAGE) return '';
   const f = FORAGEMAP()[kind]; let t = '';
+  if (f && f.c === 'always' && !f.rep) return `Food: when it comes into a kitchen, that kitchen's owner takes ${f.n || 1} Food.`;
   if (f && FORAGE_TXT[f.c]) { const n = f.n || FORAGE_N[f.c] || 1;
     t = FORAGE_EVENT[f.c] ? `Food: when ${FORAGE_TXT[f.c]}, take ${n} Food.` : f.rep ? (process.env.FORAGEANY ? `Food: each turn while ${FORAGE_TXT[f.c]}, take ${n} Food.` : `Food: once on each of your turns, if ${FORAGE_TXT[f.c]}, take ${n} Food.`) : process.env.FORAGEANY ? `Food: when ${FORAGE_TXT[f.c]} (as this rat or another arrives), take ${n} Food. Again only after it stops being true.` : `Food: when it comes into your kitchen, if ${FORAGE_TXT[f.c]}, take ${n} Food.`; }
   if (kind === 'sewer' && process.env.SEWERWILD) t = (t ? t + ' ' : '') + 'Counts as every breed for Food conditions.';
@@ -779,6 +780,7 @@ const FORAGE_SHORT = { always: 'in your kitchen', tuck: 'a rat goes into its pou
 function forageShort(kind) {   // compact form for printed cards
   if (!process.env.FORAGE) return '';
   const f = FORAGEMAP()[kind]; let t = '';
+  if (f && f.c === 'always' && !f.rep) return `<b>Food when</b> it comes into a kitchen → +${f.n || 1} Food`;
   if (f && FORAGE_SHORT[f.c]) t = FORAGE_EVENT[f.c] ? `<b>Food when</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food` : process.env.FORAGEANY ? (f.rep ? `<b>Food each turn while</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food` : `<b>Food when you have</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food`) : `<b>Food ${f.rep ? 'each turn' : 'on arrival'}:</b> ${FORAGE_SHORT[f.c]} → +${f.n || FORAGE_N[f.c] || 1} Food`;
   if (kind === 'sewer' && process.env.SEWERWILD) t = (t ? t + '<br>' : '') + '<b>Food:</b> counts as every breed.';
   return t;
