@@ -12,7 +12,7 @@
 // Food no longer heals, Mega Fat must be fed 1 Food on your turn or it goes back into the rat deck, Food has a breed
 // and can bait a Rat Trap, one Giant Rat (weight 4, pay 1 Food when it arrives), Last Resort x7.
 const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '8', SNAP1: '1', CHILLIFIRST: '1', FIGHTLOSE: '1',
-  FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '', ANYCARDS: '1', KCAP: '6', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:7,grease:5,wok:5,hotratato:6,delivery:8,mole:0', STINKN: '0', MDCUT: 'day_off,stink', MEGAFAT: '3', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
+  FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '', ANYCARDS: '1', MDDRAWN: '1', OWNONCE: '1', SCAVFREE: '1', KCAP: '6', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:7,grease:5,wok:5,hotratato:6,delivery:8,mole:0', STINKN: '0', MDCUT: 'day_off,stink', MEGAFAT: '3', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
   MEGAHUNGER: 'choose', FOODTYPES: '1', TRAPFOOD: '', GIANT: '1', NOFOODHEAL: '1',
   FORAGE: '1', FORAGEMAP: 'plain:mix,lookout:empty:1:r,grub:light:1:r,scav:hurt,pouch:tuck,runner:triple,fat:four:1', FORAGEANY: '1', TRAPPAY: '1', MARKETFOOD: '1', SEWERWILD: '1',
   MDFOOD: '1', MDDIE: '1', TRIB: 'red:c,blue:a,green:b', TRIBA3: '1' };
@@ -69,7 +69,7 @@ function project(g, viewerId, room) {
   const seat = id => room && room.players.find(x => x.id === id);
   return {
     over: g.over, winner: g.winner, active: g.players[g.active] && g.players[g.active].id,
-    turn: g.turn, threshold: E.THRESHOLD, maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, rules: { noHeal: !!process.env.NOFOODHEAL, megaHunger: process.env.MEGAHUNGER === 'choose', trapFood: !!process.env.TRAPFOOD, trapPay: !!process.env.TRAPPAY, giant: !!process.env.GIANT, foodFloor: +(process.env.FOODFLOOR || 0), forage: !!process.env.FORAGE, market: !!process.env.MARKETFOOD, die: !!process.env.MDDIE, trib: Object.fromEntries((process.env.TRIB || '').split(',').filter(Boolean).map(x => x.split(':'))), triba3: !!process.env.TRIBA3, kind3: !!process.env.KIND3, mdFoodN: +(process.env.MDFOODN || 1) }, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
+    turn: g.turn, threshold: E.THRESHOLD, maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, mdDrawn: !!process.env.MDDRAWN, ownOnce: !!process.env.OWNONCE, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, rules: { noHeal: !!process.env.NOFOODHEAL, megaHunger: process.env.MEGAHUNGER === 'choose', trapFood: !!process.env.TRAPFOOD, trapPay: !!process.env.TRAPPAY, giant: !!process.env.GIANT, foodFloor: +(process.env.FOODFLOOR || 0), forage: !!process.env.FORAGE, market: !!process.env.MARKETFOOD, die: !!process.env.MDDIE, trib: Object.fromEntries((process.env.TRIB || '').split(',').filter(Boolean).map(x => x.split(':'))), triba3: !!process.env.TRIBA3, kind3: !!process.env.KIND3, mdFoodN: +(process.env.MDFOODN || 1) }, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
     lastPlayed: g.lastPlayed || null,
     events: EV.forViewer((g._ev || []).slice(-40), viewerId),
     speed: (room && room.speed) || 0.5,
@@ -492,7 +492,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L3.8';
+const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L3.9';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {

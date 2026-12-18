@@ -9,7 +9,7 @@ const mk=(n=4)=>{ const g=mk0(n); g.marketDeck=g.marketDeck.filter(m=>m.event===
 // --- setup counts
 { const g=mk0(4); const all=[...g.deck,...g.players.flatMap(p=>p.hand),...g.discard];
   const nonFood=all.filter(c=>c.card!=='food');
-  ok('market deck = 97 + 4 Hot Ratato (L3.5: Health Inspection and Stink Bomb cut)', nonFood.length===101, 'got '+nonFood.length);
+  ok('market deck = 97 + 4 Hot Ratato + 4 Market Day cards (L3.9: Market Days fire when drawn)', nonFood.length===105 && nonFood.filter(c=>c.mdcard).length===4, 'got '+nonFood.length);
   ok('Last Resort x7', all.filter(c=>c.card==='lastresort').length===7);
   const rats=[...g.bins,...g.alley].map(b=>b.rat).filter(Boolean);
   ok('rat deck 42 (39 rats + 3 traps)', rats.length===42 && rats.filter(r=>r.kind==='trap').length===3, 'got '+rats.length);
@@ -18,7 +18,7 @@ const mk=(n=4)=>{ const g=mk0(n); g.marketDeck=g.marketDeck.filter(m=>m.event===
   { const st=P=>E.newGame(Array.from({length:P},(_,i)=>({id:'s'+i,name:'S'+i,bot:true}))).players.map(p=>p.stars);
     const s3=st(3),s4=st(4),s5=st(5),s6=st(6),s8=st(8);
     ok('stars 5 at every player count (L3.8), Rat King 8', [s3,s4,s5,s6,s8].every(a=>a.every(x=>x===5))&&E.THRESHOLD===8, [s3[0],s4[0],s5[0],s6[0],s8[0]].join('/')+' RK '+E.THRESHOLD); }
-  const md=g.marketDeck.map(m=>m.event).sort(); ok('Market Day faces: 4 (Pest Control, Pied Piper, Russian Roulette, All You Can Eat)', md.length===4 && md.includes('food1') && !md.includes('day_off') && !md.includes('stink'), md.join(','));
+  const md=[...g.deck,...g.players.flatMap(p=>p.hand)].filter(c=>c.mdcard).map(c=>c.mdcard.event).sort(); ok('Market Day cards in the market deck: Pest Control, Pied Piper, Russian Roulette, All You Can Eat (no die)', md.join(',')==='food1,pest,pied_piper,roulette' && !g.marketDeck.length, md.join(','));
 }
 // --- Food conditions
 const R=(kind,col,w=1,extra={})=>({id:Math.random().toString(36).slice(2),kind,name:kind,w,heat:1,col,...extra});
@@ -60,7 +60,7 @@ ok('Sewer wild NOT used for triple bonuses', (()=>{const g=mk(3),p=g.players[0];
 // --- Last Resort
 { const g=mk(3),p=g.players[0]; g.active=0;A.startTurn(g); p.stars=2; p.rats=[R('megafat','red',3)]; p.hand.push({id:'lr',card:'lastresort'});
   const a=A.legalActions(g,p).find(x=>x.type==='eat_lastresort'); A.apply(g,p,a,null,p.rats[0].id); ok('Last Resort: eat weight 3 -> +3 stars', p.stars===5 && p.rats.length===0, 'stars '+p.stars);
-  p.stars=4; p.rats=[R('megafat','red',3)]; p.hand.push({id:'lr2',card:'lastresort'}); A.apply(g,p,A.legalActions(g,p).find(x=>x.type==='eat_lastresort'),null,p.rats[0].id); ok('Last Resort capped at starting stars', p.stars===(p.maxStars||5), 'max '+p.maxStars); }
+  p.stars=4; p.rats=[R('megafat','red',3)]; p.hand.push({id:'lr2',card:'lastresort'}); ok('own kitchen once per turn: no second Last Resort this turn', !A.legalActions(g,p).some(x=>x.type==='eat_lastresort')); p._ownDone=false; A.apply(g,p,A.legalActions(g,p).find(x=>x.type==='eat_lastresort'),null,p.rats[0].id); ok('Last Resort capped at starting stars', p.stars===(p.maxStars||5), 'max '+p.maxStars); }
 // --- L3.4 (13 Dec): Hot Chilli resolves before the Rat King check; Scrap Fight loser's rat goes back; Day Off blocks every inspection card
 { const crown=(chilli)=>{ const g=mk(4),p=g.players[0]; p.rats=[R('fat','red',2,{teeth:1}),R('fat','blue',2,{teeth:2}),R('fat','green',2,{teeth:8}),R('fat','red',2,{teeth:12})]; if(chilli) p.rats[0]._chilliBy='p1'; g.active=0; g._roundCounter=4; A.startTurn(g); return [g.over, E.weight(p)]; };
   const [o1,w1]=crown(false), [o2,w2]=crown(true);

@@ -28,7 +28,7 @@ const RATS = {
   boiler: { name: 'Boiler Rat', w: 1, heat: 1, prop: 'no_steal',    col: true,  desc: 'Cannot be Poached.' },
   larder: { name: 'Larder Rat', w: 1, heat: 1, prop: 'feed_eat',    col: true,  desc: 'FEED 1 Food: eat this rat and regain 1 star. Once per turn.' },
   grub:   { name: 'Grub Rat',   w: 1, heat: 2, prop: null,          col: true,  desc: 'Cheap stock but runs hot — weight 1, heat 2. A liability when the inspector calls.' },
-  scav:   { name: 'Scavenger Rat', w: 1, heat: 1, prop: 'scavenge', col: true, desc: 'FEED 1 Food: take a card from a shut-down stall.' },
+  scav:   { name: 'Scavenger Rat', w: 1, heat: 1, prop: 'scavenge', col: true, desc: process.env.SCAVFREE ? 'Once a turn, free: take a random card from a shut-down stall.' : 'FEED 1 Food: take a card from a shut-down stall.' },
   hog:    { name: 'Hog Rat',    w: 1, heat: 1, prop: 'feed_grow',   col: true,  desc: 'FEED 1 Food: tuck it under — +1 weight (max 3). The food stays with the rat.' },
   breeder:{ name: 'Breeder Rat',w: 1, heat: 1, prop: 'breed',       col: true,  desc: process.env.SHEET ? `Feed ${process.env.BREEDCOST || 3}: pay ${process.env.BREEDCOST || 3} Food to take the top rat of the rat deck (once per turn; not into a full kitchen).` : 'FREE, once per turn: take any rat from the alley.' },
   ratato: { name: 'Ratato', w: 0, heat: 1, prop: null,        col: true,  desc: 'Weight 0, heat 1. Drawn straight into YOUR kitchen — worthless stock that still draws the inspector eye.' },

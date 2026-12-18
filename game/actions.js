@@ -640,7 +640,7 @@ function legalActions(g, p) {
       if (r.prop === 'feed_grow' && r.w < 3)
         push({ type: 'feed', ratId: r.id, feed: 'grow', label: 'Feed the Hog (1 Food → +1 weight)' });
       if (r.prop === 'scavenge' && g.closed && g.closed.length)
-        push({ type: 'feed', ratId: r.id, feed: 'scav', label: 'Feed the Scavenger (1 Food → take a card from a closed stall)' });
+        push({ type: 'feed', ratId: r.id, feed: 'scav', label: (process.env.SCAVFREE ? 'Scavenger (free): take a card from a closed stall' : 'Feed the Scavenger (1 Food → take a card from a closed stall)') });
       if (r.prop === 'no_explode' && !process.env.SHEET && p.rats.some(x => x._chilliBy))
         push({ type: 'feed', ratId: r.id, feed: 'spice', label: 'Feed the Spice Rat (1 Food → clear a Hot Chilli)' });
     }
