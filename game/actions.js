@@ -241,6 +241,7 @@ function flipMarketDay(g) {
     case 'food1': case 'food2': {
       const n = md.event === 'food2' ? 2 : +(process.env.MDFOODN || 1);
       for (const q of alive()) for (let k = 0; k < n; k++) q.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
+      if (global.__v5) global.__v5.ayce = (global.__v5.ayce || 0) + n * alive().length;
       if (global.__v5) global.__v5.mdFood = (global.__v5.mdFood || 0) + n * alive().length;
       E.logAdd(g, `${md.name}: everyone takes ${n} Food.`);
       break;
@@ -336,6 +337,7 @@ const COSTLY = process.env.CARDCOST ? { exterm: 1, delivery: 1, poach: 1 } : {};
 const foodCol = (...a) => E.foodCol(...a);
 function payFood(g, p, n) {
   if (foodTotal(p) < n) return false;
+  if (global.__v5) { global.__v5.spent = (global.__v5.spent || 0) + n; const k = 'spend_' + (global.__v5._why || 'other'); global.__v5[k] = (global.__v5[k] || 0) + n; }
   let left = n;
   const tok = Math.min(p.food || 0, left); p.food = (p.food || 0) - tok; left -= tok;
   if (left <= 0) return true;
@@ -357,6 +359,7 @@ function takeIng(g, p, choice) {
   const got = pick >= 0 ? row.splice(pick, 1)[0] : E.foodCol();
   if (pick >= 0) row.push(E.foodCol());
   p.hand.push({ id: E.rid(), card: 'food', ...got });
+  if (global.__v5) global.__v5.mkfood = (global.__v5.mkfood || 0) + 1;
   if (global.__rc) global.__rc[pick >= 0 ? 'faceup' : 'blind']++;
 }
 // cook: play the 3 Food of a recipe from your hand, take a Golden Spoon (once per turn, free)
@@ -828,6 +831,7 @@ function kind3Check(g) {
 const EV = require('./events');
 const WOKABLE = { snatch: 1, switch: 1, stink: 1, eartag: 1, poach: 1, chilli: 1, hotratato: 1, play_ratato: 1, muzzle: 1, disease: 1, fight: 1, klepto: 1, territorial: 1, inherit: 1, delivery: 1 };
 function apply(g, p, act, targetId, ratId) {
+  if (global.__v5 && act) { global.__v5['act_' + act.type] = (global.__v5['act_' + act.type] || 0) + 1; global.__v5._why = act.type === 'feed' ? 'feed_' + (act.feed || '') : act.type; }
   // BLOCKSWAP: Wok Block cancels any non-inspection attack aimed at its holder
   if (process.env.BLOCKSWAP && WOKABLE[act.type] && targetId && targetId !== p.id && act.id) {
     const t = g.players.find(x => x.id === targetId);

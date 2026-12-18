@@ -9,8 +9,8 @@ const mk=(n=4)=>{ const g=mk0(n); g.deck=g.deck.filter(c=>!c.mdcard); g.marketDe
 // --- setup counts
 { const g=mk0(4); const all=[...g.deck,...g.players.flatMap(p=>p.hand),...g.discard];
   const nonFood=all.filter(c=>c.card!=='food');
-  ok('market deck = 92 + 4 Hot Ratato + 4 Market Day cards (L4.0: 9 Scheduled Inspections, 3 Grease; Market Days fire when drawn)', nonFood.length===100 && nonFood.filter(c=>c.mdcard).length===4, 'got '+nonFood.length);
-  ok('Last Resort x7', all.filter(c=>c.card==='lastresort').length===7);
+  ok('market deck = 87 + 4 Hot Ratato + 3 Market Day cards (L4.1: 9 Scheduled, 3 Grease, 4 Last Resort, no Ear Tag or Pest Control)', nonFood.length===94 && nonFood.filter(c=>c.mdcard).length===3, 'got '+nonFood.length);
+  ok('Last Resort x4', all.filter(c=>c.card==='lastresort').length===4);
   const rats=[...g.bins,...g.alley].map(b=>b.rat).filter(Boolean);
   ok('rat deck 42 (39 rats + 3 traps)', rats.length===42 && rats.filter(r=>r.kind==='trap').length===3, 'got '+rats.length);
   ok('Giant x1, Mega Fat x3', rats.filter(r=>r.kind==='giant').length===1 && rats.filter(r=>r.kind==='megafat').length===3);
@@ -18,7 +18,7 @@ const mk=(n=4)=>{ const g=mk0(n); g.deck=g.deck.filter(c=>!c.mdcard); g.marketDe
   { const st=P=>E.newGame(Array.from({length:P},(_,i)=>({id:'s'+i,name:'S'+i,bot:true}))).players.map(p=>p.stars);
     const s3=st(3),s4=st(4),s5=st(5),s6=st(6),s8=st(8);
     ok('stars 5 at every player count, Rat King 5 (L4.0)', [s3,s4,s5,s6,s8].every(a=>a.every(x=>x===5))&&E.THRESHOLD===5, [s3[0],s4[0],s5[0],s6[0],s8[0]].join('/')+' RK '+E.THRESHOLD); }
-  const md=[...g.deck,...g.players.flatMap(p=>p.hand)].filter(c=>c.mdcard).map(c=>c.mdcard.event).sort(); ok('Market Day cards in the market deck: Pest Control, Pied Piper, Russian Roulette, All You Can Eat (no die)', md.join(',')==='food1,pest,pied_piper,roulette' && !g.marketDeck.length, md.join(','));
+  const md=[...g.deck,...g.players.flatMap(p=>p.hand)].filter(c=>c.mdcard).map(c=>c.mdcard.event).sort(); ok('Market Day cards in the market deck: Pied Piper, Russian Roulette, All You Can Eat (no die)', md.join(',')==='food1,pied_piper,roulette' && !g.marketDeck.length, md.join(','));
 }
 // --- Food conditions
 const R=(kind,col,w=1,extra={})=>({id:Math.random().toString(36).slice(2),kind,name:kind,w,heat:1,col,...extra});
