@@ -25,7 +25,7 @@ const SIDE = {
   react: ['Reaction · free', '#2b62a0'], snap: ['Fires when drawn', '#7d4a1e'], day: ['Market Day', '#5b5b5b'],
   ref: ['Reference', '#333'], food: ['Pile', '#4f8a2e'], token: ['Token', '#555'],
 };
-const STARS = '6 each with 3–4 players, 5 with 5 players, 4 with 6 or more';
+const STARS = '5 each, at every player count';
 const RK = +(process.env.THRESH || 8);
 
 // ---------- market deck (81 + 4 Hot Ratato) ----------
@@ -193,7 +193,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <p><b>Rat King:</b> start your own turn with <b>${RK} or more rat weight</b> in your kitchen. Reaching ${RK} isn't enough on its own: you must still hold it when your next turn begins, after any Hot Chilli on your rats has gone off, so everyone gets one round to knock you down.<br>
 <b>Last stall standing:</b> every other stall has been shut down.</p>
 <h2>Components</h2>
-<p>Market deck: ${M.filter(c => !c.opt).length - 4} cards + 4 Hot Ratato (+ ${M.filter(c => c.opt).length} optional) · Rat deck: 42 cards (39 rats, incl. 3 Fat, 3 Mega Fat, 1 Giant, 2 Lookout, 1 Pouch; and 3 Rat Traps) · Market Day: 4 cards (numbered 1–4) + 2 optional (5–6) + 1 spare Mole + a four-sided and a six-sided die · Food pile: 36 Food cards (12 of each breed) · 8 reference cards. <b>Also needed:</b> 32 star tokens (coins or beads; enough for 6 each at 3–4 players and 4 each at 8), up to 8 markers for kitchens attacked this round, and a first-player marker. Everything here covers the biggest game, 8 players.</p>
+<p>Market deck: ${M.filter(c => !c.opt).length - 4} cards + 4 Hot Ratato (+ ${M.filter(c => c.opt).length} optional) · Rat deck: 42 cards (39 rats, incl. 3 Fat, 3 Mega Fat, 1 Giant, 2 Lookout, 1 Pouch; and 3 Rat Traps) · Market Day: 4 cards (numbered 1–4) + 2 optional (5–6) + 1 spare Mole + a four-sided and a six-sided die · Food pile: 36 Food cards (12 of each breed) · 8 reference cards. <b>Also needed:</b> 40 star tokens (coins or beads; 5 each for up to 8 players) and a first-player marker. Everything here covers the biggest game, 8 players.</p>
 <h2>Setup</h2>
 <ol><li>Shuffle the <b>market deck</b> and the <b>rat deck</b> separately, side by side.</li>
 <li>Each player takes stars: <b>${STARS}</b>.</li>

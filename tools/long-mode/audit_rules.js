@@ -17,7 +17,7 @@ const mk=(n=4)=>{ const g=mk0(n); g.marketDeck=g.marketDeck.filter(m=>m.event===
   ok('start: 7 market cards, no Food', g.players.every(p=>p.hand.length===7 && !p.hand.some(c=>c.card==='food') && !(p.food>0)), g.players.map(p=>p.hand.length).join(','));
   { const st=P=>E.newGame(Array.from({length:P},(_,i)=>({id:'s'+i,name:'S'+i,bot:true}))).players.map(p=>p.stars);
     const s3=st(3),s4=st(4),s5=st(5),s6=st(6),s8=st(8);
-    ok('stars 6/6/5/4 (3/4/5/6 players; 7–8 use 4), Rat King 8', s3.every(x=>x===6)&&s4.every(x=>x===6)&&s5.every(x=>x===5)&&s6.every(x=>x===4)&&s8.every(x=>x===4)&&E.THRESHOLD===8, [s3[0],s4[0],s5[0],s6[0],s8[0]].join('/')+' RK '+E.THRESHOLD); }
+    ok('stars 5 at every player count (L3.8), Rat King 8', [s3,s4,s5,s6,s8].every(a=>a.every(x=>x===5))&&E.THRESHOLD===8, [s3[0],s4[0],s5[0],s6[0],s8[0]].join('/')+' RK '+E.THRESHOLD); }
   const md=g.marketDeck.map(m=>m.event).sort(); ok('Market Day faces: 4 (Pest Control, Pied Piper, Russian Roulette, All You Can Eat)', md.length===4 && md.includes('food1') && !md.includes('day_off') && !md.includes('stink'), md.join(','));
 }
 // --- Food conditions
