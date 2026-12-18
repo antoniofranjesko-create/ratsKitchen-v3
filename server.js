@@ -11,8 +11,8 @@
 // L2.9 (7 Dec): the Food update — no starting Food (7 market cards), top up to 1 Food when you start a turn with none,
 // Food no longer heals, Mega Fat must be fed 1 Food on your turn or it goes back into the rat deck, Food has a breed
 // and can bait a Rat Trap, one Giant Rat (weight 4, pay 1 Food when it arrives), Last Resort x7.
-const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '8', SNAP1: '1', CHILLIFIRST: '1', FIGHTLOSE: '1',
-  FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '', ANYCARDS: '1', MDDRAWN: '1', OWNONCE: '1', SCAVFREE: '1', KCAP: '6', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:7,grease:5,wok:5,hotratato:6,delivery:8,mole:0', STINKN: '0', MDCUT: 'day_off,stink', MEGAFAT: '3', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
+const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '5', SNAP1: '1', CHILLIFIRST: '1', FIGHTLOSE: '1',
+  FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '2', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '', ANYCARDS: '1', MDDRAWN: '1', OWNONCE: '1', SCAVFREE: '1', CROWNS: '3', RECIPES: '1', RBOT: '1', KCAP: '5', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:7,grease:3,wok:5,hotratato:6,delivery:8,mole:0,sched1:3,sched2:6', STINKN: '0', MDCUT: 'day_off,stink', MEGAFAT: '3', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
   MEGAHUNGER: 'choose', FOODTYPES: '1', TRAPFOOD: '', GIANT: '1', NOFOODHEAL: '1',
   FORAGE: '1', FORAGEMAP: 'plain:mix,lookout:empty:1:r,grub:light:1:r,scav:hurt,pouch:tuck,runner:triple,fat:four:1', FORAGEANY: '1', TRAPPAY: '1', MARKETFOOD: '1', SEWERWILD: '1',
   MDFOOD: '1', MDDIE: '1', TRIB: 'red:c,blue:a,green:b', TRIBA3: '1' };
@@ -71,6 +71,9 @@ function project(g, viewerId, room) {
     over: g.over, winner: g.winner, active: g.players[g.active] && g.players[g.active].id,
     turn: g.turn, threshold: E.THRESHOLD, maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, mdDrawn: !!process.env.MDDRAWN, ownOnce: !!process.env.OWNONCE, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, rules: { noHeal: !!process.env.NOFOODHEAL, megaHunger: process.env.MEGAHUNGER === 'choose', trapFood: !!process.env.TRAPFOOD, trapPay: !!process.env.TRAPPAY, giant: !!process.env.GIANT, foodFloor: +(process.env.FOODFLOOR || 0), forage: !!process.env.FORAGE, market: !!process.env.MARKETFOOD, die: !!process.env.MDDIE, trib: Object.fromEntries((process.env.TRIB || '').split(',').filter(Boolean).map(x => x.split(':'))), triba3: !!process.env.TRIBA3, kind3: !!process.env.KIND3, mdFoodN: +(process.env.MDFOODN || 1) }, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
     lastPlayed: g.lastPlayed || null,
+    spoonsToWin: +(process.env.CROWNS || 0) || null,
+    recipes: g._recipes ? g._recipes.map(r => r.map(i => E.INGREDIENTS[i])) : null,
+    foodRow: g._frow ? g._frow.map(f => E.INGREDIENTS[f.ing]) : null,
     events: EV.forViewer((g._ev || []).slice(-40), viewerId),
     speed: (room && room.speed) || 0.5,
     roulette: room && room.rr ? { waiting: [...room.rr.need], until: room.rr.until } : null,
@@ -114,10 +117,11 @@ function project(g, viewerId, room) {
         if (p.boardup > 0) out.push({ key: 'boardup', name: 'Board Up', by: p.name, cls: 'defence' });
         return out;
       })(),
+      spoons: p._badges || 0, dishes: p._dishes || 0,
       handCount: p.hand.length,
       hand: p.id === viewerId ? p.hand.map(c => {
         if (c.ratcard) return { id: c.id, card: 'ratato_rat', name: c.ratcard.name, cls: 'attack', desc: (E.RATS.ratato&&E.RATS.ratato.desc)||'', isRat: true, col: c.ratcard.col, w: c.ratcard.w, heat: c.ratcard.heat };
-        const d = E.CARDS[c.card]||{}; return { id: c.id, card: c.card, name: d.name||c.card, sub: d.sub||null, cls: d.cls||'drawn', desc: d.desc||'', cols: c.cols || (c.card === 'food' && c.col ? [c.col] : null) };
+        const d = E.CARDS[c.card]||{}; return { id: c.id, card: c.card, name: (c.card === 'food' && c.ing != null) ? 'Food: ' + E.INGREDIENTS[c.ing] : (d.name||c.card), sub: d.sub||null, cls: d.cls||'drawn', desc: d.desc||'', cols: c.cols || (c.card === 'food' && c.col ? [c.col] : null) };
       }) : null,
     })),
     you: viewerId,
@@ -409,13 +413,13 @@ io.on('connection', (socket) => {
     socket.emit('gambitPeek', { cardId: id, options: top });
   });
 
-  socket.on('act', ({ type, id, target, ratId, theirRatId, cols, named, pickId, keepId, deck, col }) => {
+  socket.on('act', ({ type, id, target, ratId, theirRatId, cols, named, pickId, keepId, deck, col, food, recipe }) => {
     const room = rooms[myRoom]; if (!room || !room.game || room.game.over) return;
     const g = room.game;
     if (g.players[g.active].id !== myId) return;
     const p = g.players[g.active];
     const acts = A.legalActions(g, p);
-    const act = acts.find(a => a.type === type && (id ? a.id === id : true) && ((type === 'feed' || type === 'feedmega') && ratId ? a.ratId === ratId : true) && (type === 'lookout' ? a.deck === deck : true) && (type === 'baitfood' ? a.col === col : true));
+    const act = acts.find(a => a.type === type && (type === 'v5card' && food != null ? a.food === food : true) && (type === 'cook' ? a.recipe === recipe : true) && (id ? a.id === id : true) && ((type === 'feed' || type === 'feedmega') && ratId ? a.ratId === ratId : true) && (type === 'lookout' ? a.deck === deck : true) && (type === 'baitfood' ? a.col === col : true));
     if (!act) return;
     // attach pick metadata to the act for apply()
     if (cols) act.cols = cols;
@@ -492,7 +496,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L3.9';
+const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L4.0';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {

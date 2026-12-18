@@ -186,7 +186,8 @@ function showRoulette() {
 }
 function renderTop() {
   const m = S.market;
-  $('mdChip').innerHTML = m ? `<span class="mdart">${ART.days[m.event] || ''}</span><span class="t">${esc(m.name)}<small>Market Day · tap to read</small></span>` : '<span class="t">No Market Day yet</span>';
+  $('mdChip').innerHTML = S.recipes ? `<span class="t">Recipes: ${S.recipes.map(r => esc(r.join(' + '))).join(' · ')}<small>Face-up Food: ${(S.foodRow || []).map(esc).join(', ') || '–'} · ${S.spoonsToWin || 3} Golden Spoons win</small></span>`
+    : m ? `<span class="mdart">${ART.days[m.event] || ''}</span><span class="t">${esc(m.name)}<small>Market Day · tap to read</small></span>` : '<span class="t">No Market Day yet</span>';
   $('roundTxt').textContent = 'Round ' + (S.round || 1);
   $('speedBtn').innerHTML = `${S.speed || 0.5}×<small>bots</small>`;
 }
@@ -214,7 +215,7 @@ function seatHTML(p) {
     : p.rats.map(r => `<span class="chip ${r.chilli || r.stink || r.tagged ? 'nerf hot' : (r.muzzled || r.diseased) ? 'nerf' : ''}" data-rid="${esc(r.id)}" title="${breedName(r.col)}">${bsym(r.col)}<b>${r.w}</b></span>`).join('') + `<span class="chip trapchip" title="Rat Trap">${TRAPSVG}</span>`.repeat(tr);
   return `<button class="${cls.join(' ')}" data-pid="${p.id}" aria-label="${esc(p.name)}'s kitchen">${awning(colOf(p.id))}
     <div class="nm">${esc(p.name)}${p.bot ? '<i>bot</i>' : ''}<span class="hc" data-hand="${p.id}">${p.handCount}</span></div>
-    <div class="lamps">${lamps(p.stars, p.maxStars || S.maxStars)}</div>
+    <div class="lamps">${lamps(p.stars, p.maxStars || S.maxStars)}${S.spoonsToWin ? ` <span class="spoons" title="Golden Spoons">🥄${p.spoons || 0}/${S.spoonsToWin}</span>` : ''}</div>
     <div class="wt">${p.weight}/${S.threshold}<span class="wbar"><i style="width:${Math.min(100, p.weight / S.threshold * 100)}%"></i></span></div>
     <div class="chips">${chips}</div>${flags.length ? `<div class="flags">${flags.join('')}</div>` : ''}</button>`;
 }
@@ -258,7 +259,7 @@ function renderMine() {
   const used = S.kcap ? placesUsed(p.rats, p.traps || 0) : null;
   const pick = MODE && MODE.kind === 'myrat' ? MODE.eligible : null;
   box.innerHTML = `${awning(colOf(YOU))}
-    <div class="row"><span class="who">${esc(p.name)}</span><span class="lamps">${lamps(p.stars, p.maxStars || S.maxStars)}</span>
+    <div class="row"><span class="who">${esc(p.name)}</span><span class="lamps">${lamps(p.stars, p.maxStars || S.maxStars)}</span>${S.spoonsToWin ? `<span class="spoons">🥄${p.spoons || 0}/${S.spoonsToWin}</span>` : ''}
       <span class="wtbig">${p.weight}<small>/${S.threshold}</small></span></div>
     <div class="row"><span class="places">${used != null ? `Kitchen ${used}/${S.kcap} places · heat ${p.heat}` : 'Heat ' + p.heat}</span></div>
     <div class="myrats">${p.rats.length ? p.rats.map(r => ratHTML(r, pick ? (pick.includes(r.id) ? 'pick' : 'dim') : '')).join('') : (p.traps ? '' : '<span class="empty">No rats yet. Take one from the rat deck.</span>')}${trapsHTML(p, pick ? 'dim' : '')}</div>
@@ -485,7 +486,10 @@ function renderBar() {
   let h = '';
   if (fire) h += btn('bFire', 'Fire inspection', 'primary');
   if (by('v5rat')) h += btn('bRat', 'Take a rat');
-  if (by('v5card')) h += btn('bCard', S.rules && S.rules.market ? 'Go to market: card + Food' : 'Draw a card');
+  const mkts = acts.filter(a => a.type === 'v5card'), cooks = acts.filter(a => a.type === 'cook');
+  cooks.forEach((a, i) => { h += btn('bCook' + i, 'Cook ' + esc((S.recipes && S.recipes[a.recipe] || []).join(' + ')) + ' → 🥄', 'primary'); });
+  if (mkts.length > 1) mkts.forEach((a, i) => { h += btn('bCard' + i, a.food >= 0 ? 'Market: card + ' + esc((S.foodRow || [])[a.food] || 'Food') : 'Market: card + top Food'); });
+  else if (by('v5card')) h += btn('bCard', S.rules && S.rules.market ? 'Go to market: card + Food' : 'Draw a card');
   if (by('v5food')) h += btn('bFood', 'Take Food');
   if (by('food_heal')) h += btn('bHeal', S.rules && S.rules.noHeal ? 'Dumbo triple: 1 Food → 1 ★' : 'Heal: 1 Food → 1 ★');
   if (feeds.length) h += btn('bFeed', 'Feed a rat');
@@ -502,6 +506,7 @@ function renderBar() {
   on('bFire', () => choose(fire));
   on('bRat', () => send(by('v5rat'))); on('bCard', () => send(by('v5card'))); on('bFood', () => send(by('v5food'))); on('bHeal', () => send(by('food_heal')));
   on('bEnd', () => send(by('end')));
+  mkts.forEach((a, i) => on('bCard' + i, () => send(a, null, null, { food: a.food }))); cooks.forEach((a, i) => on('bCook' + i, () => send(a, null, null, { recipe: a.recipe })));
   on('bBreed', () => send(by('breed')));
   on('bBait', () => startBait(by('bait')));
   on('bMega', () => {

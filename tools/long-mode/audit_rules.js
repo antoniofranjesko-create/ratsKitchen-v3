@@ -5,11 +5,11 @@ const E=require('../../game/engine'),A=require('../../game/actions');
 const ok=(name,cond,extra='')=>console.log((cond?'PASS ':'FAIL ')+name+(extra?' — '+extra:''));
 const mk0=(n=4)=>E.newGame(Array.from({length:n},(_,i)=>({id:'p'+i,name:'P'+i,bot:false})));
 // single-rule tests use a harmless Market Day (Inspector's Day Off) so random events can't move rats or hand out Food
-const mk=(n=4)=>{ const g=mk0(n); g.marketDeck=g.marketDeck.filter(m=>m.event==='day_off'); g.marketDiscard=[]; return g; };
+const mk=(n=4)=>{ const g=mk0(n); g.deck=g.deck.filter(c=>!c.mdcard); g.marketDeck=g.marketDeck.filter(m=>m.event==='day_off'); g.marketDiscard=[]; return g; };
 // --- setup counts
 { const g=mk0(4); const all=[...g.deck,...g.players.flatMap(p=>p.hand),...g.discard];
   const nonFood=all.filter(c=>c.card!=='food');
-  ok('market deck = 97 + 4 Hot Ratato + 4 Market Day cards (L3.9: Market Days fire when drawn)', nonFood.length===105 && nonFood.filter(c=>c.mdcard).length===4, 'got '+nonFood.length);
+  ok('market deck = 92 + 4 Hot Ratato + 4 Market Day cards (L4.0: 9 Scheduled Inspections, 3 Grease; Market Days fire when drawn)', nonFood.length===100 && nonFood.filter(c=>c.mdcard).length===4, 'got '+nonFood.length);
   ok('Last Resort x7', all.filter(c=>c.card==='lastresort').length===7);
   const rats=[...g.bins,...g.alley].map(b=>b.rat).filter(Boolean);
   ok('rat deck 42 (39 rats + 3 traps)', rats.length===42 && rats.filter(r=>r.kind==='trap').length===3, 'got '+rats.length);
@@ -17,7 +17,7 @@ const mk=(n=4)=>{ const g=mk0(n); g.marketDeck=g.marketDeck.filter(m=>m.event===
   ok('start: 7 market cards, no Food', g.players.every(p=>p.hand.length===7 && !p.hand.some(c=>c.card==='food') && !(p.food>0)), g.players.map(p=>p.hand.length).join(','));
   { const st=P=>E.newGame(Array.from({length:P},(_,i)=>({id:'s'+i,name:'S'+i,bot:true}))).players.map(p=>p.stars);
     const s3=st(3),s4=st(4),s5=st(5),s6=st(6),s8=st(8);
-    ok('stars 5 at every player count (L3.8), Rat King 8', [s3,s4,s5,s6,s8].every(a=>a.every(x=>x===5))&&E.THRESHOLD===8, [s3[0],s4[0],s5[0],s6[0],s8[0]].join('/')+' RK '+E.THRESHOLD); }
+    ok('stars 5 at every player count, Rat King 5 (L4.0)', [s3,s4,s5,s6,s8].every(a=>a.every(x=>x===5))&&E.THRESHOLD===5, [s3[0],s4[0],s5[0],s6[0],s8[0]].join('/')+' RK '+E.THRESHOLD); }
   const md=[...g.deck,...g.players.flatMap(p=>p.hand)].filter(c=>c.mdcard).map(c=>c.mdcard.event).sort(); ok('Market Day cards in the market deck: Pest Control, Pied Piper, Russian Roulette, All You Can Eat (no die)', md.join(',')==='food1,pest,pied_piper,roulette' && !g.marketDeck.length, md.join(','));
 }
 // --- Food conditions
@@ -62,10 +62,10 @@ ok('Sewer wild NOT used for triple bonuses', (()=>{const g=mk(3),p=g.players[0];
   const a=A.legalActions(g,p).find(x=>x.type==='eat_lastresort'); A.apply(g,p,a,null,p.rats[0].id); ok('Last Resort: eat weight 3 -> +3 stars', p.stars===5 && p.rats.length===0, 'stars '+p.stars);
   p.stars=4; p.rats=[R('megafat','red',3)]; p.hand.push({id:'lr2',card:'lastresort'}); ok('own kitchen once per turn: no second Last Resort this turn', !A.legalActions(g,p).some(x=>x.type==='eat_lastresort')); p._ownDone=false; A.apply(g,p,A.legalActions(g,p).find(x=>x.type==='eat_lastresort'),null,p.rats[0].id); ok('Last Resort capped at starting stars', p.stars===(p.maxStars||5), 'max '+p.maxStars); }
 // --- L3.4 (13 Dec): Hot Chilli resolves before the Rat King check; Scrap Fight loser's rat goes back; Day Off blocks every inspection card
-{ const crown=(chilli)=>{ const g=mk(4),p=g.players[0]; p.rats=[R('fat','red',2,{teeth:1}),R('fat','blue',2,{teeth:2}),R('fat','green',2,{teeth:8}),R('fat','red',2,{teeth:12})]; if(chilli) p.rats[0]._chilliBy='p1'; g.active=0; g._roundCounter=4; A.startTurn(g); return [g.over, E.weight(p)]; };
+{ const crown=(chilli)=>{ const g=mk(4),p=g.players[0]; p._badges=2; p.rats=[R('fat','red',2,{teeth:1}),R('fat','blue',2,{teeth:2}),R('plain','green',1,{teeth:8})]; if(chilli) p.rats[0]._chilliBy='p1'; g.active=0; g._roundCounter=4; A.startTurn(g); return [g.over, E.weight(p)]; };
   const [o1,w1]=crown(false), [o2,w2]=crown(true);
-  ok('Rat King at 8 with nothing on your rats: you win', o1===true, 'weight '+w1);
-  ok('Hot Chilli on your rat goes off before the Rat King check (8 → 6, no crown)', o2===false && w2===6, 'over '+o2+', weight '+w2); }
+  ok('Rat King weight with nothing on your rats, on 2 spoons: third spoon, you win', o1===true, 'weight '+w1);
+  ok('Hot Chilli on your rat goes off before the Rat King check (5 → 3, no crown)', o2===false && w2===3, 'over '+o2+', weight '+w2); }
 { const g=mk(4),p=g.players[0],t=g.players[1]; g.active=0; A.startTurn(g); for(const x of g.players) x.hand=x.hand.filter(c=>c.card!=='wok'&&c.card!=='grease'); const s0=t.stars, s1=p.stars;
   p.rats=[R('street','red',1,{teeth:30})]; t.rats=[R('fat','blue',2,{teeth:10})]; p.hand.push({id:'sf1',card:'fight'});
   A.apply(g,p,{type:'fight',id:'sf1'},t.id,p.rats[0].id);
