@@ -583,13 +583,13 @@ function ratToBins(g, p, rat) {
 
 // ── inspections ──────────────────────────────────────────────────────────────
 function fireMole(g, owner, t, label) {
-  if (tryWok(g, t)) { logAdd(g, `${t.name} wok-blocks the inspection.`); return; }
+  if (tryWok(g, t)) { logAdd(g, process.env.BLOCKSWAP ? `${t.name} greases the inspector's palm: the inspection is cancelled.` : `${t.name} wok-blocks the inspection.`); return; }
   logAdd(g, label ? `${label} inspects ${t.name}: -1 star.` : `Naked Mole Rat inspects ${t.name}: -1 star.`);
   damage(g, t, 1);
   tollPay(g, owner, t);
 }
 function fireScheduled(g, owner, t, cols) {
-  if (tryWok(g, t)) { logAdd(g, `${t.name} wok-blocks the inspection.`); return; }
+  if (tryWok(g, t)) { logAdd(g, process.env.BLOCKSWAP ? `${t.name} greases the inspector's palm: the inspection is cancelled.` : `${t.name} wok-blocks the inspection.`); return; }
   const d = heatOf(t, cols);
   logAdd(g, d > 0 ? `Scheduled inspection hits ${t.name} for ${d} (${cols.join('/')}).` : `Scheduled inspection finds no ${cols.join('/')} heat at ${t.name}.`);
   damage(g, t, d);

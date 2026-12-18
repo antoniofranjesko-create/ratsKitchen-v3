@@ -281,11 +281,11 @@ function flipMarketDay(g) {
       a.forEach((q, idx) => {
         const c = pool[idx];
         if (!c) return;
-        if (c._rr) { E.fireMole(g, null, q); g.discard.push(c); }
+        if (c._rr) { E.fireMole(g, null, q); }   // the spare Mole goes back to the box, never into the market deck (bug 18 Dec: it reshuffled in as a playable Health Inspection)
         else q.hand.push(c);
       });
       // any leftover cards (incl. the mole if it fell past the last seat) → discard unseen
-      for (let idx = a.length; idx < pool.length; idx++) { const c = pool[idx]; if (c._rr) g.discard.push(c); else if (c.rat) g.bins.unshift(c); else g.discard.push(c); }
+      for (let idx = a.length; idx < pool.length; idx++) { const c = pool[idx]; if (c._rr) { /* spare Mole back to the box */ } else if (c.rat) g.bins.unshift(c); else g.discard.push(c); }
       E.logAdd(g, `Russian Roulette resolves.`);
       anyWin();
       break;
