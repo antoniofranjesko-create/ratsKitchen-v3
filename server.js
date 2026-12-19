@@ -128,7 +128,7 @@ function project(g, viewerId, room) {
     youActed: (() => {
       const me = g.players.find(x => x.id === viewerId);
       if (!me) return null;
-      return { attack: !!me._actedAttack, build: !!me._actedBuild, playedRat: !!me._playedRat, stars: me.stars, hasArmed: !!me.armed,
+      return { attack: !!me._actedAttack, build: !!me._actedBuild, playedRat: !!me._playedRat, ownDone: !!me._ownDone, stars: me.stars, hasArmed: !!me.armed,
         // long mode: what this turn's one choice has used so far
         v5: me._v5 ? { att: !!me._v5.att, def: !!me._v5.def, nb: !!me._v5.nb, total: me._v5.total || 0, drew: !!me._v5.drew } : null };
     })(),

@@ -274,9 +274,13 @@ function renderMine() {
     <div class="myrats">${p.rats.length ? p.rats.map(r => ratHTML(r, pick ? (pick.includes(r.id) ? 'pick' : 'dim') : '')).join('') : (p.traps ? '' : '<span class="empty">No rats yet. Take one from the rat deck.</span>')}${trapsHTML(p, pick ? 'dim' : '')}</div>
     ${flags.length ? `<div class="flags">${flags.join('')}</div>` : ''}`;
   box.onclick = e => {
-    if (e.target.closest('.rat.trap')) { const b = (S.yourActions || []).find(x => x.type === 'bait'); return b ? startBait(b) : showTrapInfo(); }
+    if (e.target.closest('.rat.trap') && !(MODE && MODE.kind === 'target')) { const b = (S.yourActions || []).find(x => x.type === 'bait'); return b ? startBait(b) : showTrapInfo(); }
     const rEl = e.target.closest('.rat');
-    if (MODE && MODE.kind === 'target' && MODE.act.targets.includes(YOU) && !rEl) return pickTarget(YOU);
+    // Picking a kitchen: a tap anywhere on your stall picks it, rats and traps included.
+    if (MODE && MODE.kind === 'target') {
+      if (MODE.act.targets.includes(YOU)) return pickTarget(YOU);
+      if (MODE.act.type === 'delivery') return banner(ownBlocked(), 2600);
+    }
     if (!rEl) return;
     const r = p.rats.find(x => x.id === rEl.dataset.rid); if (!r) return;
     if (pick) { if (pick.includes(r.id)) finishMyRat(r.id); return; }
@@ -582,10 +586,16 @@ function choose(a) {
     return render();
   }
   if (a.needsTarget) {
-    const msg = { fire: 'Fire at which kitchen? Tap a lit stall.', delivery: 'Deliver to which kitchen? Tap a lit stall (yours too).' }[a.type] || `${title(cardKeyOf(a))}: tap a lit rival stall.`;
+    const msg = { fire: 'Fire at which kitchen? Tap a lit stall.', delivery: a.targets.includes(YOU) ? 'Deliver to which kitchen? Tap a lit stall, or your own kitchen.' : 'Deliver to which rival kitchen? Tap a lit stall. ' + ownBlocked() }[a.type] || `${title(cardKeyOf(a))}: tap a lit rival stall.`;
     MODE = { kind: 'target', act: a, msg }; return render();
   }
   send(a);
+}
+function ownBlocked() {
+  const p = me() || {}, u = S.youActed || {};
+  if (S.rules && S.rules.ownOnce && u.ownDone) return "Not your own kitchen: you've already played a card on it this turn.";
+  if (p.territorial > 0) return "Not your own kitchen: it's Territorial.";
+  return 'Not your own kitchen: it has no room.';
 }
 function cardKeyOf(a) { const c = ((me() || {}).hand || []).find(x => x.id === a.id); return c ? c.card : a.type; }
 function pickTarget(pid) {
