@@ -567,7 +567,8 @@ function foodCol() { return { ...(process.env.FOODTYPES ? { col: FOODCOLS[Math.f
 // RECIPES (test, 18 Dec): Food cards are ingredients (ING_N types, default 6); 3 recipes of 3 different ingredients are dealt at the start and stay all game
 const ING_N = () => +(process.env.INGN || 6);
 const INGREDIENTS = ['Cheese', 'Bread', 'Chilli', 'Garlic', 'Noodles', 'Fish', 'Rice', 'Egg', 'Onion', 'Pepper'];
-function dealRecipes() { const all = []; const n = ING_N(); for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) all.push([a, b, c]); return shuffle(all).slice(0, +(process.env.RECIPEN || 3)); }
+const RECSIZE = () => +(process.env.RECSIZE || 3);   // RECSIZE (test, 19 Dec): ingredients per recipe, all different
+function dealRecipes() { const all = []; const n = ING_N(), k = RECSIZE(); const pick = (from, cur) => { if (cur.length === k) { all.push(cur); return; } for (let a = from; a < n; a++) pick(a + 1, [...cur, a]); }; pick(0, []); return shuffle(all).slice(0, +(process.env.RECIPEN || 3)); }
 function takeFromAlley(g, ratId) {
   if (ratId === 'light') { let j = 0; g.alley.forEach((c, k) => { if (c.rat.w < g.alley[j].rat.w || (c.rat.w === g.alley[j].rat.w && c.rat.heat > g.alley[j].rat.heat)) j = k; }); ratId = g.alley[j] && g.alley[j].rat.id; }
   let i = ratId ? g.alley.findIndex(c => c.rat && c.rat.id === ratId) : -1;

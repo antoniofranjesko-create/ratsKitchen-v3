@@ -44,7 +44,7 @@ app.use(express.static(path.join(process.cwd(), 'public')));
 // table's rules are swapped in around every engine call for that table (Node runs one handler at a time).
 const TRIALS = {
   turn: { TURN2: '1', CROWNS: '4', THRESH: '6', KCAP: '5' },   // draw (market + Food, or a rat) then play cards; 4 spoons; Rat King 6; 5 places
-  rows: { ROWS: '1' },                                          // Food face up on the table, built into dishes 1 a turn
+  rows: { ROWS: '1', RECSIZE: '4' },                            // Food face up on the table, built into dishes 1 a turn; recipes of 4 (19 Dec)
 };
 let RULES_ON = false;
 function withRules(room, fn) {
