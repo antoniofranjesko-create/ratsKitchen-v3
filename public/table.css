@@ -230,7 +230,6 @@ input{width:100%;min-height:44px;border-radius:10px;border:1px solid #4a3a2c;bac
 .bar .btns{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
 .bar .btns .btn{flex:1 1 auto}
 .bar .warn{color:var(--lamp)}
-.game.busy .hand,.game.busy .mine{pointer-events:none}
 .game.busy .bar .btn{opacity:.75}
 
 /* ---------- overlays ---------- */

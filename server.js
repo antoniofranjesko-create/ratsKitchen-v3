@@ -143,6 +143,8 @@ function project(g, viewerId, room) {
         needsTarget: !!a.needsTarget, needsRat: !!a.needsRat, needsColour: a.needsColour || 0,
         needsAlleyRat: !!a.needsAlleyRat && !process.env.V5,   // long mode: no visible alley, the rat comes off the face-down rat deck   // v4.1 fix: was never sent, so players could not choose an alley rat
         targets: a.targets || [],
+        // the details the page needs to offer and send each choice (were dropped: Cook, Feed, market Food, Lookout, Pouch, keep-2 and bait-with-Food could silently do nothing)
+        food: a.food, recipe: a.recipe, ratId: a.ratId, feed: a.feed, deck: a.deck, col: a.col, mamaId: a.mamaId, card: a.card, pickOneCol: a.pickOneCol,
       }));
     })(),
   };
@@ -414,19 +416,21 @@ io.on('connection', (socket) => {
   });
 
   socket.on('act', ({ type, id, target, ratId, theirRatId, cols, named, pickId, keepId, deck, col, food, recipe }) => {
-    const room = rooms[myRoom]; if (!room || !room.game || room.game.over) return;
+    const room = rooms[myRoom]; if (!room || !room.game || room.game.over) { if (process.env.RKDEBUG) console.log('NOROOM', type); return; }
     const g = room.game;
-    if (g.players[g.active].id !== myId) return;
+    if (g.players[g.active].id !== myId) { if (process.env.RKDEBUG) console.log('NOTTURN', type, g.players[g.active].name); return; }
     const p = g.players[g.active];
     const acts = A.legalActions(g, p);
+    if (process.env.RKDEBUG) console.log('ACT', Date.now() % 1000000, type, id || '', target || '', food != null ? 'food=' + food : '', recipe != null ? 'recipe=' + recipe : '');
     const act = acts.find(a => a.type === type && (type === 'v5card' && food != null ? a.food === food : true) && (type === 'cook' ? a.recipe === recipe : true) && (id ? a.id === id : true) && ((type === 'feed' || type === 'feedmega') && ratId ? a.ratId === ratId : true) && (type === 'lookout' ? a.deck === deck : true) && (type === 'baitfood' ? a.col === col : true));
-    if (!act) return;
+    if (!act) { if (process.env.RKDEBUG) console.log('REJECT', JSON.stringify({ type, id, target, ratId, food, recipe, deck, col }), 'legal:', JSON.stringify(acts.filter(a => a.type === type).map(a => ({ id: a.id, food: a.food, recipe: a.recipe, ratId: a.ratId, targets: a.targets })))); return; }
     // attach pick metadata to the act for apply()
     if (cols) act.cols = cols;
     if (named) act.named = named;
     if (pickId) act.pickId = pickId;
     if (keepId) act.keepId = keepId;
     if (theirRatId) act.theirRatId = theirRatId;
+    if (process.env.RKDEBUG && act.targets && target && !act.targets.includes(target)) console.log('BADTARGET', type, target, act.targets);
     A.apply(g, p, act, target, ratId);
     if (g.over) { broadcast(room); return; }
     // Unlimited card play: the turn ends ONLY when the player chooses to end it.

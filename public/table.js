@@ -9,7 +9,26 @@ const TOKEN = (() => { let t = store.get('rk_token'); if (!t) { t = Math.random(
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SPEEDS = [0.2, 0.5, 1, 2];
-let RUSH = false, PENDING = null;
+let RUSH = false, PENDING = null, PENDING_TAP = null, HAND_DOWN = null;
+// A tap while the table is still animating: hurry the animations, then repeat the tap on the caught-up table.
+const deferTap = sel => { PENDING_TAP = sel; RUSH = true; };
+// Press-and-release that ends on a different element (things moved under the pointer: hover lifts, a redraw)
+// makes the browser click their common parent, so nothing happens. Send the click to what was pressed instead.
+const TAPPABLE = 'button, .card[data-cid], .rat[data-rid], .seat[data-pid], #mine';
+const tapKey = el => el.id ? '#' + el.id : el.dataset.cid ? `.card[data-cid="${el.dataset.cid}"]` : el.dataset.rid ? `.rat[data-rid="${el.dataset.rid}"]` : el.dataset.pid ? `.seat[data-pid="${el.dataset.pid}"]` : null;
+let DOWN = null;
+document.addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest(TAPPABLE); DOWN = el ? { el, key: tapKey(el), inOv: !!el.closest('#overlay'), t: Date.now() } : null; }, true);
+document.addEventListener('click', e => {
+  const d = DOWN; DOWN = null;
+  if (!e.isTrusted || !d || Date.now() - d.t > 1200) return;
+  const hit = e.target.closest && e.target.closest(TAPPABLE);
+  if (hit === d.el) return;
+  if (hit && hit.contains(d.el)) return;   // e.g. a rat inside your kitchen: the kitchen's own handler sorts it out
+  let el = d.el.isConnected ? d.el : (d.key && document.querySelector((d.inOv ? '#overlay ' : '') + d.key));
+  if (!el || el.disabled) return;
+  e.stopPropagation(); e.preventDefault();
+  el.click();
+}, true);
 const animMul = () => { if (RUSH) return 0.05; const v = (S && S.speed) || 0.5; return v >= 1 ? 1 / v : Math.min(3, 1 / v); };
 
 let YOU = null, S = null, NEXT = null, lastSeq = null, LOBBY = null;
@@ -163,9 +182,11 @@ async function pump() {
   if (PENDING) {
     const q = PENDING; PENDING = null;
     const a = myTurn() && (S.yourActions || []).find(x => x.type === q.a.type && (x.id || null) === (q.a.id || null)
-      && (q.extra && q.extra.food != null ? x.food === q.extra.food : true) && (q.extra && q.extra.recipe != null ? x.recipe === q.extra.recipe : true));
+      && (q.extra && q.extra.food != null ? x.food === q.extra.food : true) && (q.extra && q.extra.recipe != null ? x.recipe === q.extra.recipe : true)
+      && (x.ratId != null && q.ratId ? x.ratId === q.ratId : true));
     if (a) send(a, q.target, q.ratId, q.extra);
   }
+  if (PENDING_TAP) { const sel = PENDING_TAP; PENDING_TAP = null; const el = document.querySelector(sel); if (el) el.click(); }
 }
 
 // ---------- render ----------
@@ -242,7 +263,7 @@ function renderSeats() {
     const a = (n <= 1 ? 270 : a0 + (a1 - a0) * i / (n - 1)) * Math.PI / 180;
     el.style.left = (W / 2 + rx * Math.cos(a)) + 'px';
     el.style.top = (H / 2 + ry * Math.sin(a)) + 'px';
-    el.onclick = () => onSeat(el.dataset.pid);
+    el.onclick = () => busy ? deferTap(`#seats [data-pid="${el.dataset.pid}"]`) : onSeat(el.dataset.pid);
   });
 }
 function renderCentre() {
@@ -274,6 +295,7 @@ function renderMine() {
     <div class="myrats">${p.rats.length ? p.rats.map(r => ratHTML(r, pick ? (pick.includes(r.id) ? 'pick' : 'dim') : '')).join('') : (p.traps ? '' : '<span class="empty">No rats yet. Take one from the rat deck.</span>')}${trapsHTML(p, pick ? 'dim' : '')}</div>
     ${flags.length ? `<div class="flags">${flags.join('')}</div>` : ''}`;
   box.onclick = e => {
+    if (busy) { const r0 = e.target.closest('.rat'); return deferTap(r0 && r0.dataset.rid ? `#mine [data-rid="${r0.dataset.rid}"]` : '#mine'); }
     if (e.target.closest('.rat.trap') && !(MODE && MODE.kind === 'target')) { const b = (S.yourActions || []).find(x => x.type === 'bait'); return b ? startBait(b) : showTrapInfo(); }
     const rEl = e.target.closest('.rat');
     // Picking a kitchen: a tap anywhere on your stall picks it, rats and traps included.
@@ -301,6 +323,14 @@ function renderHand() {
   if (!hand.length) { box.innerHTML = '<div class="empty">No cards in hand</div>'; return; }
   const mt = myTurn() && !MODE;
   box.innerHTML = hand.map(c => cardHTML(c, mt ? (cardActs(c).length ? 'can' : 'no') : '')).join('');
+  // Tap a card: remember the card under the press, because the hover lift can move cards between press and release
+  // (then the browser sends the click to the hand itself and a per-card handler never fires).
+  box.onpointerdown = e => { const c = e.target.closest('.card[data-cid]'); HAND_DOWN = c ? c.dataset.cid : null; };
+  box.onclick = e => {
+    const c = e.target.closest('.card[data-cid]'), cid = (c && c.dataset.cid) || HAND_DOWN; HAND_DOWN = null;
+    const card = cid && ((me() || {}).hand || []).find(x => x.id === cid); if (!card) return;
+    unpeek(); if (busy) return deferTap(`#hand [data-cid="${cid}"]`); openCard(card);
+  };
   const W = box.clientWidth, cw = box.firstElementChild.offsetWidth, n = hand.length;
   const step = n > 1 ? Math.min(cw * 0.86, (W - cw - 36) / (n - 1)) : 0;
   const span = step * (n - 1);
@@ -309,7 +339,7 @@ function renderHand() {
     const x = -span / 2 + i * step - cw / 2, y = Math.abs(off) * Math.abs(off) * (n > 6 ? 0.9 : 2.2) + 4;
     el.style.transform = `translate(${x}px,${y}px) rotate(${rot}deg)`;
     el.style.zIndex = i + 1;
-    el.onclick = () => { unpeek(); openCard(hand[i]); };
+
     if (HOVER) {
       const base = el.style.transform;
       el.onmouseenter = () => { el.style.transform = `translate(${x}px,${y - 22}px) rotate(0deg) scale(1.12)`; el.style.zIndex = 200; peek(cardHTML(hand[i], 'lg'), el); };
@@ -515,7 +545,7 @@ function renderBar() {
   if (acts.some(a => a.type === 'lookout')) h += btn('bLook', 'Lookout: peek');
   if (by('end')) h += btn('bEnd', 'End turn', fire || u.total || u.drew ? '' : 'quiet');
   bar.innerHTML = `<div class="msg">${msg.join(' ')}</div><div class="btns">${h}</div>`;
-  const on = (id, f) => { if ($(id)) $(id).onclick = f; };
+  const on = (id, f) => { if ($(id)) $(id).onclick = ev => busy ? deferTap('#' + id) : f(ev); };
   on('bFire', () => choose(fire));
   on('bRat', () => send(by('v5rat'))); on('bCard', () => send(by('v5card'))); on('bFood', () => send(by('v5food'))); on('bHeal', () => send(by('food_heal')));
   on('bEnd', () => send(by('end')));
@@ -882,7 +912,9 @@ function describe(e) {
 }
 async function animateEvent(e, backlog) {
   if (!S) return;
-  const sp = (backlog > 6 ? .35 : backlog > 2 ? .6 : 1) * animMul(), D = ms => Math.round(ms * sp);
+  // Your own moves play quickly: you already know what you did.
+  const own = e.by === YOU || (!e.by && e.p === YOU);
+  const sp = (backlog > 6 ? .35 : backlog > 2 ? .6 : 1) * (own ? .4 : 1) * animMul(), D = ms => Math.round(ms * sp);
   const txt = describe(e); if (txt) banner(txt, D(2600));
   if ((e.k === 'play' && /fire|mole|health/.test(e.type || '')) || (e.k === 'draw' && e.moves.some(m => m.t === 'card' && m.from === 'deck' && m.to === 'discard'))) SFX.play('whistle');
   if (e.k === 'play' && e.type === 'bait') SFX.play('snap');
