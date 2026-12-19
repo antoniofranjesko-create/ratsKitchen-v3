@@ -9,7 +9,8 @@ const TOKEN = (() => { let t = store.get('rk_token'); if (!t) { t = Math.random(
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SPEEDS = [0.2, 0.5, 1, 2];
-const animMul = () => { const v = (S && S.speed) || 0.5; return v >= 1 ? 1 / v : Math.min(3, 1 / v); };
+let RUSH = false, PENDING = null;
+const animMul = () => { if (RUSH) return 0.05; const v = (S && S.speed) || 0.5; return v >= 1 ? 1 / v : Math.min(3, 1 / v); };
 
 let YOU = null, S = null, NEXT = null, lastSeq = null, LOBBY = null;
 let MODE = null;          // targeting: {kind:'target'|'myrat', act, then, msg, eligible}
@@ -155,8 +156,16 @@ async function pump() {
   } finally { busy = false; }
   S = NEXT; if (MODE && !myTurn()) MODE = null;
   $('game').classList.remove('busy');
+  RUSH = false;
   render();
   socket.emit('idle', { seq: lastSeq });
+  // A button tapped while the table was still animating: replay it now on the fresh state, if it is still legal.
+  if (PENDING) {
+    const q = PENDING; PENDING = null;
+    const a = myTurn() && (S.yourActions || []).find(x => x.type === q.a.type && (x.id || null) === (q.a.id || null)
+      && (q.extra && q.extra.food != null ? x.food === q.extra.food : true) && (q.extra && q.extra.recipe != null ? x.recipe === q.extra.recipe : true));
+    if (a) send(a, q.target, q.ratId, q.extra);
+  }
 }
 
 // ---------- render ----------
@@ -532,6 +541,8 @@ function renderBar() {
 // ---------- playing a card ----------
 function send(a, target, ratId, extra) {
   if (!a) return;
+  // Still animating: don't drop the tap. Hurry the animations and send it once the table has caught up.
+  if (busy) { PENDING = { a, target, ratId, extra }; RUSH = true; MODE = null; closeOverlay(); return; }
   MODE = null; closeOverlay(); if (!busy) render();
   socket.emit('act', Object.assign({ type: a.type, id: a.id, target: target || null, ratId: ratId || null }, extra || {}));
 }
