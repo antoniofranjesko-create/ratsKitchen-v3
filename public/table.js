@@ -85,7 +85,7 @@ const T = {
   delivery: ['Special Delivery', 'Put the top rat of the rat deck into <b>any</b> kitchen (not into a full kitchen). Counts as Attack or Defend, by where it goes.'],
   grease: ['Grease the Palm', 'On another player\'s turn: <b>cancel one inspection</b> aimed at you. Played for you automatically.'],
   wok: ['Wok Block', 'On another player\'s turn: <b>cancel any other attack</b> aimed at you. Played for you automatically.'],
-  food9: ['Food', 'Has a breed. Spend it on a <b>Feed</b> ability (Hog, Runner, Breeder, Scavenger; each once a turn), the <b>Mega Fat\'s meal</b>, the <b>Giant\'s arrival</b> or the Alpha Rat\'s guard, or <b>bait a Rat Trap</b> with it. Food does not heal (except with a <b>Dumbo triple</b>). Food comes from rats\' <b>Food</b> conditions, <b>All You Can Eat</b> and going to market.'],
+  food9: ['Food', 'An ingredient. Cook the 3 ingredients of a recipe for a <b>Golden Spoon</b> (tap the recipes at the top). Or spend Food on a <b>Feed</b> ability (Hog, Runner, Spice: 1 each, once a turn; Breeder: 2), the <b>Giant\'s arrival</b> (1) or sending a <b>Rat Trap</b> away (1). With 3 Dumbo rats, 1 Food heals 1 star. Food comes from rats\' <b>Food</b> conditions, <b>All You Can Eat</b> and going to market.'],
   food: ['Food', 'Spend it on: a <b>Feed</b> ability (only rats that say Feed: Hog, Runner, Breeder, Scavenger; each once a turn), the Alpha Rat\'s guard, or <b>healing: 1 Food = 1 star</b> (never above 5).'],
 };
 const DAY = {
@@ -229,8 +229,8 @@ function showRoulette() {
 }
 function renderTop() {
   const m = S.market;
-  const trialTag = S.trial && (S.trial.turn || S.trial.rows) ? `<small class="trialtag">Trial: ${[S.trial.turn ? 'draw then play, 4 spoons, Rat King 6' : '', S.trial.rows ? 'Food in dishes, recipes of 4' : ''].filter(Boolean).join(' · ')}</small>` : '';
-  $('mdChip').innerHTML = S.recipes ? `<span class="t">Recipes: ${S.recipes.map(r => esc(r.join(' + '))).join(' · ')}<small>Face-up Food: ${(S.foodRow || []).map(esc).join(', ') || '–'} · ${S.spoonsToWin || 3} Golden Spoons win</small>${trialTag}</span>`
+  const trialTag = S.trial && (S.trial.turn || S.trial.rows) ? `<small class="trialtag">Trial: ${[S.trial.turn ? 'draw then play, 4 spoons, Rat King 6' : '', S.trial.rows ? 'Food in dishes, 3 recipes of 5' : ''].filter(Boolean).join(' · ')}</small>` : '';
+  $('mdChip').innerHTML = S.recipes ? `<span class="t">${S.recipes.length} recipes · tap to see<small>Face-up Food: ${(S.foodRow || []).map(esc).join(', ') || '–'} · ${S.spoonsToWin || 3} Golden Spoons win</small>${trialTag}</span>`
     : m ? `<span class="mdart">${ART.days[m.event] || ''}</span><span class="t">${esc(m.name)}<small>Market Day · tap to read</small></span>` : '<span class="t">No Market Day yet</span>';
   $('roundTxt').textContent = 'Round ' + (S.round || 1);
   $('speedBtn').innerHTML = `${S.speed || 0.5}×<small>bots</small>`;
@@ -720,9 +720,16 @@ function ratText(r) {
   return `<h3>${esc(r.name)}</h3><p>Weight ${r.w} · heat ${r.heat}${r.teeth ? ` · teeth ${r.teeth}` : ''} · ${breedName(r.col)} ${bsym(r.col)}</p><p>${esc(r.desc || 'No ability.')}</p>${r.food ? `<p class="foodline"><b>${esc(r.food)}</b></p>` : ''}${r.pouch ? `<p><b>In its pouch:</b> ${esc(r.pouch.name)} (weight ${r.pouch.w} counts; its heat doesn't).</p>` : ''}${on.map(x => `<p class="small">${esc(x)}</p>`).join('')}`;
 }
 function showRat(r) { showSheet(`<div class="ratinfo">${ratHTML(r, 'big')}<div>${ratText(r)}</div></div>`); }
+function recipesHTML() {
+  const mine = me() || {}; const held = [...(mine.hand || []).filter(c => c.card === 'food').map(c => String(c.name).replace(/^Food: /, '')), ...(mine.pantry || [])];
+  const have = {}; held.forEach(x => { have[x] = (have[x] || 0) + 1; });
+  return `<h2>Recipes</h2><p class="small">Cook any of these for a Golden Spoon. Ingredients you hold are bold.</p><ul class="recipes">${S.recipes.map(r => `<li>${r.map(x => have[x] ? `<b>${esc(x)}</b>` : esc(x)).join(' + ')}</li>`).join('')}</ul><p class="small">Face-up Food: ${(S.foodRow || []).map(esc).join(', ') || '–'}</p>`;
+}
 $('mdChip').onclick = () => {
-  const m = S && S.market; if (!m) return;
-  showSheet(`<h2>Market Day</h2><div class="zoom" style="margin-top:10px"><div class="card s-day lg"><div class="bd">Market Day · round ${S.round}</div><div class="tt">${esc(m.name)}</div><div class="ar">${ART.days[m.event] || ''}</div><div class="tx">${DAY[m.event] || esc(m.desc)}</div></div></div>`);
+  const m = S && S.market;
+  if (S && S.recipes && !m) { showSheet(recipesHTML()); return; }
+  if (!m) return;
+  showSheet(`${S && S.recipes ? recipesHTML() : ''}<h2>Market Day</h2><div class="zoom" style="margin-top:10px"><div class="card s-day lg"><div class="bd">Market Day · round ${S.round}</div><div class="tt">${esc(m.name)}</div><div class="ar">${ART.days[m.event] || ''}</div><div class="tx">${DAY[m.event] || esc(m.desc)}</div></div></div>`);
 };
 $('pileDay').onclick = () => $('mdChip').click();
 $('pileDiscard').onclick = () => { const d = (S.lastDiscards || []).slice(-1)[0]; if (d) showOverlay(`<div class="zoom">${cardHTML({ card: d.card }, 'lg')}<div class="acts"><button class="btn" data-x="1">Close</button></div></div>`); };

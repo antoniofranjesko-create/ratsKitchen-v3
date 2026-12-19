@@ -381,7 +381,7 @@ function payFood(g, p, n) {
 const ingHave = p => { const h = {}; for (const c of p.hand) if (c.card === 'food' && c.ing !== undefined) h[c.ing] = (h[c.ing] || 0) + 1; if (process.env.ROWS) for (const row of (p._rows || [])) for (const i of row) h[i] = (h[i] || 0) + 1; return h; };
 // ROWS (test, 19 Dec): Food lies face up in front of you. Once a turn, put 1 Food into a dish: start a new one or add to one you
 // started. Food in a dish can't move or be spent. A dish holding a recipe's 3 ingredients is cooked: take a Golden Spoon.
-const rowFits = (g, row, ing) => row.length < g._recipes[0].length && !row.includes(ing) && g._recipes.some(rc => [...row, ing].every(x => rc.includes(x)));
+const rowFits = (g, row, ing) => row.length < (+process.env.RECSIZE || 3) && !row.includes(ing) && g._recipes.some(rc => [...row, ing].every(x => rc.includes(x)));
 function placeOptions(g, p) {
   if (!process.env.ROWS || !g._recipes || g.over || !p.alive || p._placedTurn === g.turn) return [];
   const out = [], rows = p._rows || [], ings = [...new Set(p.hand.filter(c => c.card === 'food' && c.ing !== undefined).map(c => c.ing))];
@@ -391,6 +391,8 @@ function placeOptions(g, p) {
   }
   return out;
 }
+// RECCLAIM (test lever, off): a cooked recipe is claimed (its card is the cook's spoon) and the next recipe card is turned up from the rest of the box (RECPOOL = recipe cards in the box)
+function claimRecipe(g, r) { if (!process.env.RECCLAIM || !g._recipes) return; const i = g._recipes.indexOf(r); if (i < 0) return; g._recipes.splice(i, 1); if (g._recPool && g._recPool.length) g._recipes.push(g._recPool.shift()); }
 function placeFood(g, p, act) {
   if (!placeOptions(g, p).some(o => o.food === act.food && o.row === act.row)) return;
   const k = p.hand.findIndex(c => c.card === 'food' && c.ing === act.food); if (k < 0) return;
@@ -398,9 +400,10 @@ function placeFood(g, p, act) {
   let row; if (act.row >= 0) { row = p._rows[act.row]; row.push(act.food); } else { row = [act.food]; p._rows.push(row); }
   E.logAdd(g, `${p.name} puts ${E.INGREDIENTS[act.food]} in a dish (${row.map(x => E.INGREDIENTS[x]).join(' + ')}).`);
   if (global.__v5) global.__v5.placed = (global.__v5.placed || 0) + 1;
-  const r = row.length === g._recipes[0].length && g._recipes.find(rc => row.every(x => rc.includes(x)));
+  const r = row.length === (+process.env.RECSIZE || 3) && g._recipes.find(rc => row.every(x => rc.includes(x)));
   if (r) {
     p._rows.splice(p._rows.indexOf(row), 1);
+    claimRecipe(g, r);
     p._badges = (p._badges || 0) + 1; p._dishes = (p._dishes || 0) + 1; if (global.__rc) global.__rc.dish++;
     E.logAdd(g, `${p.name} cooks ${r.map(i => E.INGREDIENTS[i]).join(' + ')}: Golden Spoon ${p._badges}.`);
     if (p._badges >= +(process.env.CROWNS || 3)) { g.over = true; g.winner = p.id; g._winBy = 'dish'; E.logAdd(g, `${p.name} wins with ${p._badges} Golden Spoons!`); }
@@ -426,6 +429,7 @@ function tryCook(g, p, idx) {
   const h = ingHave(p); const r = idx != null ? (cookable(g, p).includes(idx) ? g._recipes[idx] : null) : g._recipes.find(rr => rr.every(i => h[i]));
   if (!r) return;
   for (const i of r) { const k = p.hand.findIndex(c => c.card === 'food' && c.ing === i); p.hand.splice(k, 1); }
+  claimRecipe(g, r);
   p._cookedTurn = g.turn; p._badges = (p._badges || 0) + 1; p._dishes = (p._dishes || 0) + 1;
   if (global.__rc) global.__rc.dish++;
   E.logAdd(g, `${p.name} cooks ${r.map(i => E.INGREDIENTS[i]).join(' + ')}: Golden Spoon ${p._badges}.`);

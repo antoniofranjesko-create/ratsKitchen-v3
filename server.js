@@ -12,7 +12,7 @@
 // Food no longer heals, Mega Fat must be fed 1 Food on your turn or it goes back into the rat deck, Food has a breed
 // and can bait a Rat Trap, one Giant Rat (weight 4, pay 1 Food when it arrives), Last Resort x7.
 const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '5', SNAP1: '1', CHILLIFIRST: '1', FIGHTLOSE: '1',
-  FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '0', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '', ANYCARDS: '1', MDDRAWN: '1', OWNONCE: '1', SCAVFREE: '1', CROWNS: '3', RECIPES: '1', RBOT: '1', KCAP: '5', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:4,grease:3,wok:5,hotratato:6,delivery:8,mole:0,sched1:3,sched2:6', STINKN: '0', MDCUT: 'day_off,stink,pest,roulette', MEGAFAT: '', WDSNAPN: '3', WDMOLEN: '1', MOLERATS: '1', PILL: 'perm', PILLN: '3', PILLW: '1', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
+  FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '0', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '', ANYCARDS: '1', MDDRAWN: '1', OWNONCE: '1', SCAVFREE: '1', CROWNS: '3', RECIPES: '1', RECIPEN: '6', RBOT: '1', KCAP: '5', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:4,grease:3,wok:5,hotratato:6,delivery:8,mole:0,sched1:3,sched2:6', STINKN: '0', MDCUT: 'day_off,stink,pest,roulette', MEGAFAT: '', WDSNAPN: '3', WDMOLEN: '1', MOLERATS: '1', PILL: 'perm', PILLN: '3', PILLW: '1', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
   MEGAHUNGER: 'choose', FOODTYPES: '1', TRAPFOOD: '', GIANT: '1', NOFOODHEAL: '1',
   FORAGE: '1', FORAGEMAP: 'plain:mix:1:r,lookout:empty:1:r,grub:light:1:r,scav:low:1:r,pouch:pouchfull:1:r,runner:triple:1:r,fat:four:1:r,ratato:always:1', FORAGEANY: '1', TRAPPAY: '1', MARKETFOOD: '1', SEWERWILD: '1',
   MDFOOD: '1', MDDIE: '1', TRIB: 'red:c,blue:a,green:b', TRIBA3: '1' };
@@ -43,8 +43,8 @@ app.use(express.static(path.join(process.cwd(), 'public')));
 // TRIAL TABLES (19 Dec): a host can switch on trial rules for their own table. Rules live in process.env, so the
 // table's rules are swapped in around every engine call for that table (Node runs one handler at a time).
 const TRIALS = {
-  turn: { TURN2: '1', CROWNS: '4', THRESH: '6', KCAP: '5' },   // draw (market + Food, or a rat) then play cards; 4 spoons; Rat King 6; 5 places
-  rows: { ROWS: '1', RECSIZE: '4' },                            // Food face up on the table, built into dishes 1 a turn; recipes of 4 (19 Dec)
+  turn: { TURN2: '1', CROWNS: '4', THRESH: '6', KCAP: '5', RECIPEN: '9' },   // draw (market + Food, or a rat) then play cards; 4 spoons; Rat King 6; 5 places; 9 recipes (19 Dec grid: dishes 41-47% of the winner's spoons)
+  rows: { ROWS: '1', RECSIZE: '5', FOODROW: '3', RECIPEN: '3' },   // Food face up on the table, built into dishes 1 a turn; 3 recipes of 5, 3 face-up Food (19 Dec: 45-51%)
 };
 let RULES_ON = false;
 function withRules(room, fn) {
@@ -528,7 +528,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L4.4';
+const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L4.5';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {

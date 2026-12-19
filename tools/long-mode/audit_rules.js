@@ -109,6 +109,11 @@ ok('Sewer wild NOT used for triple bonuses', (()=>{const g=mk(3),p=g.players[0];
   const s1=p.stars; A.resolveDraw(g,p,{id:'sn2',card:'wd_snap',cols:['green']},false);
   ok('Snap: no rat of the breed → nothing', p.stars===s1, 'stars '+p.stars); }
 let games=0,stalls=0,errs=0,maxFood=0,starBad=0,md={},trib={},over27=0;
+// L4.5 recipes: 6 dealt live (of the 20 possible 3-ingredient recipes); claimed-recipe lever off by default
+{ const g=mk0(4); ok('recipes: live deals 6 recipes of 3', g._recipes && g._recipes.length===6 && g._recipes.every(r=>r.length===3), g._recipes?g._recipes.length+' dealt':'none');
+  ok('recipes: all 6 dealt are different', new Set(g._recipes.map(r=>r.join(','))).size===6);
+  const p=g.players[0]; g.active=0; p.hand=p.hand.filter(c=>c.card!=='food'); const r=g._recipes[0]; for(const i of r) p.hand.push({id:E.rid(),card:'food',ing:i}); A.apply(g,p,{type:'cook',recipe:0});
+  ok('recipes: cooking leaves the recipe on the table (no claiming by default)', g._recipes.length===6 && g._recipes[0]===r && p._badges===1, 'spoons '+p._badges); }
 for(const P of [3,4,5,6]) for(let n=0;n<300;n++){ try{ const g=E.newGame(Array.from({length:P},(_,i)=>({id:'b'+i,name:'B'+i,bot:true}))); let t=0;
   while(!g.over && t<1500){ A.startTurn(g); if(g.over) break; A.botTurn(g); if(g.over) break; A.endTurn(g); t++;
     let f=0; for(const q of g.players){ f+=q.hand.filter(c=>c.card==='food').length+(q.food||0)+(q.traps||[]).filter(x=>x.bait).length+q.rats.filter(r=>r.kind==='hog').reduce((s,r)=>s+Math.max(0,r.w-1),0); if(q.stars>(q.maxStars||5)||q.stars<0||(q.alive&&q.stars<1)) starBad++; } maxFood=Math.max(maxFood,f); g.__mx=Math.max(g.__mx||0,f);

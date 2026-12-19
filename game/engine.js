@@ -419,7 +419,7 @@ function newGame(playerDefs) {
   if (+process.env.MDDRAWN > 0) { for (const md of buildMarketDeck()) for (let k = 0; k < +process.env.MDDRAWN; k++) g.deck.push({ id: rid(), mdcard: { ...md, id: rid() } }); g.marketDeck = []; }
   shuffle(g.deck);
   refillAlley(g);
-  if (process.env.RECIPES) { g._recipes = dealRecipes(); g._frow = Array.from({ length: +(process.env.FOODROW ?? 2) }, () => foodCol()); }
+  if (process.env.RECIPES) { g._recipes = dealRecipes(g); g._frow = Array.from({ length: +(process.env.FOODROW ?? 2) }, () => foodCol()); }
   // STARTRATS (test lever): each player starts with N rats from the rat deck
   for (let k = 0; k < +(process.env.STARTRATS || 0); k++) for (const q of g.players) { const b = takeFromAlley(g, null); if (b) q.rats.push(b.rat); }
   logAdd(g, `Game start — ${P} players, ${+process.env.CROWNS > 1 ? `first to ${process.env.CROWNS} Golden Spoons wins: 1 for each turn you start on weight ${THR()}+, 1 for each dish.` : `first to weight ${THR()} wins.`}`);
@@ -568,7 +568,7 @@ function foodCol() { return { ...(process.env.FOODTYPES ? { col: FOODCOLS[Math.f
 const ING_N = () => +(process.env.INGN || 6);
 const INGREDIENTS = ['Cheese', 'Bread', 'Chilli', 'Garlic', 'Noodles', 'Fish', 'Rice', 'Egg', 'Onion', 'Pepper'];
 const RECSIZE = () => +(process.env.RECSIZE || 3);   // RECSIZE (test, 19 Dec): ingredients per recipe, all different
-function dealRecipes() { const all = []; const n = ING_N(), k = RECSIZE(); const pick = (from, cur) => { if (cur.length === k) { all.push(cur); return; } for (let a = from; a < n; a++) pick(a + 1, [...cur, a]); }; pick(0, []); return shuffle(all).slice(0, +(process.env.RECIPEN || 3)); }
+function dealRecipes(g) { const all = []; const n = ING_N(), k = RECSIZE(); const pick = (from, cur) => { if (cur.length === k) { all.push(cur); return; } for (let a = from; a < n; a++) pick(a + 1, [...cur, a]); }; pick(0, []); const sh = shuffle(all), nr = +(process.env.RECIPEN || 3); if (g) g._recPool = sh.slice(nr, process.env.RECPOOL ? +process.env.RECPOOL : sh.length); return sh.slice(0, nr); }
 function takeFromAlley(g, ratId) {
   if (ratId === 'light') { let j = 0; g.alley.forEach((c, k) => { if (c.rat.w < g.alley[j].rat.w || (c.rat.w === g.alley[j].rat.w && c.rat.heat > g.alley[j].rat.heat)) j = k; }); ratId = g.alley[j] && g.alley[j].rat.id; }
   let i = ratId ? g.alley.findIndex(c => c.rat && c.rat.id === ratId) : -1;

@@ -23,7 +23,7 @@ const NEST = { grill: [BSVG.grill, 'Rex'], cold: [BSVG.cold, 'Hairless'], pantry
 const SIDE = {
   rival: ['Attack', '#b8322a'], you: ['Defend', '#2e8a55'], either: ['Attack or Defend', '#7a4ea3'],
   react: ['Reaction · free', '#2b62a0'], snap: ['Fires when drawn', '#7d4a1e'], day: ['Market Day', '#5b5b5b'],
-  ref: ['Reference', '#333'], food: ['Pile', '#4f8a2e'], token: ['Token', '#555'],
+  ref: ['Reference', '#333'], food: ['Food', '#4f8a2e'], recipe: ['Recipe', '#a8741a'], token: ['Token', '#555'],
 };
 const STARS = '5 each, at every player count';
 const RK = +(process.env.THRESH || 8);
@@ -96,7 +96,11 @@ const MINI = [];
 for (const [key, title, w, h, teeth, text] of RATS) for (const t of teeth)
   MINI.push({ key, rat: true, title, w, h, teeth: t, text: text + (RK_A.forageShort(key) ? `<br>${RK_A.forageShort(key)}` : ''), nest: key === 'sewer' ? null : NESTS[rot++ % 3] });
 for (let i = 0; i < 3; i++) MINI.push({ key: 'trap', rat: true, trap: true, title: 'Rat Trap', text: 'Not a rat. When drawn, put it in your kitchen: it <b>takes a place</b>. On your turn, <b>bait it</b> with one of your rats (both go back into the rat deck), or <b>pay 1 Food</b> and the trap goes back into the rat deck.' });
-for (let i = 0; i < 36; i++) MINI.push({ key: 'food', side: 'food', title: 'Food', icon: '🍜', food: true, nest: NESTS[i % 3] });
+// Food: 6 ingredients x 6 (L4.x recipes); recipe cards: every 3-ingredient recipe (20), 6 dealt face up each game (L4.5)
+const ING = [['Cheese', '🧀'], ['Bread', '🍞'], ['Chilli', '🌶️'], ['Garlic', '🧄'], ['Noodles', '🍜'], ['Fish', '🐟']];
+for (const [name, icon] of ING) for (let i = 0; i < 6; i++) MINI.push({ key: 'food', side: 'food', title: name, icon, food: true });
+for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) for (let c = b + 1; c < 6; c++)
+  MINI.push({ key: 'recipe', side: 'recipe', title: 'Recipe', icon: ING[a][1] + ING[b][1] + ING[c][1], recipe: [ING[a][0], ING[b][0], ING[c][0]] });
 
 // ---------- rendering ----------
 const artFor = key => { for (const ext of ['png', 'jpg', 'jpeg', 'webp']) { const f = path.join(ART, `${key}.${ext}`); if (fs.existsSync(f)) return 'file://' + f; } return null; };
@@ -135,7 +139,8 @@ function mini(c) {
       <div class="stats m">${stat('Weight', c.w)}${stat('Heat', c.h)}${stat('Teeth', c.teeth)}</div><div class="mtext">${c.text}</div></div>`;
   }
   const [label, col] = SIDE[c.side];
-  const body = c.food ? 'Spend on a <b>Feed</b> ability, the Giant\'s arrival or the Alpha\'s guard; or pay 1 to send a <b>Rat Trap</b> away. Heals only with a Dumbo triple.'
+  const body = c.recipe ? `<b>${c.recipe.join(' + ')}</b><br>Cook these 3 Food (free, once a turn) for a <b>Golden Spoon</b>. 6 recipes are dealt face up for the game.`
+    : c.food ? 'Cook 3 that make a <b>recipe</b> for a Golden Spoon, or spend 1 on a <b>Feed</b> ability (Breeder: 2), the Giant\'s arrival or sending a <b>Rat Trap</b> away. With 3 Dumbo rats, 1 Food heals 1 star.'
     : 'The first time you hold <b>3 rats of one breed</b>, hand this in and take 1 Food. Once per game.';
   const fb = c.food && c.nest ? `<div class="mnest"><i class="bsym">${NEST[c.nest][0]}</i>${NEST[c.nest][1]}</div>` : '';
   return `<div class="card mini" style="--c:${col}"><div class="mband"><span>${c.title}</span><span>${c.food && c.nest ? `<i class="bsym">${NEST[c.nest][0]}</i>` : label}</span></div>${artBox(c, (fb ? 20 : 24) + XA)}${fb}<div class="mtext big">${body}</div></div>`;
@@ -146,7 +151,7 @@ function sheets(cards, kind) {
   const cols = kind === 'poker' || ROT ? 3 : 4, rows = kind === 'poker' ? 3 : ROT ? 6 : 4, W = kind === 'poker' ? 63 : ROT ? CH : 44, H = kind === 'poker' ? 88 : ROT ? CW : 63;
   const per = cols * rows, gw = cols * W, gh = rows * H, ml = (210 - gw) / 2, mt = (297 - gh) / 2, out = [];
   for (let s = 0; s < cards.length; s += per) {
-    const chunk = cards.slice(s, s + per), cells = chunk.map(c => { const h = (kind === 'poker' || !(c.rat || c.food || c.token)) ? poker(c) : mini(c); return ROT ? `<div class="rot">${h}</div>` : h; }).join('');
+    const chunk = cards.slice(s, s + per), cells = chunk.map(c => { const h = (kind === 'poker' || !(c.rat || c.food || c.token || c.recipe)) ? poker(c) : mini(c); return ROT ? `<div class="rot">${h}</div>` : h; }).join('');
     let marks = '';
     for (let i = 0; i <= cols; i++) { const x = ml + i * W; marks += `<i class="v" style="left:${x}mm;top:${mt - 6}mm"></i><i class="v" style="left:${x}mm;top:${mt + gh + 1}mm"></i>`; }
     for (let j = 0; j <= rows; j++) { const y = mt + j * H; marks += `<i class="h" style="top:${y}mm;left:${ml - 6}mm"></i><i class="h" style="top:${y}mm;left:${ml + gw + 1}mm"></i>`; }
@@ -191,32 +196,33 @@ const RULES = `<section class="page rules"><div class="rcols">
 <p><b>Rat King:</b> start your own turn with <b>${RK} or more rat weight</b> in your kitchen. Reaching ${RK} isn't enough on its own: you must still hold it when your next turn begins, after any Hot Chilli on your rats has gone off, so everyone gets one round to knock you down.<br>
 <b>Last stall standing:</b> every other stall has been shut down.</p>
 <h2>Components</h2>
-<p>Market deck: ${M.filter(c => !c.opt).length - 4} cards + 4 Hot Ratato (+ ${M.filter(c => c.opt).length} optional) · Rat deck: 42 cards (39 rats, incl. 6 Fat, 1 Giant, 2 Lookout, 1 Pouch; and 3 Rat Traps) · Market Day: 2 cards, shuffled into the market deck (+ 2 optional) · Food pile: 36 Food cards (12 of each breed) · 6 reference cards. <b>Also needed:</b> 40 star tokens (coins or beads; 5 each for up to 8 players) and a first-player marker. Everything here covers the biggest game, 8 players.</p>
+<p>Market deck: ${M.filter(c => !c.opt).length - 4} cards + 4 Hot Ratato (+ ${M.filter(c => c.opt).length} optional) · Rat deck: 42 cards (39 rats, incl. 6 Fat, 1 Giant, 2 Lookout, 1 Pouch; and 3 Rat Traps) · Market Day: 2 cards, shuffled into the market deck (+ 2 optional) · Food pile: 36 Food cards (6 of each of 6 ingredients) · 20 recipe cards · 6 reference cards. <b>Also needed:</b> 40 star tokens (coins or beads; 5 each for up to 8 players) and a first-player marker. Everything here covers the biggest game, 8 players.</p>
 <h2>Setup</h2>
 <ol><li>Shuffle the <b>market deck</b> and the <b>rat deck</b> separately, side by side.</li>
 <li>Each player takes stars: <b>${STARS}</b>.</li>
 <li>Each player takes a reference card. Nobody starts with Food.</li>
 <li>Deal each player <b>7 market cards</b>. Any Snap Inspection or Hot Ratato dealt is set aside and shuffled back in afterwards.</li>
-<li>After dealing, shuffle the 2 <b>Market Day</b> cards into the market deck. Put the Food pile in the middle.</li>
+<li>After dealing, shuffle the 2 <b>Market Day</b> cards into the market deck. Put the Food pile in the middle and turn <b>2 Food</b> face up beside it.</li>
+<li>Shuffle the 20 recipe cards and deal <b>6 face up</b>: these are the recipes for the whole game. Put the rest back in the box.</li>
 <li>Give the starting player the first-player marker. Play passes left.</li></ol>
 <h2>The table</h2>
 <ul><li><b>Your kitchen</b> (your rats and anything on them) is public. <b>Your hand</b> is secret. There is <b>no hand limit</b>.</li>
 <li><b>Breeds:</b> every rat is a <b>Rex</b> <i class="bsym">${BSVG.grill}</i> (curl), <b>Hairless</b> <i class="bsym">${BSVG.cold}</i> (bald) or <b>Dumbo</b> <i class="bsym">${BSVG.pantry}</i> (big ear). The Sewer Rat's breed is undiscovered <i class="bsym">${BSVG.none}</i>. Inspections check one breed.</li>
 <li><b>Rat deck:</b> face-down. Any rat leaving play is shuffled back into it, and anything on it is discarded.</li>
 <li><b>Closed stalls:</b> a shut-down stall's hand stays on the table as a face-down pile.</li>
-<li><b>Food</b> is a card in your hand, and each Food has a breed. Spent Food goes back to the Food pile. Food feeds rats and clears traps; it heals only with a Dumbo triple. It comes from rats' <b>Food</b> conditions, the All You Can Eat Market Day and going to market. If the Food pile is empty, there is no Food to take until some is spent.</li>
+<li><b>Food</b> is a card in your hand; each is one of 6 ingredients (Cheese, Bread, Chilli, Garlic, Noodles, Fish). Spent Food goes back to the Food pile. Cook a recipe's 3 Food for a Golden Spoon, or spend Food to feed rats and clear traps; it heals only with a Dumbo triple. It comes from rats' <b>Food</b> conditions, the All You Can Eat Market Day and going to market. If the Food pile is empty, there is no Food to take until some is spent.</li>
 </ul>
 <h2>Your turn</h2>
 <ol><li><b>Resolve</b> cards on your rats: a Hot Chilli on your rat goes off (the rat goes back into the rat deck).</li>
-<li><b>Rat King check:</b> ${RK}+ rat weight now, you win.</li>
+<li><b>Crown:</b> if your rats weigh <b>${RK} or more</b> now, take a <b>Golden Spoon</b>. The first player to <b>3 Golden Spoons</b> wins.</li>
 <li><b>Each-turn Food:</b> Grub and Lookout Rats give their Food if their condition holds.</li>
 <li><b>Draw 1</b> market card. A Snap Inspection fires on you straight away. A <b>Market Day</b> card fires for everyone, then leaves the game, and you draw again.</li>
 <li><b>Make one choice:</b>
  <ul><li><b>Play cards:</b> as many as you like, but <b>you can attack each rival kitchen only once per turn</b>, and play only <b>one card on your own kitchen</b> (a Defend card, or Special Delivery to yourself). Firing an inspection, Poach, Muzzle and every other card aimed at a rival count as an attack; Poach counts only against the rival.</li>
  <li><b>Take a rat:</b> the top rat of the rat deck goes into your kitchen. If it's a <b>Rat Trap</b>, the trap goes in instead.</li>
- <li><b>Go to market:</b> draw 1 market card and take 1 Food from the Food pile.</li></ul></li>
+ <li><b>Go to market:</b> draw 1 market card and take 1 Food: one of the face-up Food (turn up a new one) or the top of the pile.</li></ul></li>
 <li><b>End:</b> a Territorial on your kitchen ends (discard it).</li></ol>
-<p><b>Free at any point in your turn:</b> fire an inspection you armed last turn; feed rats (each rat once per turn); bait a Rat Trap with a rat, or pay 1 Food to send it away; use a Lookout Rat; fill a Pouch Rat's pouch.</p>
+<p><b>Free at any point in your turn:</b> <b>cook</b> one recipe (play its 3 Food, take a Golden Spoon; once a turn); fire an inspection you armed last turn; feed rats (each rat once per turn); bait a Rat Trap with a rat, or pay 1 Food to send it away; use a Lookout Rat; fill a Pouch Rat's pouch.</p>
 <p><b>Food conditions:</b> some rats show one, and each gives <b>1 Food</b>. <b>Each turn while …</b> (Street, Lookout, Grub, Runner, Fat, Pouch, Scavenger): at step 3 of your turn, if it holds, take 1 Food; it pays every turn it holds. The <b>Ratato</b> brings 1 Food to whoever's kitchen it comes into. The Sewer Rat counts as every breed for Food conditions (not for inspections or triples).</p>
 <p><b>Triples:</b> while you hold 3 or more rats of one breed: <b>Rex</b> — your Rex rats can't be stolen or nerfed (Poach, Muzzle, Disease, Ear Tag, Hot Chilli); <b>Hairless</b> — when you go to market, look at the top 3 market cards, keep 2 and put 1 on the bottom (and take your Food as usual); <b>Dumbo</b> — 1 Food heals 1 star (as part of playing cards, never above 5).</p>
 <p><b>Winning stars back:</b> <b>Last Resort</b>: eat one of your rats (it goes back into the rat deck) and regain stars equal to its weight. With a <b>Dumbo triple</b>, 1 Food also heals 1 star. Never above your <b>starting stars</b>.</p>
