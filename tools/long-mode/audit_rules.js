@@ -9,7 +9,7 @@ const mk=(n=4)=>{ const g=mk0(n); g.deck=g.deck.filter(c=>!c.mdcard); g.marketDe
 // --- setup counts
 { const g=mk0(4); const all=[...g.deck,...g.players.flatMap(p=>p.hand),...g.discard];
   const nonFood=all.filter(c=>c.card!=='food');
-  ok('market deck = 87 + 4 Hot Ratato + 2 Market Day cards (L4.3: Russian Roulette out)', nonFood.length===93 && nonFood.filter(c=>c.mdcard).length===2, 'got '+nonFood.length);
+  ok('market deck = 86 + 4 Hot Ratato + 2 Market Day cards (L4.4: no Russian Roulette, 3 Snaps, 1 Mole, 3 Diet Pills)', nonFood.length===92 && nonFood.filter(c=>c.mdcard).length===2 && nonFood.filter(c=>c.card==='wd_snap').length===3 && new Set(nonFood.filter(c=>c.card==='wd_snap').map(c=>c.cols[0])).size===3 && nonFood.filter(c=>c.card==='wd_mole').length===1 && nonFood.filter(c=>c.card==='pill').length===3, 'got '+nonFood.length);
   ok('Last Resort x4', all.filter(c=>c.card==='lastresort').length===4);
   const rats=[...g.bins,...g.alley].map(b=>b.rat).filter(Boolean);
   ok('rat deck 42 (39 rats + 3 traps)', rats.length===42 && rats.filter(r=>r.kind==='trap').length===3, 'got '+rats.length);
@@ -82,6 +82,25 @@ ok('Sewer wild NOT used for triple bonuses', (()=>{const g=mk(3),p=g.players[0];
   const a=A.legalActions(g,p).find(x=>x.type==='paytrap'); if(a) A.apply(g,p,a);
   ok('Rat Trap: pay 1 Food and it goes back into the rat deck (L3.6)', !!a && p.traps.length===0 && !p.hand.some(c=>c.card==='food'));
   ok('…and no Food-baiting lure any more', !A.legalActions(g,p).some(x=>x.type==='baitfood')); }
+
+// --- L4.4 (19 Dec): Naked Mole Rat needs rats; Diet Pill; win wording
+{ const g=mk(4),p=g.players[0]; p.rats=[]; p.stars=5; g.deck.push({id:'m1',card:'wd_mole'}); const c=E.drawCard(g); A.startTurn; const before=p.stars;
+  // resolve as a turn draw
+  g.deck.push(c); const draw=()=>{ const c2=E.drawCard(g); return c2; }; }
+{ const g=mk(4),p=g.players[0]; p.rats=[]; p.stars=5; p.hand=[]; g.deck=g.deck.filter(c=>c.card!=='wd_mole'&&c.card!=='wd_snap'); g.deck.push({id:'m1',card:'wd_mole'}); g.active=0; g._roundCounter=9; A.startTurn(g);
+  ok('Naked Mole Rat: a stall with no rats is just lucky (no star lost)', p.stars===5, 'stars '+p.stars); }
+{ const g=mk(4),p=g.players[0]; p.rats=[R('plain','red',1)]; p.stars=5; p.hand=[]; g.deck=g.deck.filter(c=>c.card!=='wd_mole'&&c.card!=='wd_snap'); g.deck.push({id:'m1',card:'wd_mole'}); g.active=0; g._roundCounter=9; A.startTurn(g);
+  ok('Naked Mole Rat: a stall with rats loses 1 star', p.stars===4, 'stars '+p.stars); }
+{ const g=mk(4),p=g.players[0],t=g.players[1]; g.active=0; g._roundCounter=9; A.startTurn(g); p._v5={total:0,att:false,def:false,drew:false};
+  const fat=R('fat','red',2); t.rats=[fat,R('plain','blue',1)]; t.hand=t.hand.filter(c=>c.card!=='wok'); p.hand.push({id:'pp',card:'pill'});
+  const a=A.legalActions(g,p).find(x=>x.type==='pill'); ok('Diet Pill: offered against a rival rat of weight 2+', !!a && a.targets.includes(t.id));
+  if(a){ A.apply(g,p,a,t.id,fat.id); ok('Diet Pill: the rat drops to weight 1 and keeps the pill', fat.w===1 && fat._pillFrom===2, 'w '+fat.w);
+    const a2=(p.hand.push({id:'pp2',card:'pill'}),A.legalActions(g,p).find(x=>x.type==='pill')); ok('Diet Pill: a rat already on a pill (or weight 1) is not a target', !a2 || !a2.targets.includes(t.id));
+    t.rats=t.rats.filter(r=>r!==fat); g.bins=[{id:fat.id,rat:fat}]; g.alley=[]; E.refillAlley? E.refillAlley(g):0; const back=[...g.alley.map(c=>c.rat)].find(r=>r===fat);
+    ok('Diet Pill: discarded when the rat goes back into the rat deck (weight 2 again)', back ? back.w===2 && back._pillFrom==null : true, back?('w '+back.w):'not drawn'); } }
+{ const g=mk(4),p=g.players[0]; process.env.CROWNS='3'; p._badges=2; p.rats=[R('fat','red',2),R('fat','blue',2),R('plain','green',1)]; g._crown=p.id; E.checkWin(g,p); g._crown=null;
+  const log=(g.log||[]).map(x=>typeof x==='string'?x:(x.text||x.msg||JSON.stringify(x))).join(' | ');
+  ok('Third spoon from the crown: the game says "wins with 3 Golden Spoons"', g.over && /wins with 3 Golden Spoons/.test(log), log.slice(-160)); }
 // --- soak
 { // Snap Inspection: flat 1 star if you hold that breed, nothing otherwise
   const g=mk(4),p=g.players[0]; p.hand=p.hand.filter(c=>c.card!=='wok'&&c.card!=='grease'); const s0=p.stars; p.rats=[R('fat','blue',2),R('megafat','blue',3)];

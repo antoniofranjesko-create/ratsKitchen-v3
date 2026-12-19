@@ -35,9 +35,9 @@ for (const n of ['grill', 'cold', 'pantry']) add(2, { key: 'sched1', side: 'riva
   text: '<b>Arm it</b> in front of you. On your <b>next</b> turn, fire it at a rival for free: they lose stars equal to the total heat of their rats of this breed. Not fired that turn → it expires. One armed at a time.' });
 for (const pair of [['grill', 'cold'], ['cold', 'pantry'], ['pantry', 'grill']]) add(2, { key: 'sched2', side: 'rival', title: 'Scheduled Inspection', nests: pair, icon: '🦅',
   text: '<b>Arm it</b> in front of you. On your <b>next</b> turn, fire it at a rival for free and <b>pick one</b> of its two breeds: they lose stars equal to the heat of their rats of that breed. Expires if not fired.' });
-for (const n of ['grill', 'cold', 'pantry']) add(2, { key: 'snap', side: 'snap', title: 'Snap Inspection', nests: [n], icon: '🦅',
+for (const n of ['grill', 'cold', 'pantry']) add(1, { key: 'snap', side: 'snap', title: 'Snap Inspection', nests: [n], icon: '🦅',
   text: 'Fires on <b>you</b> the moment you draw it: if you have any rat of this breed, lose <b>1 star</b>. Then discard it.' });
-add(2, { key: 'snapmole', side: 'snap', title: 'Snap Inspection', sub: 'Mole', icon: '🦫', text: 'Fires on <b>you</b> the moment you draw it: lose <b>1 star</b>. Then discard it.' });
+add(1, { key: 'snapmole', side: 'snap', title: 'Snap Inspection', sub: 'Mole', icon: '🦫', text: 'Fires on <b>you</b> the moment you draw it: if you have any rats, lose <b>1 star</b> (no rats: you\'re lucky). Then discard it.' });
 add(5, { key: 'poach', side: 'rival', title: 'Poach', icon: '🎣', text: 'Steal a <b>weight-1</b> rat from a rival\'s kitchen. You choose which.' });
 add(2, { key: 'fight', side: 'rival', title: 'Scrap Fight', icon: '🥊', text: 'Challenge a rival (you both need a rat). Each picks up their rats and secretly chooses one; reveal together. <b>Longer Teeth wins.</b> The <b>losing</b> rat goes back into the rat deck. No star is lost.' });
 add(3, { key: 'mole', side: 'rival', opt: true, title: 'Health Inspection', sub: 'Naked Mole Rat', icon: '🦫', text: 'A rival loses <b>1 star</b>, whatever their rats. Can\'t be played on Inspector\'s Day Off.' });
@@ -45,6 +45,7 @@ add(3, { key: 'stink', side: 'rival', opt: true, title: 'Stink Bomb', icon: '�
 add(3, { key: 'klepto', side: 'rival', title: 'Kleptomaniac', icon: '🧤', text: 'Take a random card from a rival\'s hand.' });
 add(6, { key: 'quente', side: 'rival', title: 'Ratata Quente', icon: '🌡️', text: 'Dump one of <b>your</b> rats into a rival\'s kitchen (not into a full kitchen).' });
 for (const n of ['grill', 'cold', 'pantry', 'grill']) add(1, { key: 'hotratato', side: 'rival', title: 'Hot Ratato', icon: '🥔', nests: [n], stats: [0, 1, null], text: 'Throw this junk rat into a rival\'s kitchen (not into a full kitchen), where it stays as a rat of this breed.' });
+add(3, { key: 'pill', side: 'rival', title: 'Diet Pill', icon: '💊', text: 'Tuck under a rival\'s rat that weighs 2 or more: it drops to <b>weight 1</b> while the pill stays. The pill goes when the rat goes back into the rat deck.' });
 add(3, { key: 'muzzle', side: 'rival', title: 'Muzzle', icon: '🤐', text: 'Tuck under a rival\'s rat: it <b>loses its ability</b> while the Muzzle stays.' });
 add(2, { key: 'eartag', side: 'rival', title: 'Ear Tag', icon: '🏷️', text: 'Clip onto a rival\'s rat. It stays with the rat wherever it goes. On <b>Pest Control</b>, the rat goes back into the rat deck.' });
 add(4, { key: 'disease', side: 'rival', title: 'Disease', icon: '🦠', text: 'Tuck under a rival\'s rat: <b>+1 heat</b>.' });

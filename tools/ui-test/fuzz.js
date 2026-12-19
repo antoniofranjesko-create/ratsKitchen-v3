@@ -53,6 +53,8 @@ const EAGER = !!process.env.EAGER;   // tap while the table is still animating, 
     await page.click('#btnCreate');
     await page.waitForSelector('#roomBox:not([hidden])');
     for (let i = 0; i < BOTS; i++) { await page.click('#btnBot'); await sleep(150); }
+    if (process.env.TRIAL_TURN) { await page.click('#trTurn'); await sleep(200); }
+    if (process.env.TRIAL_ROWS) { await page.click('#trRows'); await sleep(200); }
     await page.click('#btnStart');
     await page.waitForFunction('typeof S !== "undefined" && S && S.players && !S.over', { timeout: 20000 });
     await ev(`socket.emit('setSpeed', { speed: 2 })`);

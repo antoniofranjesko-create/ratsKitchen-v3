@@ -12,7 +12,7 @@
 // Food no longer heals, Mega Fat must be fed 1 Food on your turn or it goes back into the rat deck, Food has a breed
 // and can bait a Rat Trap, one Giant Rat (weight 4, pay 1 Food when it arrives), Last Resort x7.
 const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '5', SNAP1: '1', CHILLIFIRST: '1', FIGHTLOSE: '1',
-  FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '0', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '', ANYCARDS: '1', MDDRAWN: '1', OWNONCE: '1', SCAVFREE: '1', CROWNS: '3', RECIPES: '1', RBOT: '1', KCAP: '5', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:4,grease:3,wok:5,hotratato:6,delivery:8,mole:0,sched1:3,sched2:6', STINKN: '0', MDCUT: 'day_off,stink,pest,roulette', MEGAFAT: '', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
+  FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '0', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '', ANYCARDS: '1', MDDRAWN: '1', OWNONCE: '1', SCAVFREE: '1', CROWNS: '3', RECIPES: '1', RBOT: '1', KCAP: '5', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:4,grease:3,wok:5,hotratato:6,delivery:8,mole:0,sched1:3,sched2:6', STINKN: '0', MDCUT: 'day_off,stink,pest,roulette', MEGAFAT: '', WDSNAPN: '3', WDMOLEN: '1', MOLERATS: '1', PILL: 'perm', PILLN: '3', PILLW: '1', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
   MEGAHUNGER: 'choose', FOODTYPES: '1', TRAPFOOD: '', GIANT: '1', NOFOODHEAL: '1',
   FORAGE: '1', FORAGEMAP: 'plain:mix:1:r,lookout:empty:1:r,grub:light:1:r,scav:low:1:r,pouch:pouchfull:1:r,runner:triple:1:r,fat:four:1:r,ratato:always:1', FORAGEANY: '1', TRAPPAY: '1', MARKETFOOD: '1', SEWERWILD: '1',
   MDFOOD: '1', MDDIE: '1', TRIB: 'red:c,blue:a,green:b', TRIBA3: '1' };
@@ -40,6 +40,21 @@ const io = new Server(server, { cors: { origin: '*' } });
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.static(path.join(process.cwd(), 'public')));
 
+// TRIAL TABLES (19 Dec): a host can switch on trial rules for their own table. Rules live in process.env, so the
+// table's rules are swapped in around every engine call for that table (Node runs one handler at a time).
+const TRIALS = {
+  turn: { TURN2: '1', CROWNS: '4', THRESH: '6', KCAP: '5' },   // draw (market + Food, or a rat) then play cards; 4 spoons; Rat King 6; 5 places
+  rows: { ROWS: '1' },                                          // Food face up on the table, built into dishes 1 a turn
+};
+let RULES_ON = false;
+function withRules(room, fn) {
+  if (RULES_ON || !room || !room.trial) return fn();
+  const o = {}; for (const k of Object.keys(TRIALS)) if (room.trial[k]) Object.assign(o, TRIALS[k]);
+  const keys = Object.keys(o); if (!keys.length) return fn();
+  const old = {}; for (const k of keys) { old[k] = process.env[k]; process.env[k] = o[k]; }
+  RULES_ON = true;
+  try { return fn(); } finally { for (const k of keys) { if (old[k] === undefined) delete process.env[k]; else process.env[k] = old[k]; } RULES_ON = false; }
+}
 const rooms = {}; // code -> {players:[{id,name,bot,socket,token,connected}], game, started, stepMode, botTimer}
 
 // Pause between bot turns when bots auto-advance, so humans can follow the log.
@@ -53,7 +68,7 @@ function lobbyPlayers(room) {
 }
 function emitRoom(room) {
   for (const pl of room.players) {
-    if (pl.socket) pl.socket.emit('room', { code: room.code, you: pl.id, stepMode: !!room.stepMode, playCap: room.playCap || +(process.env.PLAYCAP || 2), players: lobbyPlayers(room) });
+    if (pl.socket) pl.socket.emit('room', { code: room.code, you: pl.id, trial: room.trial || {}, host: room.players[0] && room.players[0].id, stepMode: !!room.stepMode, playCap: room.playCap || +(process.env.PLAYCAP || 2), players: lobbyPlayers(room) });
   }
 }
 
@@ -69,7 +84,7 @@ function project(g, viewerId, room) {
   const seat = id => room && room.players.find(x => x.id === id);
   return {
     over: g.over, winner: g.winner, active: g.players[g.active] && g.players[g.active].id,
-    turn: g.turn, threshold: E.THRESHOLD, maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, mdDrawn: !!process.env.MDDRAWN, ownOnce: !!process.env.OWNONCE, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, rules: { noHeal: !!process.env.NOFOODHEAL, megaHunger: process.env.MEGAHUNGER === 'choose', trapFood: !!process.env.TRAPFOOD, trapPay: !!process.env.TRAPPAY, giant: !!process.env.GIANT, foodFloor: +(process.env.FOODFLOOR || 0), forage: !!process.env.FORAGE, market: !!process.env.MARKETFOOD, die: !!process.env.MDDIE, trib: Object.fromEntries((process.env.TRIB || '').split(',').filter(Boolean).map(x => x.split(':'))), triba3: !!process.env.TRIBA3, kind3: !!process.env.KIND3, mdFoodN: +(process.env.MDFOODN || 1) }, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
+    turn: g.turn, threshold: E.THRESHOLD, trial: (room && room.trial) || {}, rows: !!process.env.ROWS, kcap: +(process.env.KCAP || 6), maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, mdDrawn: !!process.env.MDDRAWN, ownOnce: !!process.env.OWNONCE, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, rules: { noHeal: !!process.env.NOFOODHEAL, megaHunger: process.env.MEGAHUNGER === 'choose', trapFood: !!process.env.TRAPFOOD, trapPay: !!process.env.TRAPPAY, giant: !!process.env.GIANT, foodFloor: +(process.env.FOODFLOOR || 0), forage: !!process.env.FORAGE, market: !!process.env.MARKETFOOD, die: !!process.env.MDDIE, trib: Object.fromEntries((process.env.TRIB || '').split(',').filter(Boolean).map(x => x.split(':'))), triba3: !!process.env.TRIBA3, kind3: !!process.env.KIND3, mdFoodN: +(process.env.MDFOODN || 1) }, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
     lastPlayed: g.lastPlayed || null,
     spoonsToWin: +(process.env.CROWNS || 0) || null,
     recipes: g._recipes ? g._recipes.map(r => r.map(i => E.INGREDIENTS[i])) : null,
@@ -102,7 +117,7 @@ function project(g, viewerId, room) {
       stars: p.stars, maxStars: p.maxStars || E.STARS, food: p.food || 0, weight: E.weight(p), heat: E.heat(p), count: p.rats.length, traps: (p.traps || []).length, trapBaits: (p.traps || []).map(t => t.bait ? (t.bait.col || 'any') : null),
       peek: (p.id === viewerId && p._peek) ? p._peek : null,
       // rats are public (zones are public) — show kind + colour, no ids to others
-      rats: p.rats.map(r => ({ id: r.id, kind: r.kind, name: r.name, w: r.w, heat: r.heat, col: r.col, cols: r.cols||null, prop: r.prop || r._muzzled || null, teeth: r.teeth || 0, muzzled: !!r._muzzled, diseased: !!r._dis, stink: !!r._stink, tagged: !!r._tag, desc: (E.RATS[r.kind]&&E.RATS[r.kind].desc)||"", shielded: !!r._catShield, chilli: !!r._chilliBy, guarded: !!r._g, fed: !!(p._megaFed || {})[r.id], food: A.forageText(r.kind), hungry: process.env.MEGAHUNGER === 'choose' && r.kind === 'megafat' && !(p._megaFed || {})[r.id] && g.players[g.active] === p, pouch: r._pouch ? { name: r._pouch.name, kind: r._pouch.kind, w: r._pouch.w, heat: r._pouch.heat, col: r._pouch.col } : null })),
+      rats: p.rats.map(r => ({ id: r.id, kind: r.kind, name: r.name, w: r.w, heat: r.heat, col: r.col, cols: r.cols||null, prop: r.prop || r._muzzled || null, teeth: r.teeth || 0, muzzled: !!r._muzzled, pilled: r._pillFrom != null ? r._pillFrom : null, diseased: !!r._dis, stink: !!r._stink, tagged: !!r._tag, desc: (E.RATS[r.kind]&&E.RATS[r.kind].desc)||"", shielded: !!r._catShield, chilli: !!r._chilliBy, guarded: !!r._g, fed: !!(p._megaFed || {})[r.id], food: A.forageText(r.kind), hungry: process.env.MEGAHUNGER === 'choose' && r.kind === 'megafat' && !(p._megaFed || {})[r.id] && g.players[g.active] === p, pouch: r._pouch ? { name: r._pouch.name, kind: r._pouch.kind, w: r._pouch.w, heat: r._pouch.heat, col: r._pouch.col } : null })),
       armed: p.armed ? { cap: p.armed.cap, ready: p.armed.age >= 1, cols: (p.id === viewerId ? (p.armed.cols||null) : null) } : null,
       boardup: p.boardup, territorial: p.territorial,
       // Layer 3: cards sitting ON this kitchen, with who played them (for the layered display)
@@ -118,8 +133,11 @@ function project(g, viewerId, room) {
         return out;
       })(),
       spoons: p._badges || 0, dishes: p._dishes || 0,
-      handCount: p.hand.length,
-      hand: p.id === viewerId ? p.hand.map(c => {
+      // ROWS trial: Food lies face up in front of its owner, and dishes in progress are public
+      pantry: process.env.ROWS ? p.hand.filter(c => c.card === 'food').map(c => E.INGREDIENTS[c.ing]) : null,
+      dishRows: process.env.ROWS ? (p._rows || []).map(r => r.map(i => E.INGREDIENTS[i])) : null,
+      handCount: process.env.ROWS ? p.hand.filter(c => c.card !== 'food').length : p.hand.length,
+      hand: p.id === viewerId ? p.hand.filter(c => !(process.env.ROWS && c.card === 'food')).map(c => {
         if (c.ratcard) return { id: c.id, card: 'ratato_rat', name: c.ratcard.name, cls: 'attack', desc: (E.RATS.ratato&&E.RATS.ratato.desc)||'', isRat: true, col: c.ratcard.col, w: c.ratcard.w, heat: c.ratcard.heat };
         const d = E.CARDS[c.card]||{}; return { id: c.id, card: c.card, name: (c.card === 'food' && c.ing != null) ? 'Food: ' + E.INGREDIENTS[c.ing] : (d.name||c.card), sub: d.sub||null, cls: d.cls||'drawn', desc: d.desc||'', cols: c.cols || (c.card === 'food' && c.col ? [c.col] : null) };
       }) : null,
@@ -144,13 +162,14 @@ function project(g, viewerId, room) {
         needsAlleyRat: !!a.needsAlleyRat && !process.env.V5,   // long mode: no visible alley, the rat comes off the face-down rat deck   // v4.1 fix: was never sent, so players could not choose an alley rat
         targets: a.targets || [],
         // the details the page needs to offer and send each choice (were dropped: Cook, Feed, market Food, Lookout, Pouch, keep-2 and bait-with-Food could silently do nothing)
-        food: a.food, recipe: a.recipe, ratId: a.ratId, feed: a.feed, deck: a.deck, col: a.col, mamaId: a.mamaId, card: a.card, pickOneCol: a.pickOneCol,
+        food: a.food, recipe: a.recipe, row: a.row, ratId: a.ratId, feed: a.feed, deck: a.deck, col: a.col, mamaId: a.mamaId, card: a.card, pickOneCol: a.pickOneCol,
       }));
     })(),
   };
 }
 
-function broadcast(room) {
+function broadcast(room) { return withRules(room, () => broadcast0(room)); }
+function broadcast0(room) {
   if (room.game) EV.mark(room.game, { k: 'sync' });
   for (const pl of room.players) {
     if (pl.socket) pl.socket.emit('state', project(room.game, pl.id, room));
@@ -187,7 +206,8 @@ function rouletteGate(room) {
   broadcast(room);
   return true;
 }
-function advance(room) {
+function advance(room) { return withRules(room, () => advance0(room)); }
+function advance0(room) {
   const g = room.game; if (!g) return;
   clearTimeout(room.botTimer); room.botTimer = null;
   let guard = 0;
@@ -252,6 +272,7 @@ function runBots(room) {
 
 io.on('connection', (socket) => {
   let myRoom = null, myId = null;
+  { const on0 = socket.on.bind(socket); socket.on = (ev, h) => on0(ev, (...a) => withRules(rooms[myRoom], () => h(...a))); }   // every handler runs under its table's rules
 
   // Re-attach this socket to an existing seat (refresh, phone sleep, network drop).
   function attach(room, pl) {
@@ -351,6 +372,13 @@ io.on('connection', (socket) => {
     seatToBot(room, pl);
   });
 
+  socket.on('setTrial', ({ key, on } = {}) => {   // host only, before the game starts
+    const room = rooms[myRoom]; if (!room || room.game && !room.game.over || !TRIALS[key]) return;
+    if (room.players[0] && room.players[0].id !== myId) return;
+    room.trial = Object.assign({}, room.trial, { [key]: !!on });
+    emitRoom(room);
+  });
+
   socket.on('setStep', ({ on }) => {
     const room = rooms[myRoom]; if (!room) return;
     room.stepMode = !!on;
@@ -415,14 +443,14 @@ io.on('connection', (socket) => {
     socket.emit('gambitPeek', { cardId: id, options: top });
   });
 
-  socket.on('act', ({ type, id, target, ratId, theirRatId, cols, named, pickId, keepId, deck, col, food, recipe }) => {
+  socket.on('act', ({ type, id, target, ratId, theirRatId, cols, named, pickId, keepId, deck, col, food, recipe, row }) => {
     const room = rooms[myRoom]; if (!room || !room.game || room.game.over) { if (process.env.RKDEBUG) console.log('NOROOM', type); return; }
     const g = room.game;
     if (g.players[g.active].id !== myId) { if (process.env.RKDEBUG) console.log('NOTTURN', type, g.players[g.active].name); return; }
     const p = g.players[g.active];
     const acts = A.legalActions(g, p);
     if (process.env.RKDEBUG) console.log('ACT', Date.now() % 1000000, type, id || '', target || '', food != null ? 'food=' + food : '', recipe != null ? 'recipe=' + recipe : '');
-    const act = acts.find(a => a.type === type && (type === 'v5card' && food != null ? a.food === food : true) && (type === 'cook' ? a.recipe === recipe : true) && (id ? a.id === id : true) && ((type === 'feed' || type === 'feedmega') && ratId ? a.ratId === ratId : true) && (type === 'lookout' ? a.deck === deck : true) && (type === 'baitfood' ? a.col === col : true));
+    const act = acts.find(a => a.type === type && (type === 'v5card' && food != null ? a.food === food : true) && (type === 'cook' ? a.recipe === recipe : true) && (type === 'place' ? a.food === food && a.row === row : true) && (id ? a.id === id : true) && ((type === 'feed' || type === 'feedmega') && ratId ? a.ratId === ratId : true) && (type === 'lookout' ? a.deck === deck : true) && (type === 'baitfood' ? a.col === col : true));
     if (!act) { if (process.env.RKDEBUG) console.log('REJECT', JSON.stringify({ type, id, target, ratId, food, recipe, deck, col }), 'legal:', JSON.stringify(acts.filter(a => a.type === type).map(a => ({ id: a.id, food: a.food, recipe: a.recipe, ratId: a.ratId, targets: a.targets })))); return; }
     // attach pick metadata to the act for apply()
     if (cols) act.cols = cols;
@@ -500,7 +528,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L4.3';
+const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L4.4';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {

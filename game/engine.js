@@ -6,7 +6,7 @@
 'use strict';
 
 const COLOURS = ['red', 'blue', 'green', 'yellow', 'purple'].slice(0, +(process.env.NTYPES || 3));
-const THRESHOLD = +(process.env.THRESH || 6);   // Rat King at weight 6 — awarded at the START of your own turn (see checkWin)
+const THR = () => +(process.env.THRESH || 6);   // read per call so a trial table can use its own Rat King weight   // Rat King at weight 6 — awarded at the START of your own turn (see checkWin)
 const STARS = +(process.env.STARS || 4);
 const HAND = 7;
 
@@ -422,7 +422,7 @@ function newGame(playerDefs) {
   if (process.env.RECIPES) { g._recipes = dealRecipes(); g._frow = Array.from({ length: +(process.env.FOODROW ?? 2) }, () => foodCol()); }
   // STARTRATS (test lever): each player starts with N rats from the rat deck
   for (let k = 0; k < +(process.env.STARTRATS || 0); k++) for (const q of g.players) { const b = takeFromAlley(g, null); if (b) q.rats.push(b.rat); }
-  logAdd(g, `Game start — ${P} players, first to weight ${THRESHOLD} wins.`);
+  logAdd(g, `Game start — ${P} players, ${+process.env.CROWNS > 1 ? `first to ${process.env.CROWNS} Golden Spoons wins: 1 for each turn you start on weight ${THR()}+, 1 for each dish.` : `first to weight ${THR()} wins.`}`);
   return g;
 }
 
@@ -673,12 +673,12 @@ function checkWin(g, p) {
   // (startTurn sets g._crown). Everyone gets one round to knock them down.
   // CROWNDECL (test, 13 Dec): you must also have ENDED your previous turn on Rat King weight (you took the crown token)
   // RKDROP (test, 15 Dec): Rat King needs 1 less weight for each closed stall (min 5), so the end game can't stall
-  const RKNEED = process.env.RKDROP ? Math.max(5, THRESHOLD - g.players.filter(x => !x.alive).length) : THRESHOLD;
+  const RKNEED = process.env.RKDROP ? Math.max(5, THR() - g.players.filter(x => !x.alive).length) : THR();
   if (p.alive && g._crown === p.id && winWeight(p, g.turn) >= RKNEED && (!process.env.CROWNDECL || p._crownReady)) {
     // CROWNS (test, 16 Dec): each crowned turn earns a badge; the game ends at CROWNS badges (total, not in a row)
-    if (+process.env.CROWNS > 1) { p._badges = (p._badges || 0) + 1; if (p._badges < +process.env.CROWNS) { logAdd(g, `${p.name} holds the crown: Golden Spoon ${p._badges} of ${process.env.CROWNS}.`); return false; } }
+    if (+process.env.CROWNS > 1) { p._badges = (p._badges || 0) + 1; logAdd(g, `${p.name} holds the crown: Golden Spoon ${p._badges} of ${process.env.CROWNS}.`); if (p._badges < +process.env.CROWNS) return false; }
     g.over = true; g.winner = p.id;
-    logAdd(g, +process.env.CROWNS > 1 ? `${p.name} holds the crown for Golden Spoon ${p._badges} and wins!` : `${p.name} becomes RAT KING with weight ${weight(p)}!`);
+    logAdd(g, +process.env.CROWNS > 1 ? `${p.name} wins with ${p._badges} Golden Spoons!` : `${p.name} becomes RAT KING with weight ${weight(p)}!`);
     return true;
   }
   const alive = g.players.filter(x => x.alive);
@@ -698,7 +698,7 @@ function checkWin(g, p) {
 
 module.exports = { foodCol, FOODCOLS,
   foodVal: c => c.card === 'food' ? 1 : c.card === 'feast' ? 2 : 0,
-  COLOURS, THRESHOLD, STARS, HAND, RATS, CARDS,
+  COLOURS, get THRESHOLD() { return THR(); }, STARS, HAND, RATS, CARDS,
   newGame, drawCard, weight, winWeight, heat, heatOf, hasCol, opponents, tribCols, TRIB,
   refillAlley, takeFromAlley, ALLEY_SIZE,
   ratEnters, ratToBins, fireMole, fireScheduled, tryCat, damage,

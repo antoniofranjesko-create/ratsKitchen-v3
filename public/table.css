@@ -530,3 +530,8 @@ html,body{font-size:15px}
 @media (prefers-reduced-motion: reduce){.seat.active::before,.seat .awning,.mine .awning,.game::after,.sheet.winner .crown,.seat.dead.shutting::before{animation:none}.felt{transform:none}.centre{transform:translate(-50%,-50%)}}
 /* phones: keep the table flat so the stalls stay readable */
 @media (max-width:560px){.felt{transform:none}.centre{transform:translate(-50%,-50%)}}
+
+/* trial rules (19 Dec) */
+.trials{border:1px solid var(--line,#ccc);border-radius:8px;padding:6px 10px;margin:8px 0}.trials label{display:block;font-size:14px;margin:4px 0}
+.dishes{font-size:12px;margin-top:4px;line-height:1.4}.dishes .food{opacity:.85}.dishes .dish{display:inline-block;background:rgba(255,200,80,.18);border-radius:6px;padding:0 5px;margin:2px 2px 0 0}
+.trialtag{display:block;color:#b45f00}

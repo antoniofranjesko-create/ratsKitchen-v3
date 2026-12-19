@@ -1,7 +1,7 @@
 // RAT'S KITCHEN v3 — ACTIONS, LEGALITY, TURN FLOW, BOT
 'use strict';
 const E = require('./engine');
-const { COLOURS, THRESHOLD, HAND } = E;
+const { COLOURS, HAND } = E;
 
 // A turn: draw 1 (WD fires on reveal), then 1 attack + 1 build, OR draw instead.
 // Reactives (wok/cat) are handled inside inspection/steal resolution.
@@ -1181,7 +1181,7 @@ function apply0(g, p, act, targetId, ratId) {
     case 'copycat': {
       const all = g.players.filter(x => x.alive).flatMap(x => x.rats);
       let done = false;
-      if (all.some(r => r.prop === 'breed') && foodTotal(p) >= BREEDCOST() && g.alley.length && E.weight(p) < THRESHOLD) { payFood(g, p, BREEDCOST()); const b = E.takeFromAlley(g, null); if (b) E.ratEnters(g, p, b.rat); done = 'breeder'; }
+      if (all.some(r => r.prop === 'breed') && foodTotal(p) >= BREEDCOST() && g.alley.length && E.weight(p) < E.THRESHOLD) { payFood(g, p, BREEDCOST()); const b = E.takeFromAlley(g, null); if (b) E.ratEnters(g, p, b.rat); done = 'breeder'; }
       else if (all.some(r => r.prop === 'scavenge') && g.closed && g.closed.length && (process.env.SCAVFREE || foodTotal(p) >= 1)) { if (!process.env.SCAVFREE) payFood(g, p, 1); p.hand.push(g.closed.splice(Math.floor(Math.random() * g.closed.length), 1)[0]); done = 'scavenger'; }
       else if (all.some(r => r.prop === 'feed_draw') && foodTotal(p) >= 1) { payFood(g, p, 1); const c = E.drawCard(g); if (c) resolveDraw(g, p, c, true); done = 'runner'; }
       if (!done) break;   // nothing to copy: card stays in hand
@@ -1598,12 +1598,12 @@ function botTurnV5(g, p) {
       if (!choice && has('tonic_heal') && p.stars <= (p.maxStars || E.STARS) - 2) choice = has('tonic_heal');
       if (threat >= p.stars || p.stars <= 2) choice = choice || has('tonic_heal') || has('food_heal') || (p.stars <= 2 && has('eat_lastresort')) || (threat >= p.stars && has('boardup'));
       // stop a rival on (or near) Rat King weight
-      if (!choice && lead && E.weight(lead) >= THRESHOLD - 1)
+      if (!choice && lead && E.weight(lead) >= E.THRESHOLD - 1)
         for (const t of ['pill', 'poach', 'chilli', 'hotratato', 'exterm', 'mole', 'territorial', 'sched2', 'sched1', 'play_ratato'])
           if (has(t) && (!has(t).targets || has(t).targets.includes(lead.id) || t.startsWith('sched'))) { choice = has(t); break; }
     }
     if (!choice && process.env.KLEPTOROW && has('klepto')) { const k = has('klepto'); const tg = opps.find(o => k.targets.includes(o.id) && (o._rows || []).some(r => r.length >= 2)); if (tg) { choice = k; choice._tgt = tg.id; } }
-    if (!choice && has('pill') && lead && E.weight(lead) >= THRESHOLD - 2 && has('pill').targets.includes(lead.id)) choice = has('pill');   // PILL: slim down a rival close to the crown
+    if (!choice && has('pill') && lead && E.weight(lead) >= E.THRESHOLD - 2 && has('pill').targets.includes(lead.id)) choice = has('pill');   // PILL: slim down a rival close to the crown
     if (!choice && PP) {
       const nerfed = p.rats.filter(r => r._muzzled || r._dis || r._stink || r._tag || r._chilliBy);
       const armedRival = opps.some(o => o.armed);
@@ -1622,7 +1622,7 @@ function botTurnV5(g, p) {
     if (!choice) {
       const u = p._v5, m = process.env.V5TURN || 'one';
       const drawOpen = has('v5rat') || has('v5card');
-      const want = E.weight(p) < THRESHOLD + 1;
+      const want = E.weight(p) < E.THRESHOLD + 1;
       // nerfs (test): disease a leader's rat in a colour we can inspect; muzzle a leader's ability rat
       if (process.env.NERFS && lead && u.total === 0) {
         const myCols = []; if (p.armed) myCols.push(...(p.armed.cols || []));
@@ -1634,7 +1634,7 @@ function botTurnV5(g, p) {
         const myBest = p.rats.slice().sort((a, b) => (b.teeth - 8 * b.w) - (a.teeth - 8 * a.w))[0];
         if (fi && myBest && myBest.w <= 1 && myBest.teeth >= 24) { choice = fi; }
         else if (has('copycat') && (foodTotal(p) >= 3 || p.hand.length <= 3)) { choice = has('copycat'); }
-        else if (has('eartag') && has('eartag').targets.includes(lead.id) && E.weight(lead) >= THRESHOLD - 4 && lead.rats.some(r => r.prop !== 'no_explode' && r.prop !== 'no_move' && !r._tag)) { choice = has('eartag'); choice._pick = lead.rats.filter(r => r.prop !== 'no_explode' && r.prop !== 'no_move' && !r._tag).sort((a, b) => b.w - a.w)[0].id; }
+        else if (has('eartag') && has('eartag').targets.includes(lead.id) && E.weight(lead) >= E.THRESHOLD - 4 && lead.rats.some(r => r.prop !== 'no_explode' && r.prop !== 'no_move' && !r._tag)) { choice = has('eartag'); choice._pick = lead.rats.filter(r => r.prop !== 'no_explode' && r.prop !== 'no_move' && !r._tag).sort((a, b) => b.w - a.w)[0].id; }
         else if (has('stink') && has('stink').targets.includes(lead.id) && lead.rats.some(r => r.prop !== 'no_explode' && !r._stink)) { choice = has('stink'); choice._pick = lead.rats.find(r => r.prop !== 'no_explode' && !r._stink).id; }
         else if (d && d.targets.includes(lead.id) && dr) { choice = d; choice._pick = dr.id; }
         else if (mz && mz.targets.includes(lead.id) && mr) { choice = mz; choice._pick = mr.id; }
@@ -1643,7 +1643,7 @@ function botTurnV5(g, p) {
     if (!choice) {
       const u = p._v5, m = process.env.V5TURN || 'one';
       const drawOpen = has('v5rat') || has('v5card');
-      const want = E.weight(p) < THRESHOLD + 1;
+      const want = E.weight(p) < E.THRESHOLD + 1;
       // Switcheroo (equal weight) and Rat Snatcher (test levers)
       const nerf = r => (r._dis ? 1 : 0) + (r._stink ? 1 : 0) + (r._tag ? 2 : 0) + (r._chilliBy ? 3 : 0) + (r._muzzled ? 1 : 0);
       const colN = (rats, c) => rats.filter(x => x.col === c).length;
@@ -1674,7 +1674,7 @@ function botTurnV5(g, p) {
           for (const r of o.rats) {
             if (r._g || r.prop === 'no_steal' || r.prop === 'no_move' || Math.max(1, r.w) > ft) continue;
             const tri = r.col && colN(p.rats, r.col) === 2 ? 3 : 0;
-            const sc = r.w * 2 + tri + (E.weight(o) >= THRESHOLD - 3 ? 3 : 0) - nerf(r) * 2 - Math.max(1, r.w);
+            const sc = r.w * 2 + tri + (E.weight(o) >= E.THRESHOLD - 3 ? 3 : 0) - nerf(r) * 2 - Math.max(1, r.w);
             if ((r.w >= 2 || tri) && (!bestN || sc > bestN.sc)) bestN = { sc, o, r };
           }
         }
@@ -1688,7 +1688,7 @@ function botTurnV5(g, p) {
     if (!choice) {
       const u = p._v5, m = process.env.V5TURN || 'one';
       const drawOpen = has('v5rat') || has('v5card');
-      const want = E.weight(p) < THRESHOLD + 1;
+      const want = E.weight(p) < E.THRESHOLD + 1;
       // what would we play? (botChoose without the draw options)
       const plays = acts.filter(a => !['v5rat', 'v5card', 'backdoor'].includes(a.type));
       let best = botChoose(g, p, plays);
@@ -1768,7 +1768,7 @@ function evalFor(c, meId) {
   const me = c.players.find(x => x.id === meId);
   if (c.over) return c.winner === meId ? 1000 : -1000;
   if (!me.alive) return -900;
-  const T = THRESHOLD, w = E.weight(me);
+  const T = E.THRESHOLD, w = E.weight(me);
   const opps = E.opponents(c, me);
   const maxOpp = Math.max(0, ...opps.map(o => E.weight(o)));
   const cols = {}; me.rats.forEach(r => { if (r.col) cols[r.col] = (cols[r.col] || 0) + 1; });
@@ -1854,8 +1854,8 @@ function botChoose(g, p, acts) {
   const opps = E.opponents(g, p);
   const lead = opps.slice().sort((a, b) => E.weight(b) - E.weight(a))[0];
   const alphaThreat = opps.find(o => o.rats.some(r => r.kind === 'alpha') && o.rats.length >= 2);
-  const rivalClose = (lead && (THRESHOLD - E.weight(lead)) <= 2) || !!alphaThreat;
-  const gap = THRESHOLD - E.weight(p);
+  const rivalClose = (lead && (E.THRESHOLD - E.weight(lead)) <= 2) || !!alphaThreat;
+  const gap = E.THRESHOLD - E.weight(p);
   const iLead = !lead || E.weight(p) >= E.weight(lead);
   const threat = threatTo(g, p);
   const has = (type) => acts.find(a => a.type === type && !a.disabled);
@@ -1965,7 +1965,7 @@ function botTarget(g, p, act) {
   if (PP && act.type === 'fire' && p.armed) {
     // aim where it hurts most; a finisher prefers a stall it can shut down
     const dmg = o => E.heatOf(o, p.armed.cols || []);
-    const sc = o => dmg(o) * 2 + (PP.finish && dmg(o) >= o.stars ? 10 : 0) + (E.weight(o) >= THRESHOLD - 2 ? 3 : 0) + 2 * (o._badges || 0);
+    const sc = o => dmg(o) * 2 + (PP.finish && dmg(o) >= o.stars ? 10 : 0) + (E.weight(o) >= E.THRESHOLD - 2 ? 3 : 0) + 2 * (o._badges || 0);
     return cands.sort((a, b) => sc(b) - sc(a))[0].id;
   }
   if (PP && PP.finish && ['mole', 'fight', 'stink'].includes(act.type)) {
@@ -1976,7 +1976,7 @@ function botTarget(g, p, act) {
   if (act.type === 'hotratato') {
     // bot fix (18 Dec): never dump a rat that would carry a rival to Rat King weight; dump on the heaviest kitchen it can't crown, else the lightest
     const r = p.rats.slice().sort((a, b) => (b.heat - a.heat) || (a.w - b.w))[0]; const w = r ? r.w : 0;
-    const safe = cands.filter(o => E.weight(o) + w < THRESHOLD - 1);
+    const safe = cands.filter(o => E.weight(o) + w < E.THRESHOLD - 1);
     if (safe.length) return safe.sort((a, b) => E.weight(b) - E.weight(a))[0].id;
     return null;   // no kitchen it can dump on without handing over the crown: don't dump
   }
