@@ -76,6 +76,7 @@ const CARDS = {
   desperate:   { name: 'Dodgy Inspector', cls: 'engine', desc: 'He docks your rating — lose 1 star — but he is on the take, and looks the other way while you help yourself to any rat from the alley.' },
   fight:       { name: 'Scrap Fight',     cls: 'attack', desc: 'Challenge a rival. Both secretly pick one of their rats and reveal: longer Teeth wins. The losing rat goes back into the rat deck; no star is lost.' },
   copycat:     { name: 'Copycat',         cls: 'engine', desc: 'Use the Feed ability of any rat on the table once, paying its cost.' },
+  pill:        { name: 'Diet Pill',       cls: 'nerf', desc: 'Give a rival\'s rat a Diet Pill: it drops to weight 1.' },
   muzzle:      { name: 'Muzzle',          cls: 'nerf', desc: 'Tuck under a rival-s rat: it loses its ability while the Muzzle stays.' },
   disease:     { name: 'Disease',         cls: 'nerf', desc: 'Tuck under a rival-s rat: +1 heat.' },
   feast:       { name: 'Feast',           cls: 'buff', desc: 'Counts as 2 Food.' },
@@ -107,9 +108,9 @@ function deckConfig(P) {
   const mole    = 3;      // v4.1: fixed at every player count (was 2/3/4 scaled) — no setup table
   const sched1  = 6;
   const sched2  = 6;
-  const wd_snap = 6;      // 2 per colour (was 3) — more draw-tension
+  const wd_snap = process.env.WDSNAPN != null && process.env.WDSNAPN !== '' ? +process.env.WDSNAPN : 6;      // 2 per colour (was 3) — more draw-tension; WDSNAPN (test, 19 Dec)
   const wd_snap2 = 0;     // built but unused — see potential mechanics
-  const wd_mole = 2;
+  const wd_mole = process.env.WDMOLEN != null && process.env.WDMOLEN !== '' ? +process.env.WDMOLEN : 2;   // WDMOLEN (test, 19 Dec)
   const actions = {
     mole, sched1, sched2,
     wd_snap, wd_snap2, wd_mole,
@@ -149,6 +150,7 @@ function deckConfig(P) {
     actions.desperate = 0;
     actions.inherit = +(process.env.INHN ?? 3);
     actions.muzzle = process.env.NERFS ? +(process.env.MUZN ?? 3) : 0;
+    actions.pill = process.env.PILL ? +(process.env.PILLN || 3) : 0;   // PILL (test, 19 Dec): Diet Pill
     actions.fight = process.env.FIGHT ? +(process.env.FIGHTN ?? 3) : 0;
     if (process.env.CUT) for (const k of process.env.CUT.split(',')) actions[k] = 0;
     actions.copycat = process.env.COPY ? +(process.env.COPYN ?? 3) : 0;
@@ -542,7 +544,9 @@ function refillAlley(g) {
     if (idx < 0) break;                       // bins exhausted
     const got = g.bins.splice(idx, 1)[0];
     if (got.rat && got.rat._pouch) { g.bins.push({ id: got.rat._pouch.id, rat: got.rat._pouch }); got.rat._pouch = null; }   // a pouched rat went back into the deck with its Pouch Rat
+    if (got.rat && got.rat._pillFrom != null) { got.rat.w = got.rat._pillFrom; got.rat._pillFrom = null; got.rat._pillUntil = null; }   // PILL: the pill is discarded when a rat leaves play
     if (got.rat && got.rat.kind === 'hog') got.rat.w = 1;
+    if (process.env.GROW && got.rat && got.rat.kind !== 'trap' && got.rat.kind !== 'hotrat') { if (got.rat._max == null) got.rat._max = got.rat.kind === 'hog' ? 3 : got.rat.w; got.rat.w = Math.min(1, got.rat._max); }   // GROW (test, 19 Dec): every rat comes out of the deck at weight 1 (0 stays 0); Food grows it to its printed weight
     if (got.rat && got.rat._fat) { got.rat.w -= got.rat._fat; if (process.env.FATHEAT) got.rat.heat -= got.rat._fat; got.rat._fat = 0; }   // FATTEN: the tucked Food goes back to the pile
     if (got.rat) { got.rat._chilliBy = null; got.rat._catShield = false; got.rat._stink = 0; got.rat._tag = 0; }   // placed cards (Hot Chilli, Cat) are discarded when a rat leaves play
     if (got.rat && got.rat._muzzled) { got.rat.prop = got.rat._muzzled; got.rat._muzzled = null; }   // tucked nerfs are discarded when a rat leaves play
@@ -672,9 +676,9 @@ function checkWin(g, p) {
   const RKNEED = process.env.RKDROP ? Math.max(5, THRESHOLD - g.players.filter(x => !x.alive).length) : THRESHOLD;
   if (p.alive && g._crown === p.id && winWeight(p, g.turn) >= RKNEED && (!process.env.CROWNDECL || p._crownReady)) {
     // CROWNS (test, 16 Dec): each crowned turn earns a badge; the game ends at CROWNS badges (total, not in a row)
-    if (+process.env.CROWNS > 1) { p._badges = (p._badges || 0) + 1; if (p._badges < +process.env.CROWNS) { logAdd(g, `${p.name} holds the crown: badge ${p._badges} of ${process.env.CROWNS}.`); return false; } }
+    if (+process.env.CROWNS > 1) { p._badges = (p._badges || 0) + 1; if (p._badges < +process.env.CROWNS) { logAdd(g, `${p.name} holds the crown: Golden Spoon ${p._badges} of ${process.env.CROWNS}.`); return false; } }
     g.over = true; g.winner = p.id;
-    logAdd(g, `${p.name} becomes RAT KING with weight ${weight(p)}!`);
+    logAdd(g, +process.env.CROWNS > 1 ? `${p.name} holds the crown for Golden Spoon ${p._badges} and wins!` : `${p.name} becomes RAT KING with weight ${weight(p)}!`);
     return true;
   }
   const alive = g.players.filter(x => x.alive);
