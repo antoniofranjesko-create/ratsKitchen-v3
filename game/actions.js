@@ -406,7 +406,7 @@ function placeFood(g, p, act) {
     claimRecipe(g, r);
     p._badges = (p._badges || 0) + 1; p._dishes = (p._dishes || 0) + 1; if (global.__rc) global.__rc.dish++;
     E.logAdd(g, `${p.name} cooks ${r.map(i => E.INGREDIENTS[i]).join(' + ')}: Golden Spoon ${p._badges}.`);
-    if (p._badges >= +(process.env.CROWNS || 3)) { g.over = true; g.winner = p.id; g._winBy = 'dish'; E.logAdd(g, `${p.name} wins with ${p._badges} Golden Spoons!`); }
+    if (E.spoonWin(p)) { g.over = true; g.winner = p.id; g._winBy = 'dish'; E.logAdd(g, `${p.name} wins with ${p._badges} Golden Spoons!`); }
   }
 }
 function bestRecipe(g, p) { if (!g._recipes) return null; const h = ingHave(p); let best = null, bn = 9; for (const r of g._recipes) { const need = r.filter(i => !h[i]).length; if (need < bn) { bn = need; best = r; } } return best; }
@@ -433,7 +433,7 @@ function tryCook(g, p, idx) {
   p._cookedTurn = g.turn; p._badges = (p._badges || 0) + 1; p._dishes = (p._dishes || 0) + 1;
   if (global.__rc) global.__rc.dish++;
   E.logAdd(g, `${p.name} cooks ${r.map(i => E.INGREDIENTS[i]).join(' + ')}: Golden Spoon ${p._badges}.`);
-  if (p._badges >= +(process.env.CROWNS || 3)) { g.over = true; g.winner = p.id; g._winBy = 'dish'; E.logAdd(g, `${p.name} wins with ${p._badges} Golden Spoons!`); }
+  if (E.spoonWin(p)) { g.over = true; g.winner = p.id; g._winBy = 'dish'; E.logAdd(g, `${p.name} wins with ${p._badges} Golden Spoons!`); }
 }
 // ── V5 TEST turn structure ─────────────────────────────────────────────────
 // After the normal draw you choose: play card(s) within a budget, OR take the

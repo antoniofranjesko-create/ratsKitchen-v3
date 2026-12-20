@@ -452,6 +452,8 @@ function drawCard(g) {
 function logAdd(g, msg) { g.log.push(msg); if (g.log.length > 60) g.log.shift(); }
 
 // ── stat helpers ───────────────────────────────────────────────────────────
+// MIXWIN (test lever, off): the winning spoons must include at least 1 dish and 1 crown spoon
+const spoonWin = p => (p._badges || 0) >= +(process.env.CROWNS || 3) && (!process.env.MIXWIN || ((p._dishes || 0) >= 1 && (p._badges || 0) - (p._dishes || 0) >= 1));
 const weight = p => p.rats.reduce((s, r) => s + r.w + (r._pouch ? r._pouch.w : 0), 0);   // a rat in a pouch counts its weight
 const winWeight = (p) => weight(p);   // Alpha has no special win role; weight is weight
 const heat   = p => p.rats.reduce((s, r) => s + r.heat, 0);
@@ -677,7 +679,7 @@ function checkWin(g, p) {
   const RKNEED = process.env.RKDROP ? Math.max(5, THR() - g.players.filter(x => !x.alive).length) : THR();
   if (p.alive && g._crown === p.id && winWeight(p, g.turn) >= RKNEED && (!process.env.CROWNDECL || p._crownReady)) {
     // CROWNS (test, 16 Dec): each crowned turn earns a badge; the game ends at CROWNS badges (total, not in a row)
-    if (+process.env.CROWNS > 1) { p._badges = (p._badges || 0) + 1; logAdd(g, `${p.name} holds the crown: Golden Spoon ${p._badges} of ${process.env.CROWNS}.`); if (p._badges < +process.env.CROWNS) return false; }
+    if (+process.env.CROWNS > 1) { p._badges = (p._badges || 0) + 1; logAdd(g, `${p.name} holds the crown: Golden Spoon ${p._badges} of ${process.env.CROWNS}.`); if (!spoonWin(p)) return false; }
     g.over = true; g.winner = p.id;
     logAdd(g, +process.env.CROWNS > 1 ? `${p.name} wins with ${p._badges} Golden Spoons!` : `${p.name} becomes RAT KING with weight ${weight(p)}!`);
     return true;
@@ -697,7 +699,7 @@ function checkWin(g, p) {
   return false;
 }
 
-module.exports = { foodCol, FOODCOLS,
+module.exports = { spoonWin, foodCol, FOODCOLS,
   foodVal: c => c.card === 'food' ? 1 : c.card === 'feast' ? 2 : 0,
   COLOURS, get THRESHOLD() { return THR(); }, STARS, HAND, RATS, CARDS,
   newGame, drawCard, weight, winWeight, heat, heatOf, hasCol, opponents, tribCols, TRIB,
