@@ -43,7 +43,7 @@ app.use(express.static(path.join(process.cwd(), 'public')));
 // TRIAL TABLES (19 Dec): a host can switch on trial rules for their own table. Rules live in process.env, so the
 // table's rules are swapped in around every engine call for that table (Node runs one handler at a time).
 const TRIALS = {
-  turn: { TURN2: '1', CROWNS: '4', THRESH: '6', KCAP: '5', RECIPEN: '9' },   // draw (market + Food, or a rat) then play cards; 4 spoons; Rat King 6; 5 places; 9 recipes (19 Dec grid: dishes 41-47% of the winner's spoons)
+  turn: { TURN2: '1', CROWNS: '4', THRESH: '6', KCAP: '5', RECIPEN: '9', STARSBYP: '6,6,6,6', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:4,grease:3,wok:5,hotratato:6,delivery:8,mole:0,sched1:3,sched2:4' },   // + 6 stars and 4 two-breed inspections (Koko, 20 Dec)   // draw (market + Food, or a rat) then play cards; 4 spoons; Rat King 6; 5 places; 9 recipes (19 Dec grid: dishes 41-47% of the winner's spoons)
   rows: { ROWS: '1', RECSIZE: '5', FOODROW: '3', RECIPEN: '3' },   // Food face up on the table, built into dishes 1 a turn; 3 recipes of 5, 3 face-up Food (19 Dec: 45-51%)
 };
 let RULES_ON = false;

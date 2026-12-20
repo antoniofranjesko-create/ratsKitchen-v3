@@ -551,7 +551,8 @@ function refillAlley(g) {
     if (process.env.GROW && got.rat && got.rat.kind !== 'trap' && got.rat.kind !== 'hotrat') { if (got.rat._max == null) got.rat._max = got.rat.kind === 'hog' ? 3 : got.rat.w; got.rat.w = Math.min(1, got.rat._max); }   // GROW (test, 19 Dec): every rat comes out of the deck at weight 1 (0 stays 0); Food grows it to its printed weight
     if (got.rat && got.rat._fat) { got.rat.w -= got.rat._fat; if (process.env.FATHEAT) got.rat.heat -= got.rat._fat; got.rat._fat = 0; }   // FATTEN: the tucked Food goes back to the pile
     if (got.rat) { got.rat._chilliBy = null; got.rat._catShield = false; got.rat._stink = 0; got.rat._tag = 0; }   // placed cards (Hot Chilli, Cat) are discarded when a rat leaves play
-    if (got.rat && got.rat._muzzled) { got.rat.prop = got.rat._muzzled; got.rat._muzzled = null; }   // tucked nerfs are discarded when a rat leaves play
+    if (got.rat && got.rat._muzzled) { got.rat.prop = got.rat._muzzled; got.rat._muzzled = null; }
+    if (got.rat && got.rat._dormant) { got.rat.prop = got.rat._dormant; got.rat._dormant = null; } if (got.rat) { got.rat._awake = false; got.rat._fatAt = null; }   // ACTFOOD: a rat leaving play falls asleep again   // tucked nerfs are discarded when a rat leaves play
     if (got.rat && got.rat._dis) { got.rat.heat -= got.rat._dis; got.rat._dis = 0; }   // fed food is discarded when a Hog leaves play
     if (process.env.ROW && got.rat && got.rat.kind === 'trap' && g._rowReady) {
       // ROW: a Rat Trap turned up for the face-up row snaps into the kitchen of the player whose take caused the refill

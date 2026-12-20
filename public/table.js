@@ -229,7 +229,7 @@ function showRoulette() {
 }
 function renderTop() {
   const m = S.market;
-  const trialTag = S.trial && (S.trial.turn || S.trial.rows) ? `<small class="trialtag">Trial: ${[S.trial.turn ? 'draw then play, 4 spoons, Rat King 6' : '', S.trial.rows ? 'Food in dishes, 3 recipes of 5' : ''].filter(Boolean).join(' · ')}</small>` : '';
+  const trialTag = S.trial && (S.trial.turn || S.trial.rows) ? `<small class="trialtag">Trial: ${[S.trial.turn ? 'draw then play, 4 spoons, Rat King 6, 6 stars' : '', S.trial.rows ? 'Food in dishes, 3 recipes of 5' : ''].filter(Boolean).join(' · ')}</small>` : '';
   $('mdChip').innerHTML = S.recipes ? `<span class="t">${S.recipes.length} recipes · tap to see<small>Face-up Food: ${(S.foodRow || []).map(esc).join(', ') || '–'} · ${S.spoonsToWin || 3} Golden Spoons win</small>${trialTag}</span>`
     : m ? `<span class="mdart">${ART.days[m.event] || ''}</span><span class="t">${esc(m.name)}<small>Market Day · tap to read</small></span>` : '<span class="t">No Market Day yet</span>';
   $('roundTxt').textContent = 'Round ' + (S.round || 1);

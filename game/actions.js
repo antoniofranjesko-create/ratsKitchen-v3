@@ -442,7 +442,7 @@ function tryCook(g, p, idx) {
 //   V5TURN=ad   : play 1 attack and/or 1 defence | take a rat | draw a card
 //   V5TURN=plus : play 1 card AND then take a rat or draw a card
 const BREEDCOST = () => +(process.env.BREEDCOST || 3);
-const V5FREE = { place: 1, cook: 1, keep2: 1, feedmega: 1, baitfood: 1, paytrap: 1, fatten: 1, pouch: 1, bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
+const V5FREE = { wake: 1, place: 1, cook: 1, keep2: 1, feedmega: 1, baitfood: 1, paytrap: 1, fatten: 1, pouch: 1, bait: 1, lookout: 1,  ...(process.env.CLEANFREE ? { food_clean: 1 } : {}), fire: 1, feed: 1, breed: 1, end: 1, fire_wait: 1, fire_blocked: 1, v5rat: 1, v5card: 1, v5food: 1 };
 const V5DEF = { deepclean: 1, tonic_heal: 1, food_heal: 1, eat_lastresort: 1, boardup: 1, cat: 1, gambit: 1, copycat: 1, backdoor: 1 };
 // ARMDEF: arming an inspection names no rival yet, so it counts as a card on yourself
 if (process.env.ARMDEF) { V5DEF.sched1 = 1; V5DEF.sched2 = 1; }
@@ -681,7 +681,9 @@ function legalActions(g, p) {
     for (const col of cols) push({ type: 'baitfood', col, label: `Bait the Rat Trap with ${col} Food (it lures the next ${col} rat drawn)` });
   }
   // ── FATTEN (test, 15 Dec): free on your turn, tuck 1 Food under one of your rats with no Food on it: +1 weight (FATHEAT: and +1 heat) ──
-  if (process.env.FATTEN && foodTotal(p) >= 1) for (const r of p.rats.filter(x => !x._fat && !['hog', 'megafat', 'giant', 'hotrat'].includes(x.kind)))
+  if (process.env.ACTFOOD) for (const r of p.rats.filter(x => !x._awake && x.kind !== 'trap' && x.kind !== 'hotrat' && (x._dormant || FORAGEMAP()[x.kind]))) { const c = wakeCost(r); if (foodTotal(p) >= c) push({ type: 'wake', ratId: r.id, cost: c, label: `Wake the ${r.name}: ${c} Food (its ability and Food condition work from now on)` }); }
+  // FATN (test, 20 Dec): up to FATN Food under each rat (one a turn per rat); default 1
+  if (process.env.FATTEN && foodTotal(p) >= 1) for (const r of p.rats.filter(x => (x._fat || 0) < +(process.env.FATN || 1) && x._fatAt !== g.turn && !['hog', 'megafat', 'giant', 'hotrat'].includes(x.kind)))
     push({ type: 'fatten', ratId: r.id, label: `Fatten the ${r.name}: tuck 1 Food under it (+1 weight${process.env.FATHEAT ? ', +1 heat' : ''})` });
   // ── HUNGRY MEGA FAT (7 Dec, MEGAHUNGER=choose): feed each Mega Fat 1 Food this turn, or it leaves at the end of your turn ──
   if (process.env.MEGAHUNGER === 'choose' && foodTotal(p) >= 1) for (const r of p.rats.filter(x => x.kind === 'megafat' && !(p._megaFed || {})[x.id]))
@@ -878,6 +880,7 @@ function forageCheck(g) {
     for (const r of q.rats) {
       if (r._home === q.id) continue;
       r._home = q.id;
+      if (process.env.ACTFOOD && !r._awake) continue;
       const f = M[r.kind]; if (!f || f.rep) continue;
       if (forageOk(g, q, r, f.c, true)) forageFood(g, q, `${r.name}: ${f.c}`, f.n || FORAGE_N[f.c] || 1, f.c, r.id);
     }
@@ -887,9 +890,17 @@ function forageCheck(g) {
 function forageTurn(g, p) {
   if (!process.env.FORAGE) return;
   const M = FORAGEMAP();
-  for (const r of p.rats) { const f = M[r.kind]; if (f && f.rep && forageOk(g, p, r, f.c, false)) forageFood(g, p, `${r.name}: ${f.c}, this turn`, f.n || FORAGE_N[f.c] || 1, f.c + '*', r.id); }
+  for (const r of p.rats) { if (process.env.ACTFOOD && !r._awake) continue; const f = M[r.kind]; if (f && f.rep && forageOk(g, p, r, f.c, false)) forageFood(g, p, `${r.name}: ${f.c}, this turn`, f.n || FORAGE_N[f.c] || 1, f.c + '*', r.id); }
+}
+// ACTFOOD (test, 20 Dec): a rat arrives asleep — no ability and no Food condition — until its owner wakes it with Food (ACTCOST: 'kind:n,…', default 1)
+const ACTCOST = () => Object.fromEntries((process.env.ACTCOST || 'fat:2,alpha:2,breeder:2,feral:2,spice:2,pouch:2').split(',').filter(Boolean).map(kv => { const [k, n] = kv.split(':'); return [k, +n]; }));
+const wakeCost = r => ACTCOST()[r.kind] || 1;
+function dormantSweep(g) {
+  if (!process.env.ACTFOOD) return;
+  for (const q of g.players) for (const r of q.rats) if (!r._awake && r.prop && r._dormant == null && r.kind !== 'trap') { r._dormant = r.prop; r.prop = null; }
 }
 function kind3Check(g) {
+  dormantSweep(g);
   forageCheck(g);
   capCheck(g);
   if (!process.env.KIND3) return;
@@ -1358,9 +1369,17 @@ function apply0(g, p, act, targetId, ratId) {
       } else if (b && process.env.V5) { E.logAdd(g, `${p.name}'s kitchen is closed to rats — the Breeder's rat goes back.`); }   // ratEnters already returned it to the rat deck
       p._bredThisTurn = true; p._actedBuild = true; break;
     }
+    case 'wake': {
+      const r = p.rats.find(x => x.id === (act.ratId || ratId)); if (!r || r._awake) break;
+      const c = wakeCost(r); if (foodTotal(p) < c) break; for (let k = 0; k < c; k++) payFood(g, p, 1);
+      r._awake = true; if (r._dormant) { r.prop = r._dormant; r._dormant = null; }
+      E.logAdd(g, `${p.name} wakes the ${r.name} with ${c} Food.`);
+      if (global.__v5) global.__v5.wake = (global.__v5.wake || 0) + 1;
+      break;
+    }
     case 'fatten': {
-      const r = p.rats.find(x => x.id === (act.ratId || ratId)); if (!r || r._fat || !payFood(g, p, 1)) break;
-      r._fat = 1; r.w += 1; if (process.env.FATHEAT) r.heat += 1;
+      const r = p.rats.find(x => x.id === (act.ratId || ratId)); if (!r || (r._fat || 0) >= +(process.env.FATN || 1) || r._fatAt === g.turn || !payFood(g, p, 1)) break;
+      r._fat = (r._fat || 0) + 1; r._fatAt = g.turn; r.w += 1; if (process.env.FATHEAT) r.heat += 1;
       E.logAdd(g, `${p.name} fattens the ${r.name} (weight ${r.w}).`);
       if (global.__v5) global.__v5.fatten = (global.__v5.fatten || 0) + 1;
       break;
@@ -1569,8 +1588,12 @@ function botTurnV5(g, p) {
     }
     const fm = acts.find(a => a.type === 'feedmega');
     if (fm) { apply(g, p, fm, null, fm.ratId); continue; }
+    // bots spend only spare Food (not part of their best recipe) on waking or fattening rats (20 Dec)
+    const spare = (() => { if (!process.env.RECIPES) return foodTotal(p); const keep = (bestRecipe(g, p) || []).slice(); let n = foodTotal(p); for (const c of p.hand) if (c.card === 'food' && keep.includes(c.ing)) { keep.splice(keep.indexOf(c.ing), 1); n--; } return n; })();
+    const wks = acts.filter(a => a.type === 'wake' && a.cost <= spare);
+    if (wks.length) { const M = FORAGEMAP(); wks.sort((x, y) => { const rx = p.rats.find(r => r.id === x.ratId), ry = p.rats.find(r => r.id === y.ratId); const fx = rx && M[rx.kind] && M[rx.kind].rep ? 0 : 1, fy = ry && M[ry.kind] && M[ry.kind].rep ? 0 : 1; return fx - fy || x.cost - y.cost; }); apply(g, p, wks[0]); continue; }
     const fts = acts.filter(a => a.type === 'fatten');
-    if (fts.length && foodTotal(p) > p.rats.filter(r => r.kind === 'megafat' && !(p._megaFed || {})[r.id]).length) {
+    if (fts.length && spare >= 1 && foodTotal(p) > p.rats.filter(r => r.kind === 'megafat' && !(p._megaFed || {})[r.id]).length) {
       const bh = col => p.rats.filter(r => r.col === col).reduce((s2, r) => s2 + r.heat, 0);
       fts.sort((x, y) => { const rx = p.rats.find(r => r.id === x.ratId), ry = p.rats.find(r => r.id === y.ratId); return (rx && ry) ? bh(rx.col) - bh(ry.col) : 0; });
       apply(g, p, fts[0]); continue;
