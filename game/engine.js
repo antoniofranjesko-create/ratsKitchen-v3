@@ -712,7 +712,10 @@ function checkWin(g, p) {
 }
 
 module.exports = { spoonWin, foodCol, FOODCOLS,
-  foodVal: c => c.card === 'food' ? 1 : c.card === 'feast' ? 2 : 0,
+  // CARDFOOD (test, 21 Dec): every market card is also 1 Food of the category printed on it. 'cook' = only for cooking recipes; 'all' = also for paying Food
+  isCardFood: c => !!(process.env.CARDFOOD && process.env.RECIPES && c && c.card && c.card !== 'food' && c.card !== 'feast' && !c.mdcard && c.card !== 'wd_snap' && c.card !== 'wd_mole'),
+  catOf: c => { if (c.fcat == null) c.fcat = Math.floor(Math.random() * ING_N()); return c.fcat; },
+  foodVal: c => c.card === 'food' ? 1 : c.card === 'feast' ? 2 : (process.env.CARDFOOD === 'all' && module.exports.isCardFood(c)) ? 1 : 0,
   COLOURS, get THRESHOLD() { return THR(); }, STARS, HAND, RATS, CARDS,
   newGame, drawCard, weight, winWeight, heat, heatOf, hasCol, opponents, tribCols, TRIB,
   refillAlley, takeFromAlley, ALLEY_SIZE,

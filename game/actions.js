@@ -373,13 +373,13 @@ function payFood(g, p, n) {
   const tok = Math.min(p.food || 0, left); p.food = (p.food || 0) - tok; left -= tok;
   if (left <= 0) return true;
   const keep = process.env.RECIPES ? (bestRecipe(g, p) || []) : [];
-  const ord = p.hand.filter(c => E.foodVal(c)).sort((a, b) => ((keep.includes(a.ing) || a.ing === -1) ? 1 : 0) - ((keep.includes(b.ing) || b.ing === -1) ? 1 : 0)).sort((a, b) => n >= 2 ? E.foodVal(b) - E.foodVal(a) : E.foodVal(a) - E.foodVal(b)).sort((a, b) => (a.tonic ? 1 : 0) - (b.tonic ? 1 : 0));   // spend plain Food before Tonic
-  for (const c of ord) { if (left <= 0) break; p.hand.splice(p.hand.indexOf(c), 1); if (!(process.env.FOODCARD && c.card === 'food')) g.discard.push(c); left -= E.foodVal(c); }   // spent Food goes back to the Food pile
+  const ord = p.hand.filter(c => E.foodVal(c)).sort((a, b) => ((keep.includes(a.ing) || a.ing === -1) ? 1 : 0) - ((keep.includes(b.ing) || b.ing === -1) ? 1 : 0)).sort((a, b) => n >= 2 ? E.foodVal(b) - E.foodVal(a) : E.foodVal(a) - E.foodVal(b)).sort((a, b) => (a.tonic ? 1 : 0) - (b.tonic ? 1 : 0)).sort((a, b) => (a.card === 'food' ? 0 : 1) - (b.card === 'food' ? 0 : 1));   // spend plain Food before Tonic; real Food before market cards (CARDFOOD)
+  for (const c of ord) { if (left <= 0) break; p.hand.splice(p.hand.indexOf(c), 1); if (c.card !== 'food' && E.isCardFood(c) && global.__v5) global.__v5.cardfood = (global.__v5.cardfood || 0) + 1; if (!(process.env.FOODCARD && c.card === 'food')) g.discard.push(c); left -= E.foodVal(c); }   // spent Food goes back to the Food pile
   return true;
 }
 
 // ── RECIPES (test, 18 Dec) ──────────────────────────────────────────────────
-const ingHave = p => { const h = {}; for (const c of p.hand) if (c.card === 'food' && c.ing !== undefined) h[c.ing] = (h[c.ing] || 0) + 1; if (process.env.ROWS) for (const row of (p._rows || [])) for (const i of row) h[i] = (h[i] || 0) + 1; return h; };
+const ingHave = p => { const h = {}; for (const c of p.hand) { if (c.card === 'food' && c.ing !== undefined) h[c.ing] = (h[c.ing] || 0) + 1; else if (E.isCardFood(c)) { const k = E.catOf(c); h[k] = (h[k] || 0) + 1; } } if (process.env.ROWS) for (const row of (p._rows || [])) for (const i of row) h[i] = (h[i] || 0) + 1; return h; };
 // KIT (test, 21 Dec): Mystery Meat (ing -1) fills any one missing ingredient; Off the Menu closes a recipe; STYLES adds the owner's signature dish ('sig')
 const covers = (r, h) => r.filter(x => !h[x]).length <= (h[-1] || 0);
 const menuFor = (g, p) => [...(g._recipes || []).map((r, i) => [i, r]).filter(([i]) => !(g._off && g._off.i === i)), ...(p._sig ? [['sig', p._sig]] : [])];
@@ -433,7 +433,7 @@ function tryCook(g, p, idx) {
   if (!g._recipes || g.over || !p.alive || p._cookedTurn === g.turn) return;
   const ok = cookable(g, p); const at = idx != null ? (ok.includes(idx) ? idx : null) : (ok.length ? ok[0] : null); const r = at != null ? recipeAt(g, p, at) : null;
   if (!r) return;
-  for (const i of r) { let k = p.hand.findIndex(c => c.card === 'food' && c.ing === i); if (k < 0) k = p.hand.findIndex(c => c.card === 'food' && c.ing === -1); p.hand.splice(k, 1); }
+  for (const i of r) { let k = p.hand.findIndex(c => c.card === 'food' && c.ing === i); if (k < 0) { k = p.hand.findIndex(c => E.isCardFood(c) && E.catOf(c) === i); if (k >= 0) { if (global.__v5) global.__v5.cardfood = (global.__v5.cardfood || 0) + 1; g.discard.push(p.hand[k]); } } if (k < 0) k = p.hand.findIndex(c => c.card === 'food' && c.ing === -1); p.hand.splice(k, 1); }
   if (at !== 'sig') claimRecipe(g, r);
   if (process.env.COOKRAT && p.alive && !isFull(p) && !(p.territorial > 0)) { const b = E.takeFromAlley(g, null); if (b && E.ratEnters(g, p, b.rat)) E.logAdd(g, `The smell draws a ${b.rat.name} into ${p.name}'s kitchen.`); }   // COOKRAT (test, 21 Dec)
   p._cookedTurn = g.turn; p._badges = (p._badges || 0) + 1; p._dishes = (p._dishes || 0) + 1;
