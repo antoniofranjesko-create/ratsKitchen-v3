@@ -143,7 +143,7 @@ function mini(c) {
     : c.food ? 'Cook 3 that make a <b>recipe</b> for a Golden Spoon, or spend 1 on a <b>Feed</b> ability (Breeder: 2), the Giant\'s arrival or sending a <b>Rat Trap</b> away. With 3 Dumbo rats, 1 Food heals 1 star.'
     : 'The first time you hold <b>3 rats of one breed</b>, hand this in and take 1 Food. Once per game.';
   const fb = c.food && c.nest ? `<div class="mnest"><i class="bsym">${NEST[c.nest][0]}</i>${NEST[c.nest][1]}</div>` : '';
-  return `<div class="card mini" style="--c:${col}"><div class="mband"><span>${c.title}</span><span>${c.food && c.nest ? `<i class="bsym">${NEST[c.nest][0]}</i>` : label}</span></div>${artBox(c, (fb ? 20 : 24) + XA)}${fb}<div class="mtext big">${body}</div></div>`;
+  return `<div class="card mini" style="--c:${col}"><div class="mband"><span>${c.title}</span><span>${c.food && c.nest ? `<i class="bsym">${NEST[c.nest][0]}</i>` : (c.cat || label)}</span></div>${artBox(c, (fb ? 20 : 24) + XA)}${fb}<div class="mtext big">${body}</div></div>`;
 }
 function sheets(cards, kind) {
   // 'rot': cards CW x CH turned sideways, 3 x 6 = 18 per A4
@@ -284,25 +284,25 @@ kadd(KP, 3, { key: 'droppings', side: 'rival', title: 'Rat Droppings', icon: '�
 kadd(KP, 2, { key: 'spoiled', side: 'rival', title: 'Spoiled!', icon: '🤢', opt: true, mode: 'Food on the table', text: 'Bin the <b>last Food</b> a rival put into an unfinished dish. (Backup if Rat Droppings is too weak.)' });
 KP.push({ key: 'day_special', side: 'day', title: 'Daily Special', sub: 'Fires when drawn', icon: '📋', text: 'Turn the top recipe card of the box face up as an <b>extra recipe</b> until the next Market Day. <b>Then this card leaves the game and you draw again.</b>' });
 const STYLES = [
-  ['Noodle Bar', '🍜', 'Noodles', ['Noodles', 'Chilli', 'Garlic'], ['Chilli', 'Garlic']],
-  ['Pho Cart', '🥣', 'Broth', ['Noodles', 'Fish', 'Chilli'], ['Fish', 'Chilli']],
-  ['Bakery', '🥖', 'Bread', ['Bread', 'Cheese', 'Garlic'], ['Cheese', 'Garlic']],
-  ['Fish Shack', '🐟', 'Bread', ['Bread', 'Fish', 'Chilli'], ['Fish', 'Chilli']],
-  ['Rice Pot', '🍚', 'Rice', ['Fish', 'Garlic', 'Noodles'], ['Fish', 'Garlic']],
-  ['Spice House', '🌶️', 'Rice', ['Chilli', 'Cheese', 'Bread'], ['Chilli', 'Cheese']],
+  ['Noodle Bar', '🍜', ['Noodles', 'Chilli', 'Garlic'], 'Noodles + any Protein + any Spice'],
+  ['Soup Kitchen', '🥣', ['Noodles', 'Fish', 'Chilli'], 'Mushroom + any Carb + any Spice'],
+  ['Bakery', '🥖', ['Bread', 'Cheese', 'Garlic'], 'Bread + any Dairy + any Veg'],
+  ['Fish Shack', '🐟', ['Bread', 'Fish', 'Chilli'], 'Fish + any Carb + any Veg'],
+  ['Rice Pot', '🍚', ['Fish', 'Garlic', 'Noodles'], 'Rice + any Protein + any Veg'],
+  ['Spice House', '🌶️', ['Chilli', 'Cheese', 'Bread'], 'Ginger + any Carb + any Protein'],
 ];
-for (const [name, icon, base, sig, tops] of STYLES) KP.push({ key: 'style', side: 'style', title: name, icon, mode: 'Restaurant styles',
-  text: `Your <b>signature dish</b>: <b>${sig.join(' + ')}</b>. Only you can cook it, for a Golden Spoon, as well as the shared recipes.<br><i>Bases Food: ${base} + ${tops.join(' + ')}; ${base} is your base.</i>` });
+for (const [name, icon, sig, csig] of STYLES) KP.push({ key: 'style', side: 'style', title: name, icon, mode: 'Restaurant styles',
+  text: `Your <b>signature dish</b>: <b>${sig.join(' + ')}</b>. Only you can cook it, for a Golden Spoon, as well as the shared recipes.<br><i>Food categories: ${csig}.</i>` });
 // mini cards
 KM.push({ key: 'mysterymeat', side: 'food', title: 'Mystery Meat', icon: '❓', food: true, body: '<b>Counts as any one ingredient.</b> Once it is in a dish it stays the ingredient you played it as. 1 in the Food pile.' });
 KM.push({ key: 'larder', rat: true, title: 'Larder Raid Rat', w: 1, h: 1, teeth: 42, nest: 'grill', text: 'When it comes into a kitchen, that kitchen\'s owner takes <b>1 Food from any pantry</b>. (Food on the table)' });
 const ING6 = ['Cheese', 'Bread', 'Chilli', 'Garlic', 'Noodles', 'Fish'];
 for (let skip = 0; skip < 6; skip++) KM.push({ key: 'recipe5', side: 'recipe', title: 'Recipe of 5', icon: '📜', recipe: ING6.filter((_, i) => i !== skip), rnote: 'Food on the table: deal 3 of these 6.' });
-const BASES = [['Noodles', '🍜'], ['Bread', '🍞'], ['Rice', '🍚'], ['Broth', '🥣']], TOPS = ['Cheese', 'Chilli', 'Garlic', 'Fish'];
-for (const [b, icon] of [['Rice', '🍚'], ['Broth', '🥣']]) kadd(KM, 9, { key: 'food', side: 'food', title: b, icon, food: true, body: '<b>Base</b> (bases Food). Cook a base + 2 toppings for a Golden Spoon, or spend it like any Food.' });
-for (const [b, icon] of [['Noodles', '🍜'], ['Bread', '🍞']]) kadd(KM, 3, { key: 'food', side: 'food', title: b, icon, food: true, body: '<b>Base</b> (bases Food): adds to the 6 already in the pile, so each base has 9.' });
-for (const [b, icon] of BASES) for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++)
-  KM.push({ key: 'recipe', side: 'recipe', title: 'Base recipe', icon, recipe: [b, TOPS[i], TOPS[j]], rnote: 'Bases Food: deal 6 face up.' });
+// Food categories (21 Dec): every Food has a name and one of 5 categories; recipes ask for 3 different categories (10 possible)
+const CATS = [['Carb', '🍞', ['Bread', 'Noodles', 'Rice']], ['Protein', '🐟', ['Fish', 'Egg', 'Tofu']], ['Veg', '🧅', ['Onion', 'Pepper', 'Mushroom']], ['Dairy', '🧀', ['Cheese', 'Butter', 'Yoghurt']], ['Spice', '🌶️', ['Chilli', 'Garlic', 'Ginger']]];
+for (const [cat, icon, names] of CATS) for (let k = 0; k < 7; k++) KM.push({ key: 'food', side: 'food', title: names[k % 3], icon, food: true, cat, body: `<b>${cat}</b>. A recipe asking for ${cat} takes any ${cat} Food. Spend it like any Food.` });
+for (let a = 0; a < 5; a++) for (let b = a + 1; b < 5; b++) for (let c = b + 1; c < 5; c++)
+  KM.push({ key: 'recipe', side: 'recipe', title: 'Category recipe', icon: CATS[a][1] + CATS[b][1] + CATS[c][1], recipe: [CATS[a][0], CATS[b][0], CATS[c][0]], rnote: 'Any Food of each category. Deal 3 (standard) or 6 (draw then play).' });
 const MODES = `<section class="page rules"><div class="rcols">
 <h1>Test kit: modes and methods</h1>
 <p>Everything here is a variant to try against the standard rules. Play one change at a time where you can, so you know what made the difference. Fill in a scorecard after every game.</p>
@@ -314,10 +314,10 @@ const MODES = `<section class="page rules"><div class="rcols">
 <h2>6. Feed rats for weight</h2><p>Free on your turn: tuck <b>1 Food</b> under any of your rats that has none: <b>+1 weight</b>. Kitchen <b>3 places</b>. The Food goes with the rat if it moves, and back to the Food pile when the rat goes back into the rat deck. The Hog Rat keeps its own Feed.</p>
 <h2>7. Rats wake with Food</h2><p>A rat that comes into your kitchen is <b>asleep</b>: no ability, no Food condition. Tuck Food under it to wake it: <b>1 Food</b>, or <b>2</b> for Fat, Alpha, Breeder, Feral, Spice and Pouch Rats. Don't combine with mode 6.</p>
 <h2>8. Restaurant styles</h2><p>At setup each player picks a style card and puts it face up. Only you can cook your signature dish; you can cook the shared recipes too.</p>
-<h2>9. Bases and toppings</h2><p>Add the Rice and Broth cards and the extra Noodles and Bread (9 of each base). Toppings: Cheese, Chilli, Garlic, Fish (6 of each). Leave the 6 Recipes of 3 out; deal <b>6 Base recipes</b> (a base + 2 toppings). Styles use the bases line on their card.</p>
+<h2>9. Food categories</h2><p>Use the 35 category Food cards (5 categories: Carb, Protein, Veg, Dairy, Spice; 7 each, with names like Noodles or Fish) plus Mystery Meat, instead of the 36 ingredient Food. Use the 10 category recipes: a recipe asks for 3 different categories, and any Food of that category fits. Deal <b>3</b> (standard) or <b>6</b> (draw then play). Restaurant styles use the category line on their card: one named Food plus two categories.</p>
 <h2>10. Haggling</h2><p>Once on your turn, trade Food with one other stall: any deal you both accept. (Trading rats: don't, for now.)</p>
 <h2>11. Cooking draws a rat</h2><p>When you cook, the smell draws the <b>top rat of the rat deck</b> into your kitchen (not into a full kitchen).</p>
-<h2>New cards in this kit</h2><p>Off the Menu ×2, Ask a Rival Vendor ×2, Swap Shop ×2, Sniff Test ×2, Daily Special ×1 (a Market Day), Mystery Meat ×1 (shuffle into the Food pile) work in any mode. Borrow a Cup ×3, Rat Droppings ×3, Spoiled! ×2 (optional) and the Larder Raid Rat need Food on the table. Restaurant style ×6.</p>
+<h2>New cards in this kit</h2><p>Off the Menu ×2, Ask a Rival Vendor ×2, Swap Shop ×2, Sniff Test ×2, Daily Special ×1 (a Market Day), Mystery Meat ×1 (shuffle into the Food pile) work in any mode. Borrow a Cup ×3, Rat Droppings ×3, Spoiled! ×2 (optional) and the Larder Raid Rat need Food on the table. Restaurant style ×6. Food categories: 35 Food and 10 recipes.</p>
 </div></section>`;
 const SCORE = `<section class="page rules"><div class="scwrap">
 <h1>Playtest scorecard</h1>

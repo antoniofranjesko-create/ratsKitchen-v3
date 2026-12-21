@@ -53,6 +53,10 @@ const CARDS = {
     ? { name: 'Grease the Palm', cls: 'defence', desc: 'Reaction. When a rival inspects you, this cancels it. Plays automatically.' }
     : { name: 'Grease the Palm', cls: 'attack', desc: 'Discard a rival-s armed Scheduled inspection before it fires.' },
   klepto:      { name: 'Kleptomaniac',    cls: 'attack', desc: 'Steal one card at random from any opponent-s hand.' },
+  offmenu:     { name: 'Off the Menu',    cls: 'nerf',   desc: 'Turn one recipe sideways: nobody can cook it until the start of your next turn.' },   // KIT (test, 21 Dec)
+  askvendor:   { name: 'Ask a Rival Vendor', cls: 'attack', desc: 'Name an ingredient and a rival: if they hold it, they give you one; if not, they show you their Food.' },
+  swapshop:    { name: 'Swap Shop',       cls: 'engine', desc: 'Give a rival 1 of your Food; they give you 1 Food of their choice.' },
+  sniff:       { name: 'Sniff Test',      cls: 'engine', desc: 'Look at the top 3 Food of the Food pile; take 1.' },
   shakedown:   { name: 'Shakedown',       cls: 'attack', desc: 'Name a card. If that opponent holds it, they must give you one.' },
   territorial: { name: 'Territorial',     cls: 'control', desc: process.env.TARGETTIMING ? 'Place on a rival kitchen. It cannot receive rats until the end of that player-s next turn; they discard it then.' : 'Place on a rival kitchen. Until your next turn it cannot receive rats; rats it would gain go to the bins.' },
   wok:         { name: 'Wok Block',       cls: 'defence', desc: process.env.BLOCKSWAP ? 'Reactive. Cancel one attack aimed at you that is not an inspection.' : 'Reactive. Cancel one inspection aimed at you.' },
@@ -119,6 +123,7 @@ function deckConfig(P) {
     food: 12, cat: 3, lastresort: 4,
     delivery: 6, pelican: 0, recycle: 0, rattrap: 0, exterm: 4, inherit: 0, desperate: 3,   // v4.1: Pelican, Recycle, Rat Trap, Inheritance cut
     gambit: 6,                                             // normal Engine card (was WD x3)
+    offmenu: 0, askvendor: 0, swapshop: 0, sniff: 0,      // KIT Food cards (test, 21 Dec): set copies with DECKADJ
   };
   // ── RATS ─────────────────────────────────────────────────────────────────
   // ONE canonical set of physical rat cards (fixed counts — no percentages).
@@ -420,6 +425,7 @@ function newGame(playerDefs) {
   shuffle(g.deck);
   refillAlley(g);
   if (process.env.RECIPES) { g._recipes = dealRecipes(g); g._frow = Array.from({ length: +(process.env.FOODROW ?? 2) }, () => foodCol()); }
+  if (process.env.RECIPES && process.env.STYLES) for (const q of g.players) q._sig = (g._recPool && g._recPool.length) ? g._recPool.pop() : g._recipes[0];   // STYLES (test, 21 Dec): each stall's signature dish, only its owner can cook it
   // STARTRATS (test lever): each player starts with N rats from the rat deck
   for (let k = 0; k < +(process.env.STARTRATS || 0); k++) for (const q of g.players) { const b = takeFromAlley(g, null); if (b) q.rats.push(b.rat); }
   logAdd(g, `Game start — ${P} players, ${+process.env.CROWNS > 1 ? `first to ${process.env.CROWNS} Golden Spoons wins: 1 for each turn you start on weight ${THR()}+, 1 for each dish.` : `first to weight ${THR()} wins.`}`);
@@ -566,10 +572,10 @@ function refillAlley(g) {
 }
 // Take a specific rat out of the Alley by id (or the first if unspecified).
 const FOODCOLS = ['red', 'blue', 'green'];
-function foodCol() { return { ...(process.env.FOODTYPES ? { col: FOODCOLS[Math.floor(Math.random() * 3)] } : {}), ...(process.env.RECIPES ? { ing: Math.floor(Math.random() * ING_N()) } : {}) }; }
+function foodCol() { return { ...(process.env.FOODTYPES ? { col: FOODCOLS[Math.floor(Math.random() * 3)] } : {}), ...(process.env.RECIPES ? { ing: (process.env.MYSTERY && Math.random() < 1 / 37) ? -1 : Math.floor(Math.random() * ING_N()) } : {}) }; }   // MYSTERY (test, 21 Dec): 1 Mystery Meat (ing -1, wild) in a 37-card pile
 // RECIPES (test, 18 Dec): Food cards are ingredients (ING_N types, default 6); 3 recipes of 3 different ingredients are dealt at the start and stay all game
 const ING_N = () => +(process.env.INGN || 6);
-const INGREDIENTS = ['Cheese', 'Bread', 'Chilli', 'Garlic', 'Noodles', 'Fish', 'Rice', 'Egg', 'Onion', 'Pepper'];
+const INGREDIENTS = ['Cheese', 'Bread', 'Chilli', 'Garlic', 'Noodles', 'Fish', 'Rice', 'Egg', 'Onion', 'Pepper']; INGREDIENTS['-1'] = 'Mystery Meat';
 const RECSIZE = () => +(process.env.RECSIZE || 3);   // RECSIZE (test, 19 Dec): ingredients per recipe, all different
 function dealRecipes(g) { const all = []; const n = ING_N(), k = RECSIZE(); const pick = (from, cur) => { if (cur.length === k) { all.push(cur); return; } for (let a = from; a < n; a++) pick(a + 1, [...cur, a]); }; pick(0, []); const sh = shuffle(all), nr = +(process.env.RECIPEN || 3); if (g) g._recPool = sh.slice(nr, process.env.RECPOOL ? +process.env.RECPOOL : sh.length); return sh.slice(0, nr); }
 function takeFromAlley(g, ratId) {
@@ -653,6 +659,11 @@ function eliminate(g, t) {
       }
       logAdd(g, `${q.name}'s Inheritance pays off — they take from ${t.name}'s fallen stall.`);
     }
+  }
+  if (process.env.REOPEN) {   // REOPEN (test, 21 Dec): no elimination — the inspector shuts the stall, every rat goes back to the rat deck, and it reopens with REOPEN stars (spoons, Food and cards kept)
+    for (const r of t.rats) g.bins.push({ id: r.id, rat: r }); for (const r of (t.traps || [])) g.bins.push({ id: r.id, rat: r }); t.traps = []; t.rats = []; t.armed = null;
+    t.stars = +process.env.REOPEN; t._reopened = (t._reopened || 0) + 1; if (global.__v5) global.__v5.reopen = (global.__v5.reopen || 0) + 1;
+    logAdd(g, `${t.name} is shut down by the inspector, clears out every rat and reopens with ${t.stars} stars.`); return;
   }
   t.alive = false;
   if (g._roundSeen && !g._roundSeen[t.id] && (g._roundCounter || 0) > 0) g._roundCounter--;   // their turn this round won't come
