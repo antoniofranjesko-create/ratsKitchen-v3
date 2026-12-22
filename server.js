@@ -45,7 +45,7 @@ app.use(express.static(path.join(process.cwd(), 'public')));
 // TRIAL TABLES (19 Dec): a host can switch on trial rules for their own table. Rules live in process.env, so the
 // table's rules are swapped in around every engine call for that table (Node runs one handler at a time).
 const TRIALS = {
-  queue: { QUEUE: '4', QALL: '1', ROWSWEEP: '' },   // THE FOOD QUEUE (22 Dec): 4 Food in a line; take the first, or leave 1 card from your hand on each Food you skip; whoever takes a Food gets the cards on it. All Food comes from the queue. Replaces the Food swap
+  queue: { QUEUE: '4', QALL: '1', ROWSWEEP: '', RECIPEN: '4', RECANY: '1' },   // THE FOOD QUEUE (22 Dec): 4 Food in a line; take the first, or leave 1 card from your hand on each Food you skip; whoever takes a Food gets the cards on it. All Food comes from the queue. Replaces the Food swap
   rows: { ROWS: '1', RECSIZE: '5', FOODROW: '3', RECIPEN: '3', INGN: '6', CATS: '', RECPAIRS: '', FOODPILEN: '6' },   // keeps the 6 named ingredients (5 categories allow only one recipe of 5)   // Food face up on the table, built into dishes 1 a turn; 3 recipes of 5, 3 face-up Food (19 Dec: 45-51%)
 };
 let RULES_ON = false;

@@ -600,7 +600,7 @@ function dealRecipes(g) { const all = []; const n = ING_N(), k = RECSIZE(); cons
   if (process.env.RECPAIRS && k === 3) for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (a !== b) all.push([a, a, b]);   // RECPAIRS (22 Dec): recipes can also be a pair + one other (e.g. 2 Carb + Protein)
   const nr = +(process.env.RECIPEN || 3); let sh = shuffle(all);
   const mx = +(process.env.MAXCAT || 99), onN = d => Math.max(...Array.from({ length: n }, (_, c) => d.filter(r => r.includes(c)).length));   // MAXCAT (22 Dec): no category may be on more than MAXCAT of the dealt recipes (a Food on every recipe jams the table)
-  if (process.env.CATS && nr * k >= n) for (let t = 0; t < 2000 && (new Set(sh.slice(0, nr).flat()).size < n || onN(sh.slice(0, nr)) > mx); t++) sh = shuffle(all);   // every category is on at least one dealt recipe, so no Food is useless (22 Dec)
+  if (process.env.CATS && !process.env.RECANY && nr * k >= n) for (let t = 0; t < 2000 && (new Set(sh.slice(0, nr).flat()).size < n || onN(sh.slice(0, nr)) > mx); t++) sh = shuffle(all);   // every category is on at least one dealt recipe, so no Food is useless (22 Dec)
    if (g) g._recPool = sh.slice(nr, process.env.RECPOOL ? +process.env.RECPOOL : sh.length); return sh.slice(0, nr); }
 function takeFromAlley(g, ratId) {
   if (ratId === 'light') { let j = 0; g.alley.forEach((c, k) => { if (c.rat.w < g.alley[j].rat.w || (c.rat.w === g.alley[j].rat.w && c.rat.heat > g.alley[j].rat.heat)) j = k; }); ratId = g.alley[j] && g.alley[j].rat.id; }
