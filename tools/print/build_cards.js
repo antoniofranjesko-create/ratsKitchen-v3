@@ -28,13 +28,15 @@ const SIDE = {
 const STARS = '5 each, at every player count';
 const RK = +(process.env.THRESH || 8), KCAP = +(process.env.KCAP || 6), CROWNS = +(process.env.CROWNS || 3);
 
-// ---------- market deck (81 + 4 Hot Ratato) ----------
+// ---------- market deck (counts come from DECKADJ in server.js, so print always matches the live deck) ----------
 const M = [];
-const add = (n, c) => { for (let i = 0; i < n; i++) M.push({ ...c }); };
+const LIVE = Object.fromEntries((process.env.DECKADJ || '').split(',').filter(Boolean).map(x => { const [k, v] = x.split(':'); return [k, +v]; }));
+const LKEY = { quente: 'hotratato' };   // the market card Ratata Quente is 'hotratato' in the engine; the Hot Ratato rat has its own fixed 4
+const add = (n, c, share = 1) => { const k = LKEY[c.key] || c.key; if (LIVE[k] && c.key !== 'hotratato' && !c.opt) n = Math.round(LIVE[k] / share); for (let i = 0; i < n; i++) M.push({ ...c }); };
 for (const n of ['grill', 'cold', 'pantry']) add(2, { key: 'sched1', side: 'rival', title: 'Scheduled Inspection', nests: [n], icon: '🦅',
-  text: '<b>Arm it</b> in front of you. On your <b>next</b> turn, fire it at a rival for free: they lose stars equal to the total heat of their rats of this breed. Not fired that turn → it expires. One armed at a time.' });
+  text: '<b>Arm it</b> in front of you. On your <b>next</b> turn, fire it at a rival for free: they lose stars equal to the total heat of their rats of this breed. Not fired that turn → it expires. One armed at a time.' }, 3);
 for (const pair of [['grill', 'cold'], ['cold', 'pantry'], ['pantry', 'grill']]) add(2, { key: 'sched2', side: 'rival', title: 'Scheduled Inspection', nests: pair, icon: '🦅',
-  text: '<b>Arm it</b> in front of you. On your <b>next</b> turn, fire it at a rival for free and <b>pick one</b> of its two breeds: they lose stars equal to the heat of their rats of that breed. Expires if not fired.' });
+  text: '<b>Arm it</b> in front of you. On your <b>next</b> turn, fire it at a rival for free and <b>pick one</b> of its two breeds: they lose stars equal to the heat of their rats of that breed. Expires if not fired.' }, 3);
 for (const n of ['grill', 'cold', 'pantry']) add(1, { key: 'snap', side: 'snap', title: 'Snap Inspection', nests: [n], icon: '🦅',
   text: 'Fires on <b>you</b> the moment you draw it: if you have any rat of this breed, lose <b>1 star</b>. Then discard it.' });
 add(1, { key: 'snapmole', side: 'snap', title: 'Snap Inspection', sub: 'Mole', icon: '🦫', text: 'Fires on <b>you</b> the moment you draw it: if you have any rats, lose <b>1 star</b> (no rats: you\'re lucky). Then discard it.' });
@@ -47,7 +49,7 @@ add(6, { key: 'quente', side: 'rival', title: 'Ratata Quente', icon: '🌡️', 
 for (const n of ['grill', 'cold', 'pantry', 'grill']) add(1, { key: 'hotratato', side: 'rival', title: 'Hot Ratato', icon: '🥔', nests: [n], stats: [0, 1, null], text: 'Throw this junk rat into a rival\'s kitchen (not into a full kitchen), where it stays as a rat of this breed.' });
 add(3, { key: 'pill', side: 'rival', title: 'Diet Pill', icon: '💊', text: 'Tuck under a rival\'s rat that weighs 2 or more: it drops to <b>weight 1</b> while the pill stays. The pill goes when the rat goes back into the rat deck.' });
 add(3, { key: 'muzzle', side: 'rival', title: 'Muzzle', icon: '🤐', text: 'Tuck under a rival\'s rat: it <b>loses its ability</b> while the Muzzle stays.' });
-add(2, { key: 'eartag', side: 'rival', title: 'Ear Tag', icon: '🏷️', text: 'Clip onto a rival\'s rat. It stays with the rat wherever it goes. On <b>Pest Control</b>, the rat goes back into the rat deck.' });
+add(2, { key: 'eartag', side: 'rival', opt: true, title: 'Ear Tag', icon: '🏷️', text: 'Clip onto a rival\'s rat. It stays with the rat wherever it goes. On <b>Pest Control</b>, the rat goes back into the rat deck.' });
 add(4, { key: 'disease', side: 'rival', title: 'Disease', icon: '🦠', text: 'Tuck under a rival\'s rat: <b>+1 heat</b>.' });
 add(4, { key: 'chilli', side: 'rival', title: 'Hot Chilli', icon: '🌶️', text: 'Place on a rival\'s rat. At the start of <b>their</b> next turn, <b>before their Rat King check</b>, it goes off: the rat goes back into the rat deck.' });
 add(3, { key: 'territorial', side: 'rival', title: 'Territorial', icon: '🚧', text: 'Place on a rival\'s kitchen: it <b>can\'t receive rats</b> until the end of their next turn. They discard it then.' });
@@ -64,7 +66,7 @@ add(5, { key: 'wok', side: 'react', title: 'Wok Block', icon: '🍳', text: 'On 
 // ---------- other poker cards ----------
 const P2 = [];
 let dayN = 0; const day = (key, title, text, icon) => P2.push({ key, side: 'day', title, sub: (++dayN, 'Fires when drawn'), icon, text: text + ' <b>Then this card leaves the game and you draw again.</b>' });
-day('day_pest', 'Pest Control', 'Every rat wearing an <b>Ear Tag</b> goes back into the rat deck; discard the tag.', '🏷️');
+day('day_pest', 'Pest Control', 'Every rat wearing an <b>Ear Tag</b> goes back into the rat deck; discard the tag.', '🏷️'); P2[P2.length - 1].opt = true;
 day('day_piper', 'Pied Piper', 'Everyone secretly picks one of their own rats, then all pass them left at once.', '🪈');
 day('day_food', 'All You Can Eat', 'Everyone takes <b>1 Food</b> from the Food pile.', '🍜');
 day('day_stink', 'Stink Inspection', 'Every player loses <b>1 star</b> for each Stink Bomb on their rats. The bombs stay.', '💨'); P2[P2.length - 1].opt = true;
@@ -96,11 +98,14 @@ const MINI = [];
 for (const [key, title, w, h, teeth, text] of RATS) for (const t of teeth)
   MINI.push({ key, rat: true, title, w, h, teeth: t, text: text + (RK_A.forageShort(key) ? `<br>${RK_A.forageShort(key)}` : ''), nest: key === 'sewer' ? null : NESTS[rot++ % 3] });
 for (let i = 0; i < 3; i++) MINI.push({ key: 'trap', rat: true, trap: true, title: 'Rat Trap', text: 'Not a rat. When drawn, put it in your kitchen: it <b>takes a place</b>. On your turn, <b>bait it</b> with one of your rats (both go back into the rat deck), or <b>pay 1 Food</b> and the trap goes back into the rat deck.' });
-// Food: 6 ingredients x 6 (L4.x recipes); recipe cards: every 3-ingredient recipe (20), 6 dealt face up each game (L4.5)
-const ING = [['Cheese', '🧀'], ['Bread', '🍞'], ['Chilli', '🌶️'], ['Garlic', '🧄'], ['Noodles', '🍜'], ['Fish', '🐟']];
-for (const [name, icon] of ING) for (let i = 0; i < 6; i++) MINI.push({ key: 'food', side: 'food', title: name, icon, food: true });
-for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) for (let c = b + 1; c < 6; c++)
-  MINI.push({ key: 'recipe', side: 'recipe', title: 'Recipe', icon: ING[a][1] + ING[b][1] + ING[c][1], recipe: [ING[a][0], ING[b][0], ING[c][0]] });
+// Food (L4.6): 5 categories x 7, each a named food; recipe cards: every 3 Food from 3 different categories (10) or a pair + one other (20)
+const CATS = [['Carb', '🍞', ['Bread', 'Noodles', 'Rice'], ['🍞', '🍜', '🍚'], '#b85c1b'], ['Protein', '🐟', ['Fish', 'Egg', 'Prawn'], ['🐟', '🥚', '🍤'], '#2b62a0'], ['Veg', '🥕', ['Carrot', 'Pepper', 'Mushroom'], ['🥕', '🫑', '🍄'], '#4f8a2e'], ['Dairy', '🧀', ['Cheese', 'Butter', 'Milk'], ['🧀', '🧈', '🥛'], '#7d6f9c'], ['Spice', '🌶️', ['Chilli', 'Garlic', 'Ginger'], ['🌶️', '🧄', '🫚'], '#b8322a']];
+const DEAL = +(process.env.RECIPEN || 4);
+for (const [cat, , names, pics, tint] of CATS) for (let k = 0; k < 7; k++) MINI.push({ key: 'food', side: 'food', title: cat, food: true, cat: names[k % 3], emoji: pics[k % 3], tint });
+const recipeCard = t => MINI.push({ key: 'recipe', side: 'recipe', title: 'Recipe', icon: t.map(i => CATS[i][1]).join(''), recipe: t.map(i => CATS[i][0]) });
+for (let a = 0; a < 5; a++) for (let b = a + 1; b < 5; b++) for (let c = b + 1; c < 5; c++) recipeCard([a, b, c]);
+for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) if (a !== b) recipeCard([a, a, b]);
+const NREC = MINI.filter(c => c.recipe).length, NFOOD = MINI.filter(c => c.food).length;
 
 // ---------- rendering ----------
 const artFor = key => { for (const ext of ['png', 'jpg', 'jpeg', 'webp']) { const f = path.join(ART, `${key}.${ext}`); if (fs.existsSync(f)) return 'file://' + f; } return null; };
@@ -108,6 +113,7 @@ const nestBadge = n => `<span class="nest"><i class="bsym">${NEST[n][0]}</i>${NE
 let WEB = false;
 const artFile = c => c.key === 'sewer' ? 'sewer' : c.breed ? `${c.key}_${c.breed}` : c.key;
 const artBox = (c, h) => {
+  if (c.emoji) return `<div class="art ph foodpic" style="height:${h}mm;border-color:${c.tint};background:${c.tint}1f"><span class="emo">${c.emoji}</span></div>`;   // Food: one picture per food, one colour per category
   if (WEB) { const v = art(c.key, { breed: c.breed }); return `<div class="art vec" data-art="${artFile(c)}" style="height:${h}mm">${v || ''}</div>`; }
   const a = artFor(c.key + (c.breed ? '_' + c.breed : '')) || artFor(c.key), v = a ? null : art(c.key, { breed: c.breed });
   if (v) return `<div class="art vec" style="height:${h}mm">${v}</div>`;
@@ -138,9 +144,9 @@ function mini(c) {
       ${artBox({ key: c.key, icon: '🐀', breed: c.nest }, 16 + XA)}<div class="mnest"><i class="bsym">${b[0]}</i>${b[1]}</div>
       <div class="stats m">${stat('Weight', c.w)}${stat('Heat', c.h)}${stat('Teeth', c.teeth)}</div><div class="mtext">${c.text}</div></div>`;
   }
-  const [label, col] = SIDE[c.side];
-  const body = c.body ? c.body : c.recipe ? `<b>${c.recipe.join(' + ')}</b><br>Cook these ${c.recipe.length} Food (free, once a turn) for a <b>Golden Spoon</b>. ${c.rnote || '6 recipes are dealt face up for the game.'}`
-    : c.food ? 'Cook 3 that make a <b>recipe</b> for a Golden Spoon, or spend 1 on a <b>Feed</b> ability (Breeder: 2), the Giant\'s arrival or sending a <b>Rat Trap</b> away. With 3 Dumbo rats, 1 Food heals 1 star.'
+  const [label, col0] = SIDE[c.side], col = c.tint || col0;
+  const body = c.body ? c.body : c.recipe ? `<b>${c.recipe.join(' + ')}</b><br>Cook these ${c.recipe.length} Food (free, once a turn) for a <b>Golden Spoon</b>. ${c.rnote || `Any Food of each category. ${DEAL} recipes are dealt for the game.`}`
+    : c.food ? `Cook Food that makes a <b>recipe</b> for a Golden Spoon, or spend 1 on a <b>Feed</b> ability (Breeder: 2), the Giant's arrival or sending a <b>Rat Trap</b> away. With 3 Dumbo rats, 1 Food heals 1 star.`
     : 'The first time you hold <b>3 rats of one breed</b>, hand this in and take 1 Food. Once per game.';
   const fb = c.food && c.nest ? `<div class="mnest"><i class="bsym">${NEST[c.nest][0]}</i>${NEST[c.nest][1]}</div>` : '';
   return `<div class="card mini" style="--c:${col}"><div class="mband"><span>${c.title}</span><span>${c.food && c.nest ? `<i class="bsym">${NEST[c.nest][0]}</i>` : (c.cat || label)}</span></div>${artBox(c, (fb ? 20 : 24) + XA)}${fb}<div class="mtext big">${body}</div></div>`;
@@ -182,7 +188,7 @@ i.v{position:absolute;width:0;height:5mm;border-left:.2mm solid #000}i.h{positio
 .rules{padding:12mm 13mm}.rcols{columns:2;column-gap:7mm;font-size:8.1pt;line-height:1.3}.rcols h1{column-span:all;font:600 16pt Poppins,sans-serif;margin:0 0 2mm}.rcols h2{font:600 10.2pt Poppins,sans-serif;margin:2.4mm 0 .8mm;color:#b8322a;break-after:avoid}.rcols p,.rcols li{margin:0 0 1.2mm}.rcols ol,.rcols ul{margin:0 0 1.5mm;padding-left:4.5mm}.rcols ul ul{margin-top:.8mm}.tag{text-align:center;margin-top:3mm!important}
 .rot{position:relative;width:${CH}mm;height:${CW}mm;overflow:hidden}.rot>.card{position:absolute;width:${CW}mm;height:${CH}mm;left:${(CH - CW) / 2}mm;top:${(CW - CH) / 2}mm;transform:rotate(-90deg)}
 .grid.mini .poker{padding:0 2.2mm 1.4mm}.grid.mini .band{margin:0 -2.2mm;font-size:5.6pt;padding:.8mm 2.2mm;letter-spacing:.05em}
-.grid.mini .title{font-size:9pt;margin-top:.8mm}.grid.mini .sub{font-size:5.6pt}.grid.mini .art{margin:1mm 0 .8mm}.grid.mini .emo{font-size:14pt}
+.grid.mini .title{font-size:9pt;margin-top:.8mm}.grid.mini .sub{font-size:5.6pt}.grid.mini .art{margin:1mm 0 .8mm}.grid.mini .emo{font-size:14pt}.grid.mini .foodpic .emo,.foodpic .emo{font-size:34pt}
 .grid.mini .text{font-size:7.8pt;line-height:1.16}.grid.mini .nests{margin-bottom:.7mm;gap:.6mm}.grid.mini .nest{font-size:6.6pt;padding:.2mm 1.2mm .2mm .6mm}.grid.mini .nest .bsym{width:4mm;height:4mm}.grid.mini .or{font-size:5pt}
 .grid.mini .stats{margin-bottom:.7mm}.grid.mini .sv{font-size:10pt}.grid.mini .foot{display:none}
 .grid.mini .ref{font-size:5.9pt;line-height:1.16;padding-left:3mm;margin:.6mm 0}.grid.mini .ref li{margin-bottom:.2mm}.grid.mini .small{font-size:5.5pt;line-height:1.15}
@@ -193,24 +199,26 @@ const RULES = `<section class="page rules"><div class="rcols">
 <h1>Rat's Kitchen · Long mode rules</h1>
 <p>A 30-minute game for 4–6 players. You run a stall in the night market, build up your rats, and bring the Health Inspector down on everyone else.</p>
 <h2>Winning</h2>
-<p><b>Rat King:</b> start your own turn with <b>${RK} or more rat weight</b> in your kitchen. Reaching ${RK} isn't enough on its own: you must still hold it when your next turn begins, after any Hot Chilli on your rats has gone off, so everyone gets one round to knock you down.<br>
-<b>Last stall standing:</b> every other stall has been shut down.</p>
+<p>The first player to <b>${CROWNS} Golden Spoons</b> wins. There are two ways to earn one:</p>
+<p><b>Rat King:</b> start your own turn with <b>${RK} or more rat weight</b> in your kitchen. Reaching ${RK} isn't enough on its own: you must still hold it when your next turn begins, after any Hot Chilli on your rats has gone off, so everyone gets one round to knock you down. You can earn this on every turn you start on ${RK} or more.<br>
+<b>Cook:</b> on your turn, spend the Food that one of the recipes on the table asks for.</p>
+<p><b>Last stall standing</b> also wins: every other stall has been shut down.</p>
 <h2>Components</h2>
-<p>Market deck: ${M.filter(c => !c.opt).length - 4} cards + 4 Hot Ratato (+ ${M.filter(c => c.opt).length} optional) · Rat deck: 42 cards (39 rats, incl. 6 Fat, 1 Giant, 2 Lookout, 1 Pouch; and 3 Rat Traps) · Market Day: 2 cards, shuffled into the market deck (+ 2 optional) · Food pile: 36 Food cards (6 of each of 6 ingredients) · 20 recipe cards · 6 reference cards. <b>Also needed:</b> 40 star tokens (coins or beads; 5 each for up to 8 players) and a first-player marker. Everything here covers the biggest game, 8 players.</p>
+<p>Market deck: ${M.filter(c => !c.opt).length - 4} cards + 4 Hot Ratato (+ ${M.filter(c => c.opt).length} optional) · Rat deck: 42 cards (39 rats, incl. 6 Fat, 1 Giant, 2 Lookout, 1 Pouch; and 3 Rat Traps) · Market Day: 2 cards, shuffled into the market deck (+ ${P2.filter(c => c.side === 'day' && c.opt).length} optional) · Food pile: ${NFOOD} Food cards (7 of each of 5 categories) · ${NREC} recipe cards · 6 reference cards. <b>Also needed:</b> 40 star tokens (coins or beads; 5 each for up to 8 players), Golden Spoon tokens (any small objects) and a first-player marker. Everything here covers the biggest game, 8 players.</p>
 <h2>Setup</h2>
 <ol><li>Shuffle the <b>market deck</b> and the <b>rat deck</b> separately, side by side.</li>
 <li>Each player takes stars: <b>${STARS}</b>.</li>
 <li>Each player takes a reference card. Nobody starts with Food.</li>
 <li>Deal each player <b>7 market cards</b>. Any Snap Inspection or Hot Ratato dealt is set aside and shuffled back in afterwards.</li>
 <li>After dealing, shuffle the 2 <b>Market Day</b> cards into the market deck. Put the Food pile in the middle and turn <b>2 Food</b> face up beside it.</li>
-<li>Shuffle the 20 recipe cards and deal <b>6 face up</b>: these are the recipes for the whole game. Put the rest back in the box.</li>
+<li>Shuffle the ${NREC} recipe cards and deal <b>${DEAL} face up</b>: these are the recipes for the whole game, and anyone can cook them. Put the rest back in the box.</li>
 <li>Give the starting player the first-player marker. Play passes left.</li></ol>
 <h2>The table</h2>
 <ul><li><b>Your kitchen</b> (your rats and anything on them) is public. <b>Your hand</b> is secret. There is <b>no hand limit</b>.</li>
 <li><b>Breeds:</b> every rat is a <b>Rex</b> <i class="bsym">${BSVG.grill}</i> (curl), <b>Hairless</b> <i class="bsym">${BSVG.cold}</i> (bald) or <b>Dumbo</b> <i class="bsym">${BSVG.pantry}</i> (big ear). The Sewer Rat's breed is undiscovered <i class="bsym">${BSVG.none}</i>. Inspections check one breed.</li>
 <li><b>Rat deck:</b> face-down. Any rat leaving play is shuffled back into it, and anything on it is discarded.</li>
 <li><b>Closed stalls:</b> a shut-down stall's hand stays on the table as a face-down pile.</li>
-<li><b>Food</b> is a card in your hand; each is one of 6 ingredients (Cheese, Bread, Chilli, Garlic, Noodles, Fish). Spent Food goes back to the Food pile. Cook a recipe's 3 Food for a Golden Spoon, or spend Food to feed rats and clear traps; it heals only with a Dumbo triple. It comes from rats' <b>Food</b> conditions, the All You Can Eat Market Day and going to market. If the Food pile is empty, there is no Food to take until some is spent.</li>
+<li><b>Food</b> is a card in your hand; each belongs to one of 5 categories: <b>Carb, Protein, Veg, Dairy, Spice</b>. A recipe asks for categories, and any Food of that category fits (Bread, Noodles and Rice are all Carb). A recipe that lists a category twice needs two Food of it. Spent Food goes back to the Food pile. Cook a recipe's 3 Food for a Golden Spoon, or spend Food to feed rats and clear traps; it heals only with a Dumbo triple. It comes from rats' <b>Food</b> conditions, the All You Can Eat Market Day and going to market. If the Food pile is empty, there is no Food to take until some is spent.</li>
 </ul>
 <h2>Your turn</h2>
 <ol><li><b>Resolve</b> cards on your rats: a Hot Chilli on your rat goes off (the rat goes back into the rat deck).</li>
@@ -227,9 +235,9 @@ const RULES = `<section class="page rules"><div class="rcols">
 <p><b>Triples:</b> while you hold 3 or more rats of one breed: <b>Rex</b> — your Rex rats can't be stolen or nerfed (Poach, Muzzle, Disease, Ear Tag, Hot Chilli); <b>Hairless</b> — when you go to market, look at the top 3 market cards, keep 2 and put 1 on the bottom (and take your Food as usual); <b>Dumbo</b> — 1 Food heals 1 star (as part of playing cards, never above 5).</p>
 <p><b>Winning stars back:</b> <b>Last Resort</b>: eat one of your rats (it goes back into the rat deck) and regain stars equal to its weight. With a <b>Dumbo triple</b>, 1 Food also heals 1 star. Never above your <b>starting stars</b>.</p>
 <p><b>Reactions</b> are played free on someone else's turn: <b>Grease the Palm</b> cancels an inspection aimed at you; <b>Wok Block</b> cancels any other attack aimed at you.</p>
-<p><b>Kitchen size:</b> your kitchen has <b>${KCAP} places</b>; 3 rats of the same breed take only 2. A <b>full</b> kitchen can't take in a rat: you can't take one from the rat deck, and nobody can deliver or dump one into it (Special Delivery, Ratata Quente, Hot Ratato, Poach, Breeder). Pied Piper still passes rats, one in, one out; if a kitchen ends up over 6, its owner sends rats of their choice back into the rat deck.</p>
+<p><b>Kitchen size:</b> your kitchen has <b>${KCAP} places</b>; 3 rats of the same breed take only 2. A <b>full</b> kitchen can't take in a rat: you can't take one from the rat deck, and nobody can deliver or dump one into it (Special Delivery, Ratata Quente, Hot Ratato, Poach, Breeder). Pied Piper still passes rats, one in, one out; if a kitchen ends up over ${KCAP}, its owner sends rats of their choice back into the rat deck.</p>
 <p><b>Market Days</b> are cards in the market deck. Whoever draws one reads it out: it happens to everyone at once, then the card leaves the game and that player draws again. Each one happens at most once a game.</p>
-<p><b>Optional cards</b> (marked "optional" on the band) are for test games: Health Inspection ×3, Stink Bomb ×3, and the Market Days Stink Inspection and Inspector's Day Off (Day Off lasts until the end of the round). To use them, shuffle them into the market deck. Market Days as a whole may be removed in a later version (going to market would then give 2 Food).</p>
+<p><b>Optional cards</b> (marked "optional" on the band) are for test games: Health Inspection ×3, Stink Bomb ×3, Ear Tag ×2, and the Market Days Stink Inspection, Inspector's Day Off (it lasts until the end of the round) and Pest Control (it goes with Ear Tag). To use them, shuffle them into the market deck. Market Days as a whole may be removed in a later version (going to market would then give 2 Food).</p>
 <p><b>Cards on rats</b> (Muzzle, Disease, Ear Tag, Cat, Hot Chilli) stay with the rat wherever it goes: poached, dumped, passed. When the rat goes back into the rat deck, they're discarded. Ear-Tagged rats go back to the rat deck on <b>Pest Control</b>. Spice Rats can't take them; Feral Rats can't be tagged. <b>Deep Clean</b> clears every one of them from your kitchen.</p>
 <h2>Rats</h2>
 <p>Every rat has a <b>breed</b>, a <b>weight</b> (counts towards Rat King), a <b>heat</b> (damage when its breed is inspected) and <b>Teeth</b> (for Scrap Fights; every rat has a different number, so fights never tie). Some have an ability.<br>
@@ -258,12 +266,12 @@ const UNDER = `<section class="page rules"><div class="rcols">
 <h1>* Under test</h1>
 <p>Everything marked * may still be changed, removed or added after playtests. Play the rules above as written; try these as variants and note what you think.</p>
 <ul>
-<li>* <b>Market Days</b> may be removed entirely. Going to market would then give 2 Food, and Ear Tag would need a new trigger (for example: the tagged rat goes back when its kitchen is next inspected) or be cut.</li>
-<li>* <b>Optional cards</b> (marked "optional" on the band): Health Inspection ×3, Stink Bomb ×3, Stink Inspection and Inspector's Day Off (Market Days). Shuffle them into the market deck.</li>
+<li>* <b>Market Days</b> may be removed entirely. Going to market would then give 2 Food.</li>
+<li>* <b>Optional cards</b> (marked "optional" on the band): Health Inspection ×3, Stink Bomb ×3, Ear Tag ×2, and three Market Days (Stink Inspection, Inspector's Day Off, Pest Control). Shuffle them into the market deck.</li>
 <li>* <b>3 rats of one breed take 2 kitchen places.</b> Being tested; may go.</li>
 <li>* <b>Rat discard pile:</b> rats leaving play go face-up onto a discard pile instead of being shuffled into the rat deck; shuffle the pile into a new rat deck only when the deck runs out.</li>
 <li>* <b>Crown token:</b> take it when you end your turn on ${RK}+ rat weight; you're crowned at your next turn's Rat King check only if you have it and still have ${RK}+.</li>
-<li>* <b>Stars and Rat King:</b> 6 / 6 / 5 / 4 stars (3 / 4 / 5 / 6+ players) and Rat King at ${RK}.</li>
+<li>* <b>Number of inspections:</b> take 3 of the 6 two-breed Scheduled Inspections out of the deck (leave one of each breed pair) and deal 5 recipes.</li>
 <li>* <b>Scrap Fight:</b> whether the losing player also loses a star.</li>
 <li>* <b>Food conditions:</b> which rats carry one, and the conditions themselves.</li>
 <li>* <b>Rat Trap with Food:</b> instead of paying 1 Food to clear it, put the Food on the trap to catch the next rat of that breed a rival takes (sidelined).</li>
@@ -276,7 +284,7 @@ const UNDER = `<section class="page rules"><div class="rcols">
 const KP = [], KM = [];
 const kadd = (arr, n, c) => { for (let i = 0; i < n; i++) arr.push({ ...c }); };
 kadd(KP, 2, { key: 'offmenu', side: 'menu', title: 'Off the Menu', icon: '🚫', mode: 'any mode', text: 'Turn one recipe <b>sideways</b>: nobody can cook it until the start of your next turn. Then turn it back.' });
-kadd(KP, 2, { key: 'askvendor', side: 'rival', title: 'Ask a Rival Vendor', icon: '🗣️', mode: 'any mode', text: 'Name an ingredient and a rival. If they hold that Food, they <b>give you one</b>. If not, they <b>show you their Food</b>.' });
+kadd(KP, 2, { key: 'askvendor', side: 'rival', title: 'Ask a Rival Vendor', icon: '🗣️', mode: 'any mode', text: 'Name a Food category and a rival. If they hold that Food, they <b>give you one</b>. If not, they <b>show you their Food</b>.' });
 kadd(KP, 2, { key: 'swapshop', side: 'either', title: 'Swap Shop', icon: '🔄', mode: 'any mode', text: 'Give a rival 1 of your Food; they give you <b>1 Food of their choice</b> (Food on the table: you pick it from their pantry). No Food: they show you.' });
 kadd(KP, 2, { key: 'sniff', side: 'you', title: 'Sniff Test', icon: '👃', mode: 'any mode', text: 'Look at the top <b>3 Food</b> of the Food pile. Take 1; put the other 2 back on top in any order.' });
 kadd(KP, 3, { key: 'borrow', side: 'rival', title: 'Borrow a Cup', icon: '🥣', mode: 'Food on the table', text: 'Take <b>1 Food</b> you name from a rival\'s pantry. Food already in a dish is safe.' });
@@ -285,39 +293,36 @@ kadd(KP, 2, { key: 'spoiled', side: 'rival', title: 'Spoiled!', icon: '🤢', op
 KP.push({ key: 'day_special', side: 'day', title: 'Daily Special', sub: 'Fires when drawn', icon: '📋', text: 'Turn the top recipe card of the box face up as an <b>extra recipe</b> until the next Market Day. <b>Then this card leaves the game and you draw again.</b>' });
 const STYLES = [
   ['Noodle Bar', '🍜', ['Noodles', 'Chilli', 'Garlic'], 'Noodles + any Protein + any Spice'],
-  ['Soup Kitchen', '🥣', ['Noodles', 'Fish', 'Chilli'], 'Mushroom + any Carb + any Spice'],
+  ['Soup Kitchen', '🥣', ['Noodles', 'Fish', 'Chilli'], 'Carrot + any Carb + any Spice'],
   ['Bakery', '🥖', ['Bread', 'Cheese', 'Garlic'], 'Bread + any Dairy + any Veg'],
   ['Fish Shack', '🐟', ['Bread', 'Fish', 'Chilli'], 'Fish + any Carb + any Veg'],
   ['Rice Pot', '🍚', ['Fish', 'Garlic', 'Noodles'], 'Rice + any Protein + any Veg'],
   ['Spice House', '🌶️', ['Chilli', 'Cheese', 'Bread'], 'Ginger + any Carb + any Protein'],
 ];
 for (const [name, icon, sig, csig] of STYLES) KP.push({ key: 'style', side: 'style', title: name, icon, mode: 'Restaurant styles',
-  text: `Your <b>signature dish</b>: <b>${sig.join(' + ')}</b>. Only you can cook it, for a Golden Spoon, as well as the shared recipes.<br><i>Food categories: ${csig}.</i>` });
+  text: `Your <b>signature dish</b>: <b>${csig}</b>. Only you can cook it, for a Golden Spoon, as well as the shared recipes.<br><i>With plain-ingredient Food: ${sig.join(' + ')}.</i>` });
 // mini cards
-KM.push({ key: 'mysterymeat', side: 'food', title: 'Mystery Meat', icon: '❓', food: true, body: '<b>Counts as any one ingredient.</b> Once it is in a dish it stays the ingredient you played it as. 1 in the Food pile.' });
+KM.push({ key: 'mysterymeat', side: 'food', title: 'Mystery Meat', icon: '❓', food: true, body: '<b>Counts as any one Food category</b> (or ingredient). Once it is in a dish it stays what you played it as. 1 in the Food pile.' });
 KM.push({ key: 'larder', rat: true, title: 'Larder Raid Rat', w: 1, h: 1, teeth: 42, nest: 'grill', text: 'When it comes into a kitchen, that kitchen\'s owner takes <b>1 Food from any pantry</b>. (Food on the table)' });
 const ING6 = ['Cheese', 'Bread', 'Chilli', 'Garlic', 'Noodles', 'Fish'];
 for (let skip = 0; skip < 6; skip++) KM.push({ key: 'recipe5', side: 'recipe', title: 'Recipe of 5', icon: '📜', recipe: ING6.filter((_, i) => i !== skip), rnote: 'Food on the table: deal 3 of these 6.' });
-// Food categories (21 Dec): every Food has a name and one of 5 categories; recipes ask for 3 different categories (10 possible)
-const CATS = [['Carb', '🍞', ['Bread', 'Noodles', 'Rice']], ['Protein', '🐟', ['Fish', 'Egg', 'Tofu']], ['Veg', '🧅', ['Onion', 'Pepper', 'Mushroom']], ['Dairy', '🧀', ['Cheese', 'Butter', 'Yoghurt']], ['Spice', '🌶️', ['Chilli', 'Garlic', 'Ginger']]];
-for (const [cat, icon, names] of CATS) for (let k = 0; k < 7; k++) KM.push({ key: 'food', side: 'food', title: names[k % 3], icon, food: true, cat, body: `<b>${cat}</b>. A recipe asking for ${cat} takes any ${cat} Food. Spend it like any Food.` });
-for (let a = 0; a < 5; a++) for (let b = a + 1; b < 5; b++) for (let c = b + 1; c < 5; c++)
-  KM.push({ key: 'recipe', side: 'recipe', title: 'Category recipe', icon: CATS[a][1] + CATS[b][1] + CATS[c][1], recipe: [CATS[a][0], CATS[b][0], CATS[c][0]], rnote: 'Any Food of each category. Deal 3 (standard) or 6 (draw then play).' });
+// Plain-ingredient Food (the Food up to L4.5): 6 ingredients x 6, needed for the recipes of 5
+[['Cheese', '🧀'], ['Bread', '🍞'], ['Chilli', '🌶️'], ['Garlic', '🧄'], ['Noodles', '🍜'], ['Fish', '🐟']].forEach(([n, icon]) => { for (let i = 0; i < 6; i++) KM.push({ key: 'food', side: 'food', title: n, food: true, cat: 'plain Food', emoji: icon, tint: '#666', body: `<b>${n}</b> only, no category. For <b>Food on the table</b>: use these 36 with the Recipes of 5.` }); });
 const MODES = `<section class="page rules"><div class="rcols">
 <h1>Test kit: modes and methods</h1>
 <p>Everything here is a variant to try against the standard rules. Play one change at a time where you can, so you know what made the difference. Fill in a scorecard after every game.</p>
-<h2>1. Standard (L4.5)</h2><p>The rules in the main booklet: draw 1, then one choice (play cards, take a rat, or go to market); 6 recipes of 3 face up; first to 3 Golden Spoons; Rat King ${RK}; ${KCAP} places; 5 stars.</p>
-<h2>2. Draw then play</h2><p>Your turn: <b>draw first</b> — 1 market card and 1 Food, <b>or</b> the top rat — then play any cards. No free draw. First to <b>4</b> spoons; Rat King <b>6</b>; 5 places; <b>9 recipes</b>; <b>6 stars</b> each; take <b>2 two-breed Scheduled Inspections</b> out of the deck.</p>
-<h2>3. Food on the table</h2><p>Food lies <b>face up</b> in front of you (your pantry). Once a turn, put 1 Food into a dish: start a new row or add to one you started. Food in a dish can't move or be spent. A row that matches a recipe is cooked at once. Deal <b>3 Recipes of 5</b> and turn <b>3 Food</b> face up beside the pile. Cards for this mode: Borrow a Cup, Rat Droppings, Spoiled!, Larder Raid Rat. Existing cards also reach Food: a <b>Cat</b> can guard a dish; <b>Kleptomaniac</b> can take 1 Food from a pantry instead; <b>Board Up</b> covers your pantry and dishes; <b>Deep Clean</b> removes Rat Droppings.</p>
+<h2>1. Standard (L4.6)</h2><p>The rules in the main booklet: draw 1, then one choice (play cards, take a rat, or go to market); ${DEAL} recipes of 3 Food categories face up; first to 3 Golden Spoons; Rat King ${RK}; ${KCAP} places; 5 stars.</p>
+<h2>2. Draw then play</h2><p>Your turn: <b>draw first</b> — 1 market card and 1 Food, <b>or</b> the top rat — then play any cards. No free draw. First to <b>4</b> spoons; Rat King <b>6</b>; 5 places; <b>8 recipes</b>; <b>6 stars</b> each; take <b>2 two-breed Scheduled Inspections</b> out of the deck.</p>
+<h2>3. Food on the table</h2><p>Food lies <b>face up</b> in front of you (your pantry). Once a turn, put 1 Food into a dish: start a new row or add to one you started. Food in a dish can't move or be spent. A row that matches a recipe is cooked at once. Swap the Food pile for the 36 plain-ingredient Food in this kit. Deal <b>3 Recipes of 5</b> and turn <b>3 Food</b> face up beside the pile. Cards for this mode: Borrow a Cup, Rat Droppings, Spoiled!, Larder Raid Rat. Existing cards also reach Food: a <b>Cat</b> can guard a dish; <b>Kleptomaniac</b> can take 1 Food from a pantry instead; <b>Board Up</b> covers your pantry and dishes; <b>Deep Clean</b> removes Rat Droppings.</p>
 <h2>4. Shared menu</h2><p>When you cook, <b>take the recipe card</b>: it is that spoon. Turn up the next recipe from the box. Each recipe can be cooked once. Draw then play: 6 face up and 3 face-up Food.</p>
 <h2>5. No recipes</h2><p>Leave the recipe cards in the box. Spoons come only from the crown (first to 3, or 4 in Draw then play). Food is only for rats.</p>
-<h2>6. Feed rats for weight</h2><p>Free on your turn: tuck <b>1 Food</b> under any of your rats that has none: <b>+1 weight</b>. Kitchen <b>3 places</b>. The Food goes with the rat if it moves, and back to the Food pile when the rat goes back into the rat deck. The Hog Rat keeps its own Feed.</p>
+<h2>6. Feed rats for weight</h2><p>Meant for the Full Pantry mode, but it can be tried here. Free on your turn: tuck <b>1 Food</b> under any of your rats that has none: <b>+1 weight</b>. Kitchen <b>3 places</b>. The Food goes with the rat if it moves, and back to the Food pile when the rat goes back into the rat deck. The Hog Rat keeps its own Feed.</p>
 <h2>7. Rats wake with Food</h2><p>A rat that comes into your kitchen is <b>asleep</b>: no ability, no Food condition. Tuck Food under it to wake it: <b>1 Food</b>, or <b>2</b> for Fat, Alpha, Breeder, Feral, Spice and Pouch Rats. Don't combine with mode 6.</p>
 <h2>8. Restaurant styles</h2><p>At setup each player picks a style card and puts it face up. Only you can cook your signature dish; you can cook the shared recipes too.</p>
-<h2>9. Food categories</h2><p>Use the 35 category Food cards (5 categories: Carb, Protein, Veg, Dairy, Spice; 7 each, with names like Noodles or Fish) plus Mystery Meat, instead of the 36 ingredient Food. Use the 10 category recipes: a recipe asks for 3 different categories, and any Food of that category fits. Deal <b>3</b> (standard) or <b>6</b> (draw then play). Restaurant styles use the category line on their card: one named Food plus two categories.</p>
+<h2>9. Fewer inspections</h2><p>Take <b>3</b> of the 6 two-breed Scheduled Inspections out of the deck, leaving one of each breed pair, and deal <b>5 recipes</b> in the standard game. Works with any mode.</p>
 <h2>10. Haggling</h2><p>Once on your turn, trade Food with one other stall: any deal you both accept. (Trading rats: don't, for now.)</p>
 <h2>11. Cooking draws a rat</h2><p>When you cook, the smell draws the <b>top rat of the rat deck</b> into your kitchen (not into a full kitchen).</p>
-<h2>New cards in this kit</h2><p>Off the Menu ×2, Ask a Rival Vendor ×2, Swap Shop ×2, Sniff Test ×2, Daily Special ×1 (a Market Day), Mystery Meat ×1 (shuffle into the Food pile) work in any mode. Borrow a Cup ×3, Rat Droppings ×3, Spoiled! ×2 (optional) and the Larder Raid Rat need Food on the table. Restaurant style ×6. Food categories: 35 Food and 10 recipes.</p>
+<h2>New cards in this kit</h2><p>Off the Menu ×2, Ask a Rival Vendor ×2, Swap Shop ×2, Sniff Test ×2, Daily Special ×1 (a Market Day), Mystery Meat ×1 (shuffle into the Food pile) work in any mode. Borrow a Cup ×3, Rat Droppings ×3, Spoiled! ×2 (optional) and the Larder Raid Rat need Food on the table. Restaurant style ×6. Plain-ingredient Food ×36 and Recipes of 5 ×6.</p>
 </div></section>`;
 const SCORE = `<section class="page rules"><div class="scwrap">
 <h1>Playtest scorecard</h1>
@@ -326,7 +331,7 @@ const SCORE = `<section class="page rules"><div class="scwrap">
 ${('<tr>' + '<td></td>'.repeat(11) + '</tr>').repeat(14)}</table>
 <h2>How to decide between modes</h2>
 <ol><li>Play each candidate at least <b>3 times</b> with the same group, in a different order each night.</li>
-<li>Change <b>one thing at a time</b>: Standard vs Draw then play; then recipes vs no recipes; then feeding rats.</li>
+<li>Change <b>one thing at a time</b>: Standard vs Draw then play; then the number of inspections; then recipes vs no recipes.</li>
 <li>After each game, everyone writes their ratings before talking it over.</li>
 <li>At the end of the night, everyone ranks the modes they played.</li>
 <li>A mode wins if it rates higher on <b>Fun</b> and <b>Play again</b> and is no worse on waiting time. Ties go to the simpler rules.</li>

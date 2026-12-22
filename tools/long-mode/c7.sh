@@ -1,0 +1,1 @@
+for P in 4 6; do env TURN2=1 CROWNS=4 THRESH=6 KCAP=5 STARSBYP=6,6,6,6 RECIPEN=8 DECKADJ=cat:5,boardup:5,backdoor:5,lastresort:4,grease:3,wok:5,hotratato:6,delivery:8,mole:0,sched1:3,sched2:3 node $(dirname "$0")/decide.js 300 $P; done

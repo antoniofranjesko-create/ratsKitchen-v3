@@ -99,7 +99,7 @@ function startTurn(g) {
   // 2) armed Scheduled ages; must fire this turn or expire
   if (p.armed) {
     p.armed.age++;
-    if (p.armed.age >= 2) { E.logAdd(g, `${p.name}'s Health Inspection expires unused.`); p.armed = null; }
+    if (p.armed.age >= 2) { E.logAdd(g, `${p.name}'s ${process.env.V5 ? 'Scheduled' : 'Health'} Inspection expires unused.`); p.armed = null; }
   }
   // Board Up clears at the start of your next turn (1 turn of protection —
   // self-clearing, so nothing to track between turns at a physical table).
@@ -381,7 +381,8 @@ function payFood(g, p, n) {
 // ── RECIPES (test, 18 Dec) ──────────────────────────────────────────────────
 const ingHave = p => { const h = {}; for (const c of p.hand) { if (c.card === 'food' && c.ing !== undefined) h[c.ing] = (h[c.ing] || 0) + 1; else if (E.isCardFood(c)) { const k = E.catOf(c); h[k] = (h[k] || 0) + 1; } } if (process.env.ROWS) for (const row of (p._rows || [])) for (const i of row) h[i] = (h[i] || 0) + 1; return h; };
 // KIT (test, 21 Dec): Mystery Meat (ing -1) fills any one missing ingredient; Off the Menu closes a recipe; STYLES adds the owner's signature dish ('sig')
-const covers = (r, h) => r.filter(x => !h[x]).length <= (h[-1] || 0);
+const shortBy = (r, h) => { const need = {}; for (const x of r) need[x] = (need[x] || 0) + 1; let m = 0; for (const [x, n] of Object.entries(need)) m += Math.max(0, n - (h[x] || 0)); return m; };   // counts a repeated category (RECPAIRS)
+const covers = (r, h) => shortBy(r, h) <= (h[-1] || 0);
 const menuFor = (g, p) => [...(g._recipes || []).map((r, i) => [i, r]).filter(([i]) => !(g._off && g._off.i === i)), ...(p._sig ? [['sig', p._sig]] : [])];
 const recipeAt = (g, p, i) => i === 'sig' ? p._sig : g._recipes[i];
 // ROWS (test, 19 Dec): Food lies face up in front of you. Once a turn, put 1 Food into a dish: start a new one or add to one you
@@ -414,7 +415,7 @@ function placeFood(g, p, act) {
     if (E.spoonWin(p)) { g.over = true; g.winner = p.id; g._winBy = 'dish'; E.logAdd(g, `${p.name} wins with ${p._badges} Golden Spoons!`); }
   }
 }
-function bestRecipe(g, p) { if (!g._recipes) return null; const h = ingHave(p); let best = null, bn = 99; for (const [, r] of menuFor(g, p)) { const need = r.filter(i => !h[i]).length - (h[-1] || 0); if (need < bn) { bn = need; best = r; } } return best; }
+function bestRecipe(g, p) { if (!g._recipes) return null; const h = ingHave(p); let best = null, bn = 99; for (const [, r] of menuFor(g, p)) { const need = shortBy(r, h) - (h[-1] || 0); if (need < bn) { bn = need; best = r; } } return best; }
 // take 1 Food at market: a face-up one from the row (FOODROW, default 2) or the top of the pile
 function takeIng(g, p, choice) {
   const row = g._frow || []; let pick = -1;
@@ -1014,7 +1015,7 @@ function apply0(g, p, act, targetId, ratId) {
     let cardSub = catalogue ? catalogue.sub : null;
     let cardCls = catalogue ? catalogue.cls : 'drawn';
     if (act.type === 'play_ratato') { cardKey = 'hotrat'; cardName = 'Hot Ratato'; cardCls = 'attack'; cardSub = null; }
-    if (act.type === 'fire') { cardKey = 'fire'; cardName = 'Health Inspection'; cardSub = 'Fires!'; cardCls = 'attack'; }
+    if (act.type === 'fire') { cardKey = 'fire'; cardName = process.env.V5 ? 'Scheduled Inspection' : 'Health Inspection'; cardSub = 'Fires!'; cardCls = 'attack'; }
     // for a fire, the colours come from the armed inspection, not the act
     const shownCols = (act.type === 'fire' && p.armed) ? (p.armed.cols || null) : (act.cols || null);
     g.lastPlayed = {
@@ -1088,7 +1089,7 @@ function apply0(g, p, act, targetId, ratId) {
       const cols = (card && card.cols) ? card.cols.slice() : [];
       p.armed = { cap, cols, age: 0 };
       p._actedAttack = true;
-      E.logAdd(g, `${p.name} arms a ${cap === 2 ? '2' : '1'}-colour Health Inspection (${cols.join('/')}).`); break;
+      E.logAdd(g, `${p.name} arms a ${process.env.V5 ? `${cap === 2 ? 'two' : 'one'}-breed Scheduled` : `${cap === 2 ? '2' : '1'}-colour Health`} Inspection (${cols.join('/')}).`); break;
     }
     case 'fire': {
       // A 2-colour Scheduled card is FLEXIBLE, not stronger: at fire time you
@@ -1667,7 +1668,7 @@ function botTurnV5(g, p) {
           if (has(t) && (!has(t).targets || has(t).targets.includes(lead.id) || t.startsWith('sched'))) { choice = has(t); break; }
     }
     if (!choice && g._recipes && (has('askvendor') || has('sniff') || has('swapshop') || has('offmenu'))) {   // KIT Food cards (test, 21 Dec)
-      const h = ingHave(p), r = bestRecipe(g, p) || [], miss = r.filter(x => !h[x]).length - (h[-1] || 0);
+      const h = ingHave(p), r = bestRecipe(g, p) || [], miss = shortBy(r, h) - (h[-1] || 0);
       const big = (a) => opps.filter(o => a.targets.includes(o.id)).sort((x, y) => y.hand.length - x.hand.length)[0];
       const near = opps.filter(o => (o._badges || 0) >= +(process.env.CROWNS || 3) - 1).length;
       if (has('askvendor') && miss >= 1 && miss <= 2) { const a = has('askvendor'), o = big(a); if (o) { choice = a; choice._tgt = o.id; choice.ing = r.find(x => !h[x]); } }
@@ -1773,7 +1774,7 @@ function botTurnV5(g, p) {
       } else if (drawOpen && u.total === 0) {
         const needFood = foodTotal(p) < 2 && (p.stars < (p.maxStars || E.STARS) - 1 || p.rats.some(r => ['feed_grow', 'breed', 'feed_draw', 'scavenge', 'alpha_feed'].includes(r.prop)));
         const playable = acts.filter(a => a.id && !a.disabled).length;
-        const rNeed = process.env.RECIPES && process.env.RBOT ? (() => { const r = bestRecipe(g, p), h = ingHave(p); return r ? r.filter(i => !h[i]).length : 9; })() : 9;   // RBOT (test): a cook-minded bot goes to market when it is RBOT or fewer Food short of a recipe
+        const rNeed = process.env.RECIPES && process.env.RBOT ? (() => { const r = bestRecipe(g, p), h = ingHave(p); return r ? shortBy(r, h) : 9; })() : 9;   // RBOT (test): a cook-minded bot goes to market when it is RBOT or fewer Food short of a recipe
         if (rNeed <= +process.env.RBOT && process.env.MARKETFOOD && has('v5card') && Math.random() < 0.8) choice = has('v5card');
         else if (has('v5food') && needFood && Math.random() < (PP ? PP.food : 0.5)) choice = has('v5food');
         else if (process.env.MARKETFOOD && has('v5card') && needFood && Math.random() < (PP ? PP.food : 0.5)) choice = has('v5card');
