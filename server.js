@@ -11,8 +11,10 @@
 // L2.9 (7 Dec): the Food update — no starting Food (7 market cards), top up to 1 Food when you start a turn with none,
 // Food no longer heals, Mega Fat must be fed 1 Food on your turn or it goes back into the rat deck, Food has a breed
 // and can bait a Rat Trap, one Giant Rat (weight 4, pay 1 Food when it arrives), Last Resort x7.
+// L4.8 (22 Dec): THE SIMPLE TURN is the standard game: draw 1 card; take 1 Food or 1 rat; then play cards. First to 4 spoons; a crown spoon
+// costs your heaviest rat; the 2 face-up Food can be swapped for 2 new ones; 7 stars, 8 at 5-6 players. The turn before it: branch checkpoint-L4.7-choice-turn.
 const LONG_DEFAULTS = { V5: '1', V5TURN: 'side', IMM: '2', FOODINC: 'NONE', NOFOODCARDS: '1', THRESH: '5', SNAP1: '1', CHILLIFIRST: '1', FIGHTLOSE: '1',
-  FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '0', HEALCOST: '1', STARSBYP: '5,5,5,5', KROUND: '', ANYCARDS: '1', MDDRAWN: '1', OWNONCE: '1', SCAVFREE: '1', CROWNS: '3', RECIPES: '1', RECIPEN: '5', INGN: '5', CATS: '1', RECPAIRS: '1', FOODPILEN: '7', RBOT: '1', KCAP: '5', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:4,grease:3,wok:5,hotratato:6,delivery:8,mole:0,sched1:3,sched2:3', STINKN: '0', MDCUT: 'day_off,stink,pest,roulette', MEGAFAT: '', WDSNAPN: '3', WDMOLEN: '1', MOLERATS: '1', PILL: 'perm', PILLN: '3', PILLW: '1', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
+  FOODCARD: '1', FOODSTART: '0', HANDMK: '7', FOODOPT: '1', PLAYCAP: '2', SHEET: '1', NERFS: '1', FIGHT: '1', FIGHTCH: '1', FIGHTN: '2', CUT: 'exterm,gambit', BLOCKSWAP: '1', CATFAT: '1', TARGETTIMING: '1', NOBOILER: '1', BACKDOOR: '1', NOHANDLIMIT: '1', MD2: '1', DEEPCLEAN: '2', TAGN: '0', HEALCOST: '1', TURN2: '1', T2DRAW: '1', MKNOCARD: '1', CROWNPAY: '1', ROWSWEEP: '1', STARSBYP: '7,7,8,8', KROUND: '', ANYCARDS: '1', MDDRAWN: '1', OWNONCE: '1', SCAVFREE: '1', CROWNS: '4', RECIPES: '1', RECIPEN: '5', INGN: '5', CATS: '1', RECPAIRS: '1', FOODPILEN: '7', RBOT: '1', KCAP: '5', KSET: '1', DECKADJ: 'cat:5,boardup:5,backdoor:5,lastresort:4,grease:3,wok:5,hotratato:6,delivery:8,mole:0,sched1:3,sched2:3', STINKN: '0', MDCUT: 'day_off,stink,pest,roulette', MEGAFAT: '', WDSNAPN: '3', WDMOLEN: '1', MOLERATS: '1', PILL: 'perm', PILLN: '3', PILLW: '1', KFULL: '1', RTRAP: '3', LOOKOUT: '2', POUCH: '1', BREEDCOST: '2',
   MEGAHUNGER: 'choose', FOODTYPES: '1', TRAPFOOD: '', GIANT: '1', NOFOODHEAL: '1',
   FORAGE: '1', FORAGEMAP: 'plain:mix:1:r,lookout:empty:1:r,grub:light:1:r,scav:low:1:r,pouch:pouchfull:1:r,runner:triple:1:r,fat:four:1:r,ratato:always:1', FORAGEANY: '1', TRAPPAY: '1', MARKETFOOD: '1', SEWERWILD: '1',
   MDFOOD: '1', MDDIE: '1', TRIB: 'red:c,blue:a,green:b', TRIBA3: '1' };
@@ -43,7 +45,7 @@ app.use(express.static(path.join(process.cwd(), 'public')));
 // TRIAL TABLES (19 Dec): a host can switch on trial rules for their own table. Rules live in process.env, so the
 // table's rules are swapped in around every engine call for that table (Node runs one handler at a time).
 const TRIALS = {
-  turn: { TURN2: '1', T2DRAW: '1', MKNOCARD: '1', CROWNPAY: '1', ROWSWEEP: '1', CROWNS: '4', THRESH: '5', KCAP: '5', RECIPEN: '5', STARSBYP: '7,7,8,8' },   // THE SIMPLE TURN (22 Dec, tuned after 8 games): draw 1 card; take 1 Food or 1 rat; then play cards. 4 spoons; a crown spoon costs your heaviest rat; the face-up Food can be swapped for 2 new ones; 7 stars, 8 at 5-6 players
+  queue: { QUEUE: '4', QALL: '1', ROWSWEEP: '' },   // THE FOOD QUEUE (22 Dec): 4 Food in a line; take the first, or leave 1 card from your hand on each Food you skip; whoever takes a Food gets the cards on it. All Food comes from the queue. Replaces the Food swap
   rows: { ROWS: '1', RECSIZE: '5', FOODROW: '3', RECIPEN: '3', INGN: '6', CATS: '', RECPAIRS: '', FOODPILEN: '6' },   // keeps the 6 named ingredients (5 categories allow only one recipe of 5)   // Food face up on the table, built into dishes 1 a turn; 3 recipes of 5, 3 face-up Food (19 Dec: 45-51%)
 };
 let RULES_ON = false;
@@ -84,11 +86,12 @@ function project(g, viewerId, room) {
   const seat = id => room && room.players.find(x => x.id === id);
   return {
     over: g.over, winner: g.winner, active: g.players[g.active] && g.players[g.active].id,
-    turn: g.turn, threshold: E.THRESHOLD, trial: (room && room.trial) || {}, rows: !!process.env.ROWS, kcap: +(process.env.KCAP || 6), maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, mdDrawn: !!process.env.MDDRAWN, ownOnce: !!process.env.OWNONCE, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, rules: { noHeal: !!process.env.NOFOODHEAL, megaHunger: process.env.MEGAHUNGER === 'choose', trapFood: !!process.env.TRAPFOOD, trapPay: !!process.env.TRAPPAY, giant: !!process.env.GIANT, foodFloor: +(process.env.FOODFLOOR || 0), forage: !!process.env.FORAGE, market: !!process.env.MARKETFOOD, noCard: !!process.env.MKNOCARD, sweep: !!process.env.ROWSWEEP, crownPay: !!process.env.CROWNPAY, die: !!process.env.MDDIE, trib: Object.fromEntries((process.env.TRIB || '').split(',').filter(Boolean).map(x => x.split(':'))), triba3: !!process.env.TRIBA3, kind3: !!process.env.KIND3, mdFoodN: +(process.env.MDFOODN || 1) }, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
+    turn: g.turn, threshold: E.THRESHOLD, trial: (room && room.trial) || {}, rows: !!process.env.ROWS, kcap: +(process.env.KCAP || 6), maxStars: E.STARS, longMode: !!process.env.V5, kround: !!process.env.KROUND, mdDrawn: !!process.env.MDDRAWN, ownOnce: !!process.env.OWNONCE, kcap: +(process.env.KCAP || 0), kset: !!process.env.KSET, healOff: +(process.env.HEALCOST || 3) > 50, v5turn: process.env.V5TURN || '', foodCards: !!process.env.FOODCARD, rules: { noHeal: !!process.env.NOFOODHEAL, megaHunger: process.env.MEGAHUNGER === 'choose', trapFood: !!process.env.TRAPFOOD, trapPay: !!process.env.TRAPPAY, giant: !!process.env.GIANT, foodFloor: +(process.env.FOODFLOOR || 0), forage: !!process.env.FORAGE, market: !!process.env.MARKETFOOD, noCard: !!process.env.MKNOCARD, sweep: !!process.env.ROWSWEEP, crownPay: !!process.env.CROWNPAY, simple: !!process.env.TURN2, die: !!process.env.MDDIE, trib: Object.fromEntries((process.env.TRIB || '').split(',').filter(Boolean).map(x => x.split(':'))), triba3: !!process.env.TRIBA3, kind3: !!process.env.KIND3, mdFoodN: +(process.env.MDFOODN || 1) }, playCap: g.playCap || 2, closedCards: (g.closed || []).length, anyElim: g._firstElimTurn != null, log: g.log.slice(-40),
     lastPlayed: g.lastPlayed || null,
     spoonsToWin: +(process.env.CROWNS || 0) || null,
     recipes: g._recipes ? g._recipes.map(r => r.map(i => E.INGREDIENTS[i])) : null,
-    foodRow: g._frow ? g._frow.map(f => E.INGREDIENTS[f.ing]) : null,
+    foodRow: g._frow ? g._frow.map(f => E.INGREDIENTS[f.ing]) : null, foodQueue: +(process.env.QUEUE || 0),
+    foodOn: g._frow ? g._frow.map(f => (f.on || []).map(c => c.card === 'food' ? E.INGREDIENTS[c.ing] : c.rat || c.ratcard ? 'Hot Ratato' : (E.CARDS[c.card] || {}).name || c.card)) : null,
     events: EV.forViewer((g._ev || []).slice(-40), viewerId),
     speed: (room && room.speed) || 0.5,
     roulette: room && room.rr ? { waiting: [...room.rr.need], until: room.rr.until } : null,
@@ -443,7 +446,7 @@ io.on('connection', (socket) => {
     socket.emit('gambitPeek', { cardId: id, options: top });
   });
 
-  socket.on('act', ({ type, id, target, ratId, theirRatId, cols, named, pickId, keepId, deck, col, food, recipe, row }) => {
+  socket.on('act', ({ type, id, target, ratId, theirRatId, cols, named, pickId, keepId, deck, col, food, recipe, row, pay }) => {
     const room = rooms[myRoom]; if (!room || !room.game || room.game.over) { if (process.env.RKDEBUG) console.log('NOROOM', type); return; }
     const g = room.game;
     if (g.players[g.active].id !== myId) { if (process.env.RKDEBUG) console.log('NOTTURN', type, g.players[g.active].name); return; }
@@ -454,6 +457,7 @@ io.on('connection', (socket) => {
     if (!act) { if (process.env.RKDEBUG) console.log('REJECT', JSON.stringify({ type, id, target, ratId, food, recipe, deck, col }), 'legal:', JSON.stringify(acts.filter(a => a.type === type).map(a => ({ id: a.id, food: a.food, recipe: a.recipe, ratId: a.ratId, targets: a.targets })))); return; }
     // attach pick metadata to the act for apply()
     if (cols) act.cols = cols;
+    if (Array.isArray(pay)) act.pay = pay.slice(0, 8).map(String);   // the cards left on the Food you skip
     if (named) act.named = named;
     if (pickId) act.pickId = pickId;
     if (keepId) act.keepId = keepId;
@@ -528,7 +532,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L4.7';
+const VERSION = process.env.RK_PRESET === 'L2.8' ? 'L2.8' : 'L4.8';
 
 // ---- /cardart.json: the print set's vector art, so the online cards match the printed ones ----
 {

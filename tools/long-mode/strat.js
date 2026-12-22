@@ -19,6 +19,7 @@ const cook = (g, p) => { const a = A.legalActions(g, p).find(x => x.type === 'co
 const val = (g, h) => { const s = g._recipes.map(r => short(r, h)), best = Math.min(...s); if (best === 0) return 100; const outs = [0, 1, 2, 3, 4, 5].filter(i => { const k = { ...h, [i]: (h[i] || 0) + 1 }; return g._recipes.some(r => short(r, k) === best - 1); }).length; return (3 - best) * 10 + outs; };
 function market(g, p) {
   const ms = A.legalActions(g, p).filter(a => a.type === 'v5card'); if (!ms.length) return false;
+  if (process.env.QUEUE) { A.apply(g, p, ms[0]); return true; }   // the bot's own pick weighs the queue
   const h = have(p), row = g._frow || []; let bi = -1, bv = val(g, h) + 0.6;   // a blind Food is worth about half an out more than nothing
   const blind = [0, 1, 2, 3, 4].reduce((s, i) => s + val(g, { ...h, [i]: (h[i] || 0) + 1 }), 0) / 5; bv = blind;
   row.forEach((f, i) => { const v = val(g, { ...h, [f.ing]: (h[f.ing] || 0) + 1 }); if (v > bv) { bv = v; bi = i; } });

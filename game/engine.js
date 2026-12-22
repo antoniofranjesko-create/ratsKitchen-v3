@@ -424,7 +424,7 @@ function newGame(playerDefs) {
   if (+process.env.MDDRAWN > 0) { for (const md of buildMarketDeck()) for (let k = 0; k < +process.env.MDDRAWN; k++) g.deck.push({ id: rid(), mdcard: { ...md, id: rid() } }); g.marketDeck = []; }
   shuffle(g.deck);
   refillAlley(g);
-  if (process.env.RECIPES) { g._recipes = dealRecipes(g); g._frow = []; for (let k = 0; k < +(process.env.FOODROW ?? 2); k++) { const f = foodCol(g); if (f) g._frow.push(f); } }
+  if (process.env.RECIPES) { g._recipes = dealRecipes(g); g._frow = []; for (let k = 0; k < +(process.env.QUEUE || (process.env.FOODROW ?? 2)); k++) { const f = foodCol(g); if (f) g._frow.push(f); } }
   if (process.env.RECIPES && process.env.STYLES) for (const q of g.players) q._sig = (g._recPool && g._recPool.length) ? g._recPool.pop() : g._recipes[0];   // STYLES (test, 21 Dec): each stall's signature dish, only its owner can cook it
   // STARTRATS (test lever): each player starts with N rats from the rat deck
   for (let k = 0; k < +(process.env.STARTRATS || 0); k++) for (const q of g.players) { const b = takeFromAlley(g, null); if (b) q.rats.push(b.rat); }
@@ -579,7 +579,7 @@ function foodLeft(g) {
   const n = ING_N(), left = Array(n).fill(+process.env.FOODPILEN), use = i => { if (i >= 0 && i < n) left[i]--; };
   const cards = cs => { for (const c of cs || []) if (c.card === 'food' && c.ing !== undefined) use(c.ing); };
   for (const p of g.players || []) { cards(p.hand); for (const row of p._rows || []) row.forEach(use); for (const r of p.rats || []) (r._ate || []).forEach(use); }
-  cards(g.closed); for (const f of g._frow || []) use(f.ing);
+  cards(g.closed); for (const f of g._frow || []) { use(f.ing); cards(f.on); }
   return left.map(x => Math.max(0, x));
 }
 function foodCol(g) {

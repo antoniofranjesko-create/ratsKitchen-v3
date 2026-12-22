@@ -30,7 +30,7 @@ function show() {
     if (q.rats.length) out('      ' + q.rats.map(ratS).join(' | '));
   }
   out('My hand: ' + p.hand.map(c => c.card === 'food' ? `Food/${c.ing != null ? E.INGREDIENTS[c.ing] : (BR[c.col] || '?')}` : ((E.CARDS[c.card] || {}).name || c.card || (c.ratcard ? 'Hot Ratato' : '?')) + (c.cols ? '[' + c.cols.map(x => BR[x]).join('/') + ']' : '')).join(', '));
-  if (g._recipes) out('Recipes: ' + g._recipes.map(r => r.map(i => E.INGREDIENTS[i]).join('+')).join(' | ') + ' · Face-up Food: ' + (g._frow || []).map(f => E.INGREDIENTS[f.ing]).join(', '));
+  if (g._recipes) out('Recipes: ' + g._recipes.map(r => r.map(i => E.INGREDIENTS[i]).join('+')).join(' | ') + ' · Face-up Food: ' + (g._frow || []).map(f => E.INGREDIENTS[f.ing] + ((f.on || []).length ? '(+' + f.on.map(c => c.card === 'food' ? E.INGREDIENTS[c.ing] : c.card || 'hotrat').join(',') + ')' : '')).join(' > '));
   if (p._peek) out('PEEK: ' + JSON.stringify(p._peek));
   if (p._look3) out('LOOK3: ' + JSON.stringify(p._look3));
   if (g.over) { const w = g.players.find(x => x.id === g.winner); out(`*** GAME OVER (round ${g._round}): ${w ? w.name + ((w._badges||0) >= +(process.env.CROWNS||3) ? ` — ${w._badges} spoons (crown ${w._bCrown||0})` : ' — last stall standing') : 'no winner'} ***`); out('STATS ' + statLine()); return; }
@@ -65,6 +65,7 @@ function newGame(n = 4) {
 function act(act, kv) {
   const p = me();
   if (kv.c) act.cols = kv.c.split(',');
+  if (kv.pay) { const used = []; act.pay = kv.pay.split(',').map(n => { const c = p.hand.find(c => !used.includes(c.id) && (c.card === n || (c.card === 'food' && E.INGREDIENTS[c.ing] === n))); if (c) used.push(c.id); return c && c.id; }).filter(Boolean); }
   { if (kv.r) { const f = g.players.flatMap(q => q.rats).find(r => r.id.startsWith(kv.r)); if (f) kv.r = f.id; } A.apply(g, p, act, kv.t, kv.r); }; flushLog(); noteLeader();
   if (g.over) return show();
   if (g.players[g.active].id !== 'me') return botsUntilMe();

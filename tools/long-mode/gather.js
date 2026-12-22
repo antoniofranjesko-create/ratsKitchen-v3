@@ -1,0 +1,14 @@
+// Does gathering Food have substance? env ... node gather.js N P : (1) skill: seat p0 picks its Food at random, everyone else with care (all cook every chance);
+// (2) with QUEUE: how often the obvious pick (the first Food you need) isn't the best, how often two picks are close, where in the queue Food is taken from.
+const RK = require('path').join(__dirname, '..', '..'); const src = require('fs').readFileSync(RK + '/server.js', 'utf8');
+const LD = eval('(' + src.match(/const LONG_DEFAULTS = (\{[\s\S]*?\});/)[1] + ')'); for (const [k, v] of Object.entries(LD)) if (process.env[k] === undefined) process.env[k] = v;
+for (const k of Object.keys(process.env)) if (process.env[k] === 'OFF') delete process.env[k];
+const E = require(RK + '/game/engine'), A = require(RK + '/game/actions'), N = +process.argv[2] || 300, P = +process.argv[3] || 4;
+const run = (careless) => { if (careless) process.env.CARELESS = careless; else delete process.env.CARELESS; global.__q = { n: 0, at: [], got: 0, notSimple: 0, close: 0 }; let w = 0, G = 0, d0 = 0, d = 0, cr = 0, sp = 0, R = [], ft = 0; for (let n = 0; n < N; n++) { const seat = n % P, g = E.newGame(Array.from({ length: P }, (_, i) => ({ id: 'p' + ((i + seat) % P), name: 'B' + i, bot: true }))); let k = 0;
+    while (!g.over && k++ < 3000) { A.startTurn(g); if (g.over) break; const p = g.players[g.active]; if (p.alive) { const c0 = A.legalActions(g, p).find(x => x.type === 'cook'); if (c0) A.apply(g, p, c0); if (g.over) break;
+        // half of every seat's takes are Food, so the picking matters the same in every seat
+        if (Math.random() < +(process.env.FSHARE || .5)) { const m = A.legalActions(g, p).find(x => x.type === 'v5card'); if (m) { A.apply(g, p, m); ft++; } if (g.over) break; const c = A.legalActions(g, p).find(x => x.type === 'cook'); if (c) A.apply(g, p, c); if (g.over) break; }
+        A.botTurn(g); } if (g.over) break; A.endTurn(g); }
+    if (!g.over || !g.winner) continue; G++; R.push(g._round); if (g.winner === 'p0') w++; const wp = g.players.find(x => x.id === g.winner); cr += (wp._badges || 0) - (wp._dishes || 0); sp += wp._badges || 0; for (const q of g.players) { if (q.id === 'p0') d0 += q._dishes || 0; else d += q._dishes || 0; } }
+  const q = global.__q; return { win: Math.round(100 * w / G), rounds: R.sort((a, b) => a - b)[R.length >> 1], dishes0: +(d0 / G).toFixed(2), dishesOther: +(d / G / (P - 1)).toFixed(2), crownShare: Math.round(100 * cr / sp), q: q.n ? { obviousWrong: Math.round(100 * q.notSimple / q.n) + '%', close: Math.round(100 * q.close / q.n) + '%', takenAt: q.at.map(x => Math.round(100 * (x || 0) / q.n)).join('/'), cardsWon: +(q.got / q.n).toFixed(2) } : null }; };
+const a = run(null), b = run('p0'); console.log((process.env.TAG || '').padEnd(26), P + 'P', '| careful', JSON.stringify(a), '\n'.padEnd(28), '| p0 careless: wins', b.win + '% (fair ' + Math.round(100 / P) + '), its dishes', b.dishes0, 'v', b.dishesOther);

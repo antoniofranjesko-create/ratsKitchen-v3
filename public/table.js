@@ -151,7 +151,7 @@ $('roundTxt').onclick = () => { if (S) showLog(); }; $('roundTxt').title = 'Tabl
 $('btnBot').onclick = () => socket.emit('addBot');
 $('btnBotHard').onclick = () => socket.emit('addBot', 'hard');
 $('btnStart').onclick = () => socket.emit('start');
-$('trTurn').onchange = e => socket.emit('setTrial', { key: 'turn', on: e.target.checked });
+$('trQueue').onchange = e => socket.emit('setTrial', { key: 'queue', on: e.target.checked });
 $('trRows').onchange = e => socket.emit('setTrial', { key: 'rows', on: e.target.checked });
 $('btnLobbyLeave').onclick = () => leaveTable();
 $('btnCopy').onclick = async () => {
@@ -164,8 +164,8 @@ socket.on('room', r => {
   LOBBY = Object.assign(LOBBY || {}, r);
   $('joinForms').hidden = true; $('roomBox').hidden = false;
   if (r.code) { $('roomCode').textContent = r.code; store.set('rk_room', r.code); }
-  if (LOBBY.trial) { $('trTurn').checked = !!LOBBY.trial.turn; $('trRows').checked = !!LOBBY.trial.rows; }
-  if (LOBBY.host) { const h = LOBBY.host === YOU; $('trTurn').disabled = !h; $('trRows').disabled = !h; }
+  if (LOBBY.trial) { $('trQueue').checked = !!LOBBY.trial.queue; $('trRows').checked = !!LOBBY.trial.rows; }
+  if (LOBBY.host) { const h = LOBBY.host === YOU; $('trQueue').disabled = !h; $('trRows').disabled = !h; }
   $('roomPlayers').innerHTML = r.players.map((p, i) => `<li><span class="sw" style="--c:${SEATCOL[i % 8]}"></span>${esc(p.name)}<span class="tag">${p.bot ? 'Bot' : p.id === YOU ? 'You' : p.connected === false ? 'Offline' : ''}</span></li>`).join('');
 });
 socket.on('err', m => { $('errBox').textContent = m; setTimeout(() => { $('errBox').textContent = ''; }, 4000); });
@@ -231,8 +231,8 @@ function showRoulette() {
 }
 function renderTop() {
   const m = S.market;
-  const trialTag = S.trial && (S.trial.turn || S.trial.rows) ? `<small class="trialtag">Trial: ${[S.trial.turn ? 'simple turn' : '', S.trial.rows ? 'Food in dishes' : ''].filter(Boolean).join(' · ')}</small>` : '';
-  $('mdChip').innerHTML = S.recipes ? `<span class="t">${S.recipes.length} recipes · tap to see<small>Food: ${(S.foodRow || []).map(esc).join(', ') || '–'} · ${S.spoonsToWin || 3} spoons win</small>${trialTag}</span>`
+  const trialTag = S.trial && (S.trial.rows || S.trial.queue) ? `<small class="trialtag">Trial: ${[S.trial.queue ? 'Food queue' : '', S.trial.rows ? 'Food in dishes' : ''].filter(Boolean).join(' · ')}</small>` : '';
+  $('mdChip').innerHTML = S.recipes ? `<span class="t">${S.recipes.length} recipes · tap to see<small>Food: ${foodLine()} · ${S.spoonsToWin || 3} spoons win</small>${trialTag}</span>`
     : m ? `<span class="mdart">${ART.days[m.event] || ''}</span><span class="t">${esc(m.name)}<small>Market Day · tap to read</small></span>` : '<span class="t">No Market Day yet</span>';
   $('roundTxt').textContent = 'Round ' + (S.round || 1);
   $('speedBtn').innerHTML = `${S.speed || 0.5}×<small>bots</small>`;
@@ -535,7 +535,7 @@ function renderBar() {
     return;
   }
   if (fire) msg.push('<span class="warn">Your inspection is ready. Fire it this turn or it expires.</span>');
-  if (S.trial && S.trial.turn) msg.push(u.drew ? '<b>Now play:</b> tap any lit card, cook or feed if you can, then end your turn.' : '<b>Your turn.</b> Take 1 Food or take a rat. Then play cards.');
+  if (S.rules && S.rules.simple) msg.push(u.drew ? '<b>Now play:</b> tap any lit card, cook or feed if you can, then end your turn.' : '<b>Your turn.</b> Take 1 Food or take a rat. Then play cards.');
   else if (u.drew) msg.push('Done for this turn. Fire or feed if you can, then end your turn.');
   else if (u.total) msg.push(`You've played ${u.total} card${u.total > 1 ? 's' : ''}. Play more, or end your turn.${S.kround ? ' Each rival kitchen can be attacked once a round.' : ''}`);
   else msg.push(S.rules && S.rules.noHeal ? (S.rules.market ? '<b>Your turn.</b> Tap a lit card to play it, or take a rat, or go to market (a card and 1 Food).' : '<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food.') : '<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food. Healing (1 Food = 1 star) counts as playing cards.');
@@ -549,7 +549,7 @@ function renderBar() {
   const mkts = acts.filter(a => a.type === 'v5card'), cooks = acts.filter(a => a.type === 'cook'), places = acts.filter(a => a.type === 'place');
   places.forEach((a, i) => { h += btn('bPlace' + i, a.row >= 0 ? `Dish ${a.row + 1}: add ${esc(a.label.split(' ')[1])}` : `New dish: ${esc(a.label.split('with ')[1] || '')}`, ''); });
   cooks.forEach((a, i) => { h += btn('bCook' + i, 'Cook ' + esc((S.recipes && S.recipes[a.recipe] || []).join(' + ')) + ' → 🥄', 'primary'); });
-  if (mkts.length > 1) mkts.forEach((a, i) => { h += btn('bCard' + i, (S.rules && S.rules.noCard ? 'Take ' : 'Market: card + ') + (a.food >= 0 ? esc((S.foodRow || [])[a.food] || 'Food') : 'top Food')); });
+  if (mkts.length > 1) mkts.forEach((a, i) => { h += btn('bCard' + i, (S.rules && S.rules.noCard ? 'Take ' : 'Market: card + ') + (a.food >= 0 ? esc((S.foodRow || [])[a.food] || 'Food') : 'top Food') + (S.foodQueue ? queueNote(a.food) : '')); });
   else if (by('v5card')) h += btn('bCard', S.rules && S.rules.market ? 'Go to market: card + Food' : 'Draw a card');
   if (by('sweep')) h += btn('bSweep', 'Swap both Food for new ones', 'quiet');
   if (by('v5food')) h += btn('bFood', 'Take Food');
@@ -562,13 +562,13 @@ function renderBar() {
   if (acts.some(a => a.type === 'paytrap')) h += btn('bPayTrap', 'Pay 1 Food: trap goes');
   if (by('pouch')) h += btn('bPouch', 'Pouch a rat');
   if (acts.some(a => a.type === 'lookout')) h += btn('bLook', 'Lookout: peek');
-  if (by('end')) h += btn('bEnd', 'End turn', fire || u.total || (u.drew && !(S.trial && S.trial.turn)) ? '' : 'quiet');
+  if (by('end')) h += btn('bEnd', 'End turn', fire || u.total || (u.drew && !(S.rules && S.rules.simple)) ? '' : 'quiet');
   bar.innerHTML = `<div class="msg">${msg.join(' ')}</div><div class="btns">${h}</div>`;
   const on = (id, f) => { if ($(id)) $(id).onclick = ev => busy ? deferTap('#' + id) : f(ev); };
   on('bFire', () => choose(fire));
   on('bRat', () => send(by('v5rat'))); on('bCard', () => send(by('v5card'))); on('bFood', () => send(by('v5food'))); on('bHeal', () => send(by('food_heal')));
   on('bEnd', () => send(by('end'))); on('bSweep', () => send(by('sweep')));
-  mkts.forEach((a, i) => on('bCard' + i, () => send(a, null, null, { food: a.food }))); cooks.forEach((a, i) => on('bCook' + i, () => send(a, null, null, { recipe: a.recipe }))); places.forEach((a, i) => on('bPlace' + i, () => send(a, null, null, { food: a.food, row: a.row })));
+  mkts.forEach((a, i) => on('bCard' + i, () => S.foodQueue && a.food > 0 ? payQueue(a) : send(a, null, null, { food: a.food }))); cooks.forEach((a, i) => on('bCook' + i, () => send(a, null, null, { recipe: a.recipe }))); places.forEach((a, i) => on('bPlace' + i, () => send(a, null, null, { food: a.food, row: a.row })));
   on('bBreed', () => send(by('breed')));
   on('bBait', () => startBait(by('bait')));
   on('bMega', () => {
@@ -591,6 +591,21 @@ function renderBar() {
   });
 }
 
+// ---------- the Food queue ----------
+const foodLine = () => (S.foodRow || []).map((f, i) => esc(f) + (((S.foodOn || [])[i] || []).length ? ` +${S.foodOn[i].length}` : '')).join(S.foodQueue ? ' › ' : ', ') || '–';
+const queueNote = i => { const n = ((S.foodOn || [])[i] || []).length; return `${n ? ` +${n} card${n > 1 ? 's' : ''}` : ''}${i ? ` · leave ${i}` : ''}`; };
+// Skipping along the queue: choose which cards to leave, one on each Food you skip
+function payQueue(a) {
+  const n = a.food, hand = me().hand || [], pick = new Set();
+  if (hand.length <= n) return send(a, null, null, { food: n, pay: hand.map(c => c.id) });
+  const name = c => String(c.name || c.card || 'Card').replace(/^Food: /, '');
+  showSheet(`<h2>Take ${esc(S.foodRow[n])}</h2><p>${n > 1 ? `Leave ${n} cards from your hand, face up, one on each Food you skip.` : 'Tap the card to leave, face up, on the Food you skip.'} Whoever takes that Food gets the card.</p><div class="menu two">${hand.map(c => `<button class="btn" data-c="${esc(c.id)}" aria-pressed="false">${esc(name(c))}</button>`).join('')}</div>${n > 1 ? `<button class="btn primary wide" id="qGo" disabled>Take ${esc(S.foodRow[n])} for these ${n} cards</button>` : ''}`, sh => {
+    const go = sh.querySelector('#qGo');
+    if (!go) { sh.querySelectorAll('[data-c]').forEach(b => b.onclick = () => send(a, null, null, { food: n, pay: [b.dataset.c] })); return; }   // leaving one card: tap it
+    sh.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const id = b.dataset.c; if (pick.has(id)) pick.delete(id); else if (pick.size < n) pick.add(id); b.classList.toggle('on', pick.has(id)); b.setAttribute('aria-pressed', pick.has(id)); go.disabled = pick.size !== n; });
+    go.onclick = () => send(a, null, null, { food: n, pay: [...pick] });
+  });
+}
 // ---------- playing a card ----------
 function send(a, target, ratId, extra) {
   if (!a) return;
@@ -617,7 +632,7 @@ function whyNot(c) {
   if (k === 'grease' || k === 'wok') return 'A reaction: it plays for you automatically when a rival attacks you.';
   if (k === 'food') return S.recipes ? 'Food is for cooking a recipe (a Cook button shows when you hold what it asks for), feeding a rat or sending a Rat Trap away.' : 'Spend Food by feeding a rat: use Feed a rat on your turn.';
   if (!myTurn()) return 'You can play this on your turn.';
-  if (S.trial && S.trial.turn) { if (!u.drew) return 'Take 1 Food or a rat first. Then you can play cards.'; }
+  if (S.rules && S.rules.simple) { if (!u.drew) return 'Take 1 Food or a rat first. Then you can play cards.'; }
   else if (u.drew) return 'You took a rat, Food or a card this turn, so no cards can be played.';
   if (/^wd_/.test(k)) return 'This fires when drawn.';
   const m = { poach: 'No rival has a weight-1 rat you can poach, or you already attacked those kitchens this turn.', cat: 'None of your rats can take a Cat.', lastresort: 'You need a rat to eat.',
@@ -728,7 +743,7 @@ function showRat(r) { showSheet(`<div class="ratinfo">${ratHTML(r, 'big')}<div>$
 function recipesHTML() {
   const mine = me() || {}; const held = [...(mine.hand || []).filter(c => c.card === 'food').map(c => String(c.name).replace(/^Food: /, '')), ...(mine.pantry || [])];
   const have = {}; held.forEach(x => { have[x] = (have[x] || 0) + 1; });
-  return `<h2>Recipes</h2><p class="small">Cook any of these for a Golden Spoon. Food you hold is bold.</p><ul class="recipes">${S.recipes.map(r => { const left = { ...have }; return `<li>${r.map(x => left[x] ? (left[x]--, `<b>${esc(x)}</b>`) : esc(x)).join(' + ')}</li>`; }).join('')}</ul><p class="small">Face-up Food: ${(S.foodRow || []).map(esc).join(', ') || '–'}</p>`;
+  return `<h2>Recipes</h2><p class="small">Cook any of these for a Golden Spoon. Food you hold is bold.</p><ul class="recipes">${S.recipes.map(r => { const left = { ...have }; return `<li>${r.map(x => left[x] ? (left[x]--, `<b>${esc(x)}</b>`) : esc(x)).join(' + ')}</li>`; }).join('')}</ul>${S.foodQueue ? `<h3>Food queue</h3><ol class="recipes">${(S.foodRow || []).map((f, i) => `<li>${have[f] ? `<b>${esc(f)}</b>` : esc(f)}${((S.foodOn || [])[i] || []).length ? ` <span class="small">with ${S.foodOn[i].map(esc).join(', ')} on it</span>` : ''}</li>`).join('')}</ol>` : `<p class="small">Face-up Food: ${foodLine()}</p>`}`;
 }
 $('mdChip').onclick = () => {
   const m = S && S.market;
@@ -753,7 +768,7 @@ $('menuBtn').onclick = () => {
 };
 // Recipe mode (L4.x): the short rules, matching the printed booklet
 function showRecipeRules() {
-  const turn = !!(S.trial && S.trial.turn), n = S.spoonsToWin || 3, w = S.threshold, k = S.kcap || 5;
+  const turn = !!(S.rules && S.rules.simple), n = S.spoonsToWin || 3, w = S.threshold, k = S.kcap || 5;
   const cook = S.rows ? 'Once a turn, put 1 Food into a dish. A dish that matches a recipe is cooked at once: take a Golden Spoon.' : 'Cook one recipe a turn: spend the Food it asks for, take a Golden Spoon. The recipe stays on the table.';
   showSheet(`<h2>How to win</h2>
     <p>First to <b>${n} Golden Spoons</b>. Two ways to earn one:</p>
@@ -762,7 +777,7 @@ function showRecipeRules() {
     <h2>Your turn</h2>
     <p>1. Cards on your rats resolve (a Hot Chilli goes off). Then the Rat King check. Then Food from rats whose <b>Food</b> condition holds.</p>
     ${turn ? '<p>2. <b>Draw</b> 1 market card. A Snap Inspection fires on you; a Market Day fires for everyone and you draw again.</p><p>3. <b>Take</b> 1 Food or the top rat of the rat deck.</p><p>4. <b>Play</b> any cards you like.</p>' : '<p>2. Draw 1 market card. A Snap Inspection fires on you; a Market Day fires for everyone and you draw again.</p><p>3. Make one choice: <b>play cards</b>, <b>take a rat</b>, or <b>go to market</b> (1 market card and 1 Food).</p>'}
-    <p>When you play cards: attack each rival kitchen once a turn, and play one card on your own kitchen.</p>${S.rules && S.rules.sweep ? '<p><b>Taking Food:</b> take one of the 2 face-up Food and turn up another. If you want neither, first swap both for 2 new ones.</p>' : ''}
+    <p>When you play cards: attack each rival kitchen once a turn, and play one card on your own kitchen.</p>${S.foodQueue ? '<p><b>Taking Food:</b> 4 Food lie in a line. Take the first, or leave 1 card from your hand on each Food you skip. You also get any cards on the Food you take. Food from rats and All You Can Eat is the first in the line.</p>' : S.rules && S.rules.sweep ? '<p><b>Taking Food:</b> take one of the 2 face-up Food and turn up another. If you want neither, first swap both for 2 new ones.</p>' : ''}
     <p><b>Free any time on your turn:</b> ${S.rows ? 'add to a dish' : 'cook'}; fire an inspection you armed last turn; feed rats (each once); send a Rat Trap away (bait it with a rat, or pay 1 Food).</p>
     <h3>Food</h3><p>${cook} ${S.rows ? '' : 'Food comes in 5 categories: Carb, Protein, Veg, Dairy and Spice. '}${S.rows ? 'Your Food lies face up in front of you.' : 'Your Food is secret.'}</p>
     <h3>Inspections</h3><p>An inspection names a breed. You lose stars equal to the heat of your rats of that breed. No stars left: your stall is shut down.</p>
