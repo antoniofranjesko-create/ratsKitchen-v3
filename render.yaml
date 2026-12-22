@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: near-enough
+    runtime: node
+    plan: free
+    branch: near-enough
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /version
