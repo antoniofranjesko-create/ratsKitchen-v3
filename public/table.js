@@ -551,7 +551,7 @@ function renderBar() {
   cooks.forEach((a, i) => { h += btn('bCook' + i, 'Cook ' + esc((S.recipes && S.recipes[a.recipe] || []).join(' + ')) + ' → 🥄', 'primary'); });
   if (mkts.length > 1) mkts.forEach((a, i) => { h += btn('bCard' + i, (S.rules && S.rules.noCard ? 'Take ' : 'Market: card + ') + (a.food >= 0 ? esc((S.foodRow || [])[a.food] || 'Food') : 'top Food') + (S.foodQueue ? queueNote(a.food) : '')); });
   else if (by('v5card')) h += btn('bCard', S.rules && S.rules.market ? 'Go to market: card + Food' : 'Draw a card');
-  if (by('sweep')) h += btn('bSweep', 'Swap both Food for new ones', 'quiet');
+  if (by('sweep')) h += btn('bSweep', (S.foodRow || []).length > 2 ? 'Swap all the Food for new ones' : 'Swap both Food for new ones', 'quiet');
   if (by('v5food')) h += btn('bFood', 'Take Food');
   if (by('food_heal')) h += btn('bHeal', S.rules && S.rules.noHeal ? 'Dumbo triple: 1 Food → 1 ★' : 'Heal: 1 Food → 1 ★');
   if (feeds.length) h += btn('bFeed', 'Feed a rat');
