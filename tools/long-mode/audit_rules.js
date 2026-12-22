@@ -9,7 +9,7 @@ const mk=(n=4)=>{ const g=mk0(n); g.deck=g.deck.filter(c=>!c.mdcard); g.marketDe
 // --- setup counts
 { const g=mk0(4); const all=[...g.deck,...g.players.flatMap(p=>p.hand),...g.discard];
   const nonFood=all.filter(c=>c.card!=='food');
-  ok('market deck = 86 + 4 Hot Ratato + 2 Market Day cards (L4.4: no Russian Roulette, 3 Snaps, 1 Mole, 3 Diet Pills)', nonFood.length===92 && nonFood.filter(c=>c.mdcard).length===2 && nonFood.filter(c=>c.card==='wd_snap').length===3 && new Set(nonFood.filter(c=>c.card==='wd_snap').map(c=>c.cols[0])).size===3 && nonFood.filter(c=>c.card==='wd_mole').length===1 && nonFood.filter(c=>c.card==='pill').length===3, 'got '+nonFood.length);
+  ok('market deck = 83 + 4 Hot Ratato + 2 Market Day cards (L4.4: no Russian Roulette, 3 Snaps, 1 Mole, 3 Diet Pills)', nonFood.length===89 && nonFood.filter(c=>c.mdcard).length===2 && nonFood.filter(c=>c.card==='wd_snap').length===3 && new Set(nonFood.filter(c=>c.card==='wd_snap').map(c=>c.cols[0])).size===3 && nonFood.filter(c=>c.card==='wd_mole').length===1 && nonFood.filter(c=>c.card==='pill').length===3, 'got '+nonFood.length);
   ok('Last Resort x4', all.filter(c=>c.card==='lastresort').length===4);
   const rats=[...g.bins,...g.alley].map(b=>b.rat).filter(Boolean);
   ok('rat deck 42 (39 rats + 3 traps)', rats.length===42 && rats.filter(r=>r.kind==='trap').length===3, 'got '+rats.length);
@@ -112,13 +112,44 @@ let games=0,stalls=0,errs=0,maxFood=0,starBad=0,md={},trib={},over27=0;
 { const g=mk0(4), p=g.players[0]; g.active=0; g._recipes=[[0,0,1]]; p.hand=p.hand.filter(c=>c.card!=='food'); const add=i=>p.hand.push({id:E.rid(),card:'food',ing:i});
   add(0); add(1); A.apply(g,p,{type:'cook',recipe:0}); const no=!!p._badges; add(0); A.apply(g,p,{type:'cook',recipe:0});
   ok('recipes: a pair recipe needs two Food of that category', !no && p._badges===1 && !p.hand.some(c=>c.card==='food'), 'one Carb was enough: '+no); }
-// L4.6 recipes: 5 Food categories, 4 recipes dealt live of 30 (3 different categories, or a pair + one other); claimed-recipe lever off by default
-{ const g=mk0(4); ok('recipes: live deals 4 recipes of 3', g._recipes && g._recipes.length===4 && g._recipes.every(r=>r.length===3), g._recipes?g._recipes.length+' dealt':'none');
-  ok('recipes: all 4 dealt are different', new Set(g._recipes.map(r=>r.slice().sort().join(','))).size===4);
+// every card aimed at a rival counts as this turn's attack on that kitchen (22 Dec: Pill, Muzzle, Disease, Scrap Fight, Kleptomaniac and Inheritance didn't)
+{ const twice=[]; for (const card of ['poach','chilli','pill','klepto','hotratato','muzzle','disease','territorial','inherit','fight','delivery']) {
+    const g=mk0(4), p=g.players[0], t=g.players[1]; g.active=0; A.startTurn(g); g.players.forEach(q=>{q.hand=[];q.boardup=0;q.territorial=0;});
+    const L=(k,c,w,x)=>R(k,c,w,{prop:(E.RATS[k]||{}).prop||null,teeth:20,...x}); p.rats=[L('plain','red',1),L('plain','red',1)]; t.rats=[L('fat','blue',2),L('hog','green',1),L('breeder','green',1),L('plain','red',1)];
+    t.hand=[1,2,3].map(()=>({id:E.rid(),card:'cat'})); p.hand=[1,2,3].map(()=>({id:E.rid(),card})); p.stars=5;
+    const go=()=>{ const a=A.legalActions(g,p).find(x=>x.type===card&&x.targets&&x.targets.includes(t.id)); if(!a) return false; A.apply(g,p,a,t.id,card==='hotratato'?p.rats[0].id:undefined); return true; };
+    if (!go()) twice.push(card+' (never playable)'); else if (go()) twice.push(card); }
+  ok('each rival kitchen once per turn, for every attack card', !twice.length, twice.join(', ')); }
+// L4.7 (22 Dec): 3 one-breed + 3 two-breed Scheduled Inspections, even across breeds; Deep Clean clears a Diet Pill; a pilled Hog can't be fed
+{ const g=mk0(4), all=[...g.deck,...g.players.flatMap(p=>p.hand)], s1=all.filter(c=>c.card==='sched1'), s2=all.filter(c=>c.card==='sched2'), n={};
+  [...s1,...s2].forEach(c=>(c.cols||[]).forEach(b=>n[b]=(n[b]||0)+1));
+  ok('inspections: 3 one-breed + 3 two-breed, 3 cards naming each breed', s1.length===3 && s2.length===3 && ['red','blue','green'].every(b=>n[b]===3) && s2.every(c=>new Set(c.cols).size===2), JSON.stringify(n)); }
+{ const g=mk0(4), p=g.players[0]; g.active=0; A.startTurn(g); const f=R('fat','red',2); f.w=1; f._pillFrom=2; p.rats=[f]; p.hand.push({id:'dc1',card:'deepclean'});
+  const can=A.legalActions(g,p).some(a=>a.type==='deepclean'); A.apply(g,p,A.legalActions(g,p).find(a=>a.type==='deepclean')||{type:'deepclean',id:'dc1'});
+  ok('Deep Clean: a Diet Pill counts as something to clean, and the rat gets its weight back', can && f.w===2 && f._pillFrom==null, 'weight '+f.w); }
+{ const g=mk0(4), p=g.players[0]; g.active=0; A.startTurn(g); const h=R('hog','red',1); h._pillFrom=3; p.rats=[h]; p.hand.push({id:E.rid(),card:'food',ing:0});
+  ok("Diet Pill: a Hog on the pill can't be fed (its weight stays 1)", !A.legalActions(g,p).some(a=>a.type==='feed'&&a.feed==='grow')); }
+// L4.7 recipes: 5 Food categories, 5 recipes dealt live of 30 (3 different categories, or a pair + one other); claimed-recipe lever off by default
+{ const g=mk0(4); ok('recipes: live deals 5 recipes of 3', g._recipes && g._recipes.length===5 && g._recipes.every(r=>r.length===3), g._recipes?g._recipes.length+' dealt':'none');
+  ok('recipes: all 5 dealt are different', new Set(g._recipes.map(r=>r.slice().sort().join(','))).size===5);
   const box=[...g._recipes,...g._recPool]; ok('recipes: the box holds 30 (10 of three categories, 20 with a pair), all different', box.length===30 && new Set(box.map(r=>r.slice().sort().join(','))).size===30 && box.filter(r=>new Set(r).size===3).length===10, box.length+' cards');
   ok('recipes: Food comes in 5 categories', [0,1,2,3,4].map(i=>E.INGREDIENTS[i]).join()==='Carb,Protein,Veg,Dairy,Spice' && Array.from({length:400},()=>E.foodCol().ing).every(i=>i>=0&&i<5));
   const p=g.players[0]; g.active=0; p.hand=p.hand.filter(c=>c.card!=='food'); const r=g._recipes[0]; for(const i of r) p.hand.push({id:E.rid(),card:'food',ing:i}); A.apply(g,p,{type:'cook',recipe:0});
-  ok('recipes: cooking leaves the recipe on the table (no claiming by default)', g._recipes.length===4 && g._recipes[0]===r && p._badges===1, 'spoons '+p._badges); }
+  ok('recipes: cooking leaves the recipe on the table (no claiming by default)', g._recipes.length===5 && g._recipes[0]===r && p._badges===1, 'spoons '+p._badges); }
+// THE SIMPLE TURN (trial, 22 Dec): draw 1 card; take 1 Food or 1 rat; then play cards. A crown spoon costs your heaviest rat; the face-up Food can be swapped once a turn
+{ const T={TURN2:'1',T2DRAW:'1',MKNOCARD:'1',CROWNPAY:'1',ROWSWEEP:'1',CROWNS:'4',THRESH:'5',KCAP:'5',RECIPEN:'5',STARSBYP:'7,7,8,8'}, old={}; for(const k in T){old[k]=process.env[k];process.env[k]=T[k];}
+  const plain=n=>Array.from({length:n},()=>({id:E.rid(),card:'cat'})), start=(rats)=>{ const g=mk0(4),p=g.players[0]; g.active=0; p.hand=[]; p.rats=rats||[]; g.deck=plain(20); A.startTurn(g); return [g,p]; };
+  { const [g,p]=start(); ok('simple turn: 1 market card drawn at the start', p.hand.filter(c=>c.card==='cat').length===1, p.hand.length+' cards');
+    const a0=A.legalActions(g,p).map(a=>a.type); p.bot=false; const a1=A.legalActions(g,p); const pick=a1.find(a=>a.type==='v5card'&&a.food===0); const want=g._frow[0].ing; A.apply(g,p,pick);
+    ok('simple turn: taking Food gives that 1 Food and no card', p.hand.filter(c=>c.card==='cat').length===1 && p.hand.filter(c=>c.card==='food').length===1 && p.hand.find(c=>c.card==='food').ing===want);
+    const a2=A.legalActions(g,p).map(a=>a.type); ok('simple turn: one take a turn, then cards', !a0.includes('cat') && !a2.includes('v5rat') && !a2.includes('v5card') && !a2.includes('sweep')); }
+  { const [g,p]=start(); p.bot=false; const n=g._frow.length; const sw=A.legalActions(g,p).find(a=>a.type==='sweep'); A.apply(g,p,sw); const acts=A.legalActions(g,p);
+    ok('Food swap: 2 new face-up Food, once a turn, then you still take one', !!sw && n===2 && g._frow.length===2 && !acts.some(a=>a.type==='sweep') && acts.filter(a=>a.type==='v5card').length===2 && !acts.some(a=>a.type==='v5card'&&a.food===-1)); }
+  { const [g,p]=start([R('hog','red',1,{_home:'p0'}),R('fat','blue',2,{_home:'p0'}),R('spice','green',1,{_home:'p0'}),R('toll','blue',1,{_home:'p0'})]); ok('crown: a crown spoon sends your heaviest rat back into the rat deck', p._badges===1 && p.rats.length===3 && !p.rats.some(r=>r.kind==='fat'), 'spoons '+p._badges+', rats '+p.rats.length); }
+  { const [g,p]=start(); g._recipes=[[1,2,3]]; p.hand=[0,4,1,1,1,1,2].map(i=>({id:E.rid(),card:'food',ing:i})); p.traps=[R('trap','red',0)]; const a=A.legalActions(g,p).find(x=>x.type==='paytrap'); A.apply(g,p,a);
+    ok('paying Food spends the category you hold most of, never one your recipe needs', p.hand.filter(c=>c.ing===1).length===3 && p.hand.length===6, p.hand.map(c=>c.ing).join()); }
+  { const g=mk0(5); ok('simple turn: 8 stars at 5 players, 7 at 4', g.players.every(p=>p.stars===8) && mk0(4).players.every(p=>p.stars===7)); }
+  for(const k in T){ if(old[k]===undefined) delete process.env[k]; else process.env[k]=old[k]; } }
 for(const P of [3,4,5,6]) for(let n=0;n<300;n++){ try{ const g=E.newGame(Array.from({length:P},(_,i)=>({id:'b'+i,name:'B'+i,bot:true}))); let t=0;
   while(!g.over && t<1500){ A.startTurn(g); if(g.over) break; A.botTurn(g); if(g.over) break; A.endTurn(g); t++;
     let f=0; for(const q of g.players){ f+=q.hand.filter(c=>c.card==='food').length+(q.food||0)+(q.traps||[]).filter(x=>x.bait).length+q.rats.filter(r=>r.kind==='hog').reduce((s,r)=>s+Math.max(0,r.w-1),0); if(q.stars>(q.maxStars||5)||q.stars<0||(q.alive&&q.stars<1)) starBad++; } maxFood=Math.max(maxFood,f); g.__mx=Math.max(g.__mx||0,f);

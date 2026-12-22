@@ -70,7 +70,7 @@ function startTurn(g) {
     q.rats = q.rats.filter(r => {
       // TARGETTIMING: a Hot Chilli goes off at the start of the TARGET's next turn (they resolve and discard it)
       const boom = process.env.TARGETTIMING ? (q === p && r._chilliBy) : (r._chilliBy === p.id);
-      if (boom) { g.bins.push({ id: r.id, rat: r }); E.logAdd(g, `A Hot Chilli detonates — ${q.name} loses a ${r.name} to the bins.`); return false; }
+      if (boom) { g.bins.push({ id: r.id, rat: r }); E.logAdd(g, `A Hot Chilli detonates — ${q.name} loses a ${r.name}${process.env.V5 ? ', which goes back into the rat deck' : ' to the bins'}.`); return false; }
       return true;
     });
     // Territorial placed by you expires at your next turn
@@ -119,7 +119,7 @@ function startTurn(g) {
   // 3) draw phase — Runner chains; Ratato and other rats obey the entry rules
   EV.mark(g, { k: 'turnstart', p: p.id });   // chilli going off, pelican, expiries
   g.justDrew = [];   // what the active player drew this turn (for UI visibility)
-  let draws = process.env.TURN2 ? 0 : 1;   // TURN2 (test, 19 Dec): no free draw — the turn's draw is the market-or-rat choice
+  let draws = process.env.TURN2 ? +(process.env.T2DRAW || 0) : 1;   // TURN2 (test, 19 Dec): no free draw — the turn's draw is the market-or-rat choice
   // FOOD INCOME test levers. A: +1 Food token every turn. B: take 1 Food OR draw.
   if (process.env.FOODINC === 'A') { if (process.env.FOODCARD) p.hand.push({ id: E.rid ? E.rid() : ('f' + Math.random().toString(36).slice(2)), card: 'food', ...foodCol() }); else p.food = (p.food || 0) + 1; }
   if (process.env.FOODINC === 'B') {
@@ -156,7 +156,7 @@ function resolveDraw(g, p, c, record) {
       // Hot Ratato is HELD in hand, to be thrown into a rival later.
       p.hand.push({ id: c.rat.id, ratcard: c.rat });
       note({ isRat: true, name: c.rat.name, col: c.rat.col, held: true });
-      E.logAdd(g, `${p.name} draws a Ratato Rat (held to deploy).`);
+      E.logAdd(g, process.env.V5 ? `${p.name} draws a Hot Ratato.` : `${p.name} draws a Ratato Rat (held to deploy).`);
     } else if (E.ratEnters(g, p, c.rat)) {
       note({ isRat: true, name: c.rat.name, col: c.rat.col });
       E.logAdd(g, `${p.name} draws a ${c.rat.name}.`);
@@ -270,7 +270,7 @@ function flipMarketDay(g) {
     }
     case 'food1': case 'food2': {
       const n = md.event === 'food2' ? 2 : +(process.env.MDFOODN || 1);
-      for (const q of alive()) for (let k = 0; k < n; k++) q.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
+      for (const q of alive()) for (let k = 0; k < n; k++) giveFood(g, q);
       if (global.__v5) global.__v5.ayce = (global.__v5.ayce || 0) + n * alive().length;
       if (global.__v5) global.__v5.mdFood = (global.__v5.mdFood || 0) + n * alive().length;
       E.logAdd(g, `${md.name}: everyone takes ${n} Food.`);
@@ -285,13 +285,13 @@ function flipMarketDay(g) {
       a.forEach((q, i) => {
         if (!q.rats.length) return;
         // bot policy: offload the hottest rat (biggest liability)
-        const rat = q.rats.slice().sort((r1, r2) => r2.heat - r1.heat || r2.w - r1.w)[0];
+        const rat = q.rats.slice().sort(process.env.V5 ? (r1, r2) => (r1.w + (r1._pouch ? 1 : 0)) - (r2.w + (r2._pouch ? 1 : 0)) || r2.heat - r1.heat : (r1, r2) => r2.heat - r1.heat || r2.w - r1.w)[0];   // long mode: pass the lightest, then hottest rat, as a player would (it used to give away Fat Rats)
         const left = a[(i - 1 + a.length) % a.length];
         moves.push({ from: q, rat, to: left });
       });
       for (const m of moves) m.from.rats = m.from.rats.filter(r => r.id !== m.rat.id);
       for (const m of moves) { E.ratEnters(g, m.to, m.rat); }
-      E.logAdd(g, `Pied Piper: rats shuffle one seat left.`);
+      E.logAdd(g, `Pied Piper: each stall passes a rat to the left. ${moves.map(m => `${m.from.name}'s ${m.rat.name} goes to ${m.to.name}`).join('; ')}.`);
       for (const q of a) if (E.checkWin(g, q)) return;
       break;
     }
@@ -366,15 +366,20 @@ const PILLW = () => +(process.env.PILLW ?? 1);   // PILL: the weight a Diet Pill
 const COSTLY = process.env.CARDCOST ? { exterm: 1, delivery: 1, poach: 1 } : {};
 // pay n Food; prefer exact single Food cards, then Feast
 const foodCol = (...a) => E.foodCol(...a);
+// q takes 1 Food off the pile; false if the pile is empty
+function giveFood(g, q) { const f = E.foodCol(g); if (!f) return false; q.hand.push({ id: E.rid(), card: 'food', ...f }); return true; }
+E.hooks.payFood = (g, p, n) => payFood(g, p, n);   // so the Giant Rat's meal in the engine also spends the most spare Food
 function payFood(g, p, n) {
   if (foodTotal(p) < n) return false;
   if (global.__v5) { global.__v5.spent = (global.__v5.spent || 0) + n; const k = 'spend_' + (global.__v5._why || 'other'); global.__v5[k] = (global.__v5[k] || 0) + n; }
-  let left = n;
+  let left = n; p._paidFood = [];
   const tok = Math.min(p.food || 0, left); p.food = (p.food || 0) - tok; left -= tok;
   if (left <= 0) return true;
-  const keep = process.env.RECIPES ? (bestRecipe(g, p) || []) : [];
-  const ord = p.hand.filter(c => E.foodVal(c)).sort((a, b) => ((keep.includes(a.ing) || a.ing === -1) ? 1 : 0) - ((keep.includes(b.ing) || b.ing === -1) ? 1 : 0)).sort((a, b) => n >= 2 ? E.foodVal(b) - E.foodVal(a) : E.foodVal(a) - E.foodVal(b)).sort((a, b) => (a.tonic ? 1 : 0) - (b.tonic ? 1 : 0)).sort((a, b) => (a.card === 'food' ? 0 : 1) - (b.card === 'food' ? 0 : 1));   // spend plain Food before Tonic; real Food before market cards (CARDFOOD)
-  for (const c of ord) { if (left <= 0) break; p.hand.splice(p.hand.indexOf(c), 1); if (c.card !== 'food' && E.isCardFood(c) && global.__v5) global.__v5.cardfood = (global.__v5.cardfood || 0) + 1; if (!(process.env.FOODCARD && c.card === 'food')) g.discard.push(c); left -= E.foodVal(c); }   // spent Food goes back to the Food pile
+  // spend Food the nearest recipe doesn't need first, starting with the category there is most of (22 Dec: it used to spend a single Carb and keep a 4th Protein)
+  const need = process.env.RECIPES ? (bestRecipe(g, p) || []).slice() : [], held = new Set(), many = {};
+  for (const c of p.hand) if (c.ing !== undefined) { many[c.ing] = (many[c.ing] || 0) + 1; const i = need.indexOf(c.ing); if (i >= 0) { need.splice(i, 1); held.add(c.id); } else if (c.ing === -1) held.add(c.id); }
+  const ord = p.hand.filter(c => E.foodVal(c)).sort((a, b) => (many[b.ing] || 0) - (many[a.ing] || 0)).sort((a, b) => (held.has(a.id) ? 1 : 0) - (held.has(b.id) ? 1 : 0)).sort((a, b) => n >= 2 ? E.foodVal(b) - E.foodVal(a) : E.foodVal(a) - E.foodVal(b)).sort((a, b) => (a.tonic ? 1 : 0) - (b.tonic ? 1 : 0)).sort((a, b) => (a.card === 'food' ? 0 : 1) - (b.card === 'food' ? 0 : 1));   // spend plain Food before Tonic; real Food before market cards (CARDFOOD)
+  for (const c of ord) { if (left <= 0) break; p.hand.splice(p.hand.indexOf(c), 1); if (c.ing !== undefined) p._paidFood.push(c.ing); if (c.card !== 'food' && E.isCardFood(c) && global.__v5) global.__v5.cardfood = (global.__v5.cardfood || 0) + 1; if (!(process.env.FOODCARD && c.card === 'food')) g.discard.push(c); left -= E.foodVal(c); }   // spent Food goes back to the Food pile
   return true;
 }
 
@@ -382,6 +387,7 @@ function payFood(g, p, n) {
 const ingHave = p => { const h = {}; for (const c of p.hand) { if (c.card === 'food' && c.ing !== undefined) h[c.ing] = (h[c.ing] || 0) + 1; else if (E.isCardFood(c)) { const k = E.catOf(c); h[k] = (h[k] || 0) + 1; } } if (process.env.ROWS) for (const row of (p._rows || [])) for (const i of row) h[i] = (h[i] || 0) + 1; return h; };
 // KIT (test, 21 Dec): Mystery Meat (ing -1) fills any one missing ingredient; Off the Menu closes a recipe; STYLES adds the owner's signature dish ('sig')
 const shortBy = (r, h) => { const need = {}; for (const x of r) need[x] = (need[x] || 0) + 1; let m = 0; for (const [x, n] of Object.entries(need)) m += Math.max(0, n - (h[x] || 0)); return m; };   // counts a repeated category (RECPAIRS)
+const missing = (r, h) => { const left = { ...h }; return r.filter(x => left[x] > 0 ? (left[x]--, false) : true); };   // what a recipe still needs, a pair counted twice
 const covers = (r, h) => shortBy(r, h) <= (h[-1] || 0);
 const menuFor = (g, p) => [...(g._recipes || []).map((r, i) => [i, r]).filter(([i]) => !(g._off && g._off.i === i)), ...(p._sig ? [['sig', p._sig]] : [])];
 const recipeAt = (g, p, i) => i === 'sig' ? p._sig : g._recipes[i];
@@ -416,14 +422,24 @@ function placeFood(g, p, act) {
   }
 }
 function bestRecipe(g, p) { if (!g._recipes) return null; const h = ingHave(p); let best = null, bn = 99; for (const [, r] of menuFor(g, p)) { const need = shortBy(r, h) - (h[-1] || 0); if (need < bn) { bn = need; best = r; } } return best; }
+// ROWSWEEP (22 Dec): both face-up Food go back into the pile and two new ones are turned up
+function sweepRow(g) { const old = g._frow || (g._frow = []), k = old.length || +(process.env.FOODROW ?? 2); const n0 = old.length; for (let i = 0; i < k; i++) { const f = E.foodCol(g); if (!f) break; old.push(f); } old.splice(0, n0); while (old.length < +(process.env.FOODROW ?? 2)) { const f = E.foodCol(g); if (!f) break; old.push(f); } }   // the two swapped out can't come straight back
 // take 1 Food at market: a face-up one from the row (FOODROW, default 2) or the top of the pile
 function takeIng(g, p, choice) {
   const row = g._frow || []; let pick = -1;
+  while (row.length < +(process.env.FOODROW ?? 2)) { const f = E.foodCol(g); if (!f) break; row.push(f); }   // the pile had run out: fill the row again
   const r = bestRecipe(g, p), h = ingHave(p);
   if (choice != null && !p.bot) pick = choice >= 0 && choice < row.length ? choice : -1;
-  else if (r) pick = row.findIndex(f => r.includes(f.ing) && !h[f.ing]);
-  const got = pick >= 0 ? row.splice(pick, 1)[0] : E.foodCol();
-  if (pick >= 0) row.push(E.foodCol());
+  else if (r) { const miss = missing(r, h); pick = row.findIndex(f => miss.includes(f.ing)); }
+  if (pick < 0 && process.env.ROWSWEEP) {   // ROWSWEEP (22 Dec): there is no blind take. If neither face-up Food will do, both go back and two new ones are turned up, then you take one
+    sweepRow(g); E.logAdd(g, `${p.name} swaps the face-up Food for two new ones: ${row.map(f => E.INGREDIENTS[f.ing]).join(' and ')}.`);
+    if (global.__v5) global.__v5.sweeps = (global.__v5.sweeps || 0) + 1;
+    if (r) { const miss = missing(r, h); pick = row.findIndex(f => miss.includes(f.ing)); } if (pick < 0 && row.length) pick = 0;
+  }
+  const got = pick >= 0 ? row.splice(pick, 1)[0] : E.foodCol(g);
+  if (!got) { E.logAdd(g, `The Food pile is empty: ${p.name} takes no Food.`); return; }
+  if (pick >= 0) { const f = E.foodCol(g); if (f) row.push(f); }
+  E.logAdd(g, `${p.name} ${process.env.MKNOCARD ? 'takes' : 'goes to market and takes'} ${pick >= 0 ? `the face-up ${E.INGREDIENTS[got.ing]}` : 'a Food off the pile'}.`);   // everyone at the table sees this
   p.hand.push({ id: E.rid(), card: 'food', ...got });
   if (global.__v5) global.__v5.mkfood = (global.__v5.mkfood || 0) + 1;
   if (global.__rc) global.__rc[pick >= 0 ? 'faceup' : 'blind']++;
@@ -560,7 +576,7 @@ function legalActions(g, p) {
       if (vics.length) push({ id: c.id, type: t, needsTarget: true, needsRat: 'target', targets: vics.map(o => o.id), label: t === 'stink' ? 'Stink Bomb (costs a star on Stink Inspection)' : 'Ear Tag (rat goes on Pest Control)' });
     }
     if ((t === 'muzzle' || t === 'disease') && process.env.NERFS) {
-      const ok = r => !r._g && r.prop !== 'no_explode' && (t === 'muzzle' ? (r.prop && !r._muzzled) : (r._dis || 0) < 1);
+      const ok = r => !r._g && r.prop !== 'no_explode' && (t === 'muzzle' ? (r.prop && r.prop !== 'sabotage' && r.prop !== 'trap' && !r._muzzled) : (r._dis || 0) < 1);
       const vics = freeZones(opps).filter(o => o.rats.some(ok));
       if (vics.length) push({ id: c.id, type: t, needsTarget: true, needsRat: 'target', targets: vics.map(o => o.id), label: t === 'muzzle' ? 'Muzzle (rat loses its ability)' : 'Disease (+1 heat)' });
     }
@@ -580,7 +596,7 @@ function legalActions(g, p) {
     // ---- kleptomaniac: steal random card from any opponent with cards ----
     if (t === 'klepto' && true) {
       const raid = o => process.env.KLEPTOROW && (o._rows || []).some(r => r.length);   // KLEPTOROW (test, 19 Dec): or take 1 Food out of a rival's unfinished dish
-      const vics = opps.filter(o => (process.env.ROWS ? o.hand.some(c => c.card !== 'food') : o.hand.length) || raid(o));
+      const vics = (process.env.V5 ? freeZones(opps) : opps).filter(o => (process.env.ROWS ? o.hand.some(c => c.card !== 'food') : o.hand.length) || raid(o));
       if (vics.length) push({ id: c.id, type: t, needsTarget: true, targets: vics.map(o => o.id), label: process.env.KLEPTOROW ? 'Kleptomaniac (steal a card, or 1 Food from a dish)' : 'Kleptomaniac (steal a card)' });
     }
     // ---- KIT Food cards (test, 21 Dec) ----
@@ -599,7 +615,7 @@ function legalActions(g, p) {
       if (shieldable.length) push({ id: c.id, type: 'cat', needsRat: true, label: 'Cat — shield a rat' });
     }
     // ---- board up ----
-    if (t === 'deepclean' && (p.territorial > 0 || (process.env.TRAPCLEAN && (p.traps || []).length) || p.rats.some(r => r._muzzled || r._dis || r._stink || r._tag || r._chilliBy)))
+    if (t === 'deepclean' && (p.territorial > 0 || (process.env.TRAPCLEAN && (p.traps || []).length) || p.rats.some(r => r._muzzled || r._dis || r._stink || r._tag || r._chilliBy || r._pillFrom != null)))
       push({ id: c.id, type: t, label: 'Deep Clean (clear every rival card off your kitchen)' });
     // ---- back door: swap one of your rats for the top of the rat deck (23 Nov) ----
     if (t === 'backdoor' && p.rats.length && !(p.territorial > 0) && (g.bins.length || g.alley.length))
@@ -635,7 +651,7 @@ function legalActions(g, p) {
     if (t === 'gambit' && true && g.deck.length)
       push({ id: c.id, type: t, label: 'Gambit (look at top 3)' });
     if (t === 'inherit' && true) {
-      const vics = opps.filter(o => !o._inheritBy);
+      const vics = (process.env.V5 ? freeZones(opps) : opps).filter(o => !o._inheritBy);
       if (vics.length) push({ id: c.id, type: t, needsTarget: true, targets: vics.map(o => o.id), label: 'Inheritance (place on a rival)' });
     }
   }
@@ -726,7 +742,7 @@ function legalActions(g, p) {
         push({ type: 'feed', ratId: r.id, feed: 'eat',   label: 'Feed the Larder (1 Food → eat it, +1 star)' });
       if (r.prop === 'alpha_feed' && !p._alphaGuard && !process.env.SHEET)
         push({ type: 'feed', ratId: r.id, feed: 'alpha', label: 'Feed the Alpha (1 Food → no poaching until your next turn)' });
-      if (r.prop === 'feed_grow' && r.w < 3)
+      if (r.prop === 'feed_grow' && r.w < 3 && r._pillFrom == null)
         push({ type: 'feed', ratId: r.id, feed: 'grow', label: 'Feed the Hog (1 Food → +1 weight)' });
       else if (process.env.GROW && r._max != null && r.w < r._max && r._pillFrom == null)
         push({ type: 'feed', ratId: r.id, feed: 'grow', label: `Feed the ${r.name} (1 Food → weight ${r.w + 1} of ${r._max})` });
@@ -760,7 +776,10 @@ function legalActions(g, p) {
     for (const o of placeOptions(g, p)) acts.push(o);
     for (const i of cookable(g, p)) { const rr = recipeAt(g, p, i); acts.push({ type: 'cook', recipe: i, label: `Cook ${i === 'sig' ? 'your signature dish, ' : ''}${rr.map(x => E.INGREDIENTS[x]).join(' + ')} (${rr.length} Food → a Golden Spoon)` }); }
     const mk = acts.findIndex(a => a.type === 'v5card' && a.food == null);
-    if (mk >= 0 && !p.bot) { const base = acts[mk]; const opts = (g._frow || []).map((f, i) => ({ ...base, food: i, label: `Go to market: draw 1 card and take the face-up ${E.INGREDIENTS[f.ing]}` })); opts.push({ ...base, food: -1, label: 'Go to market: draw 1 card and take the top Food of the pile' }); acts.splice(mk, 1, ...opts); }
+    if (mk >= 0 && !p.bot) { const base = acts[mk]; const opts = (g._frow || []).map((f, i) => ({ ...base, food: i, label: `Go to market: draw 1 card and take the face-up ${E.INGREDIENTS[f.ing]}` })); if (process.env.MKNOCARD) for (const o of opts) o.label = o.label.replace('Go to market: draw 1 card and take', 'Take');
+      if (process.env.ROWSWEEP) { if (!(p._v5 && p._v5.swept) && opts.length) opts.push({ type: 'sweep', label: 'Swap both face-up Food for 2 new ones' }); }
+      else opts.push({ ...base, food: -1, label: process.env.MKNOCARD ? 'Take the top Food of the pile' : 'Go to market: draw 1 card and take the top Food of the pile' });
+      acts.splice(mk, 1, ...opts); }
   }
   if (process.env.OWNONCE && p._ownDone) { for (const a of acts) if (a.type === 'delivery' && a.targets) a.targets = a.targets.filter(t => t !== p.id); const keep = acts.filter(a => !V5DEF[a.type] && !(a.type === 'delivery' && a.targets && !a.targets.length)); acts.length = 0; acts.push(...keep); }
   return acts;
@@ -809,7 +828,8 @@ const FORAGEMAP = () => Object.fromEntries((process.env.FORAGEMAP || 'plain:mix,
 const FORAGE_EVENT = { tuck: 1, hurt: 1, fight: 1 };   // conditions that are events, not states
 const FORAGE_N = { tuck: 1, hurt: 1, pair: 1, twobreeds: 1, stars3: 1, pouchfull: 1, fewrats: 1, six: 1, four: 2, mix: 1, light: 1, triple: 1, five: 2, pairs: 2, fill: 2, low: 1, fewest: 1, empty: 1, big: 1, fight: 1 };
 function forageFood(g, q, why, n = 1, cond, rid) {
-  for (let k = 0; k < n; k++) q.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
+  let got = 0; for (let k = 0; k < n; k++) if (giveFood(g, q)) got++;
+  if (!got) { E.logAdd(g, `${q.name}'s ${why.split(':')[0]} finds no Food: the Food pile is empty.`); return; }
   if (g._evOn) (g._forageQ = g._forageQ || []).push({ p: q.id, ratId: rid || null, n });
   if (global.__v5) { global.__v5.forage = (global.__v5.forage || 0) + n; if (cond) global.__v5['fg_' + cond] = (global.__v5['fg_' + cond] || 0) + 1; }
   E.logAdd(g, `${q.name} takes ${n} Food (${why}).`);
@@ -941,7 +961,7 @@ function apply(g, p, act, targetId, ratId) {
       if (process.env.V5) { const c5 = v5cat(p, act, targetId); if (c5 !== 'free') { p._v5.total++; p._v5[c5] = true; } }
       if (!p._hitZones) p._hitZones = {}; p._hitZones[t.id] = true;
       if (global.__v5) global.__v5.wok = (global.__v5.wok || 0) + 1;
-      E.logAdd(g, `${t.name} wok-blocks ${p.name}'s ${act.type}.`);
+      E.logAdd(g, `${t.name} wok-blocks ${p.name}'s ${act.type === 'play_ratato' ? 'Hot Ratato' : (E.CARDS[act.type] || {}).name || act.type}.`);
       EV.mark(g, { k: 'wok', by: p.id, target: t.id, type: act.type, key: E.CARDS[act.type] ? act.type : null });
       return;
     }
@@ -952,6 +972,7 @@ function apply(g, p, act, targetId, ratId) {
   const held = act.id ? p.hand.find(c => c.id === act.id) : null;
   const res = apply0(g, p, act, targetId, ratId);
   if (act.type === 'cook') { tryCook(g, p, act.recipe); return; }
+  if (act.type === 'sweep') { sweepRow(g); if (p._v5) p._v5.swept = true; E.logAdd(g, `${p.name} swaps the face-up Food for two new ones: ${g._frow.map(f => E.INGREDIENTS[f.ing]).join(' and ')}.`); return; }
   if (process.env.OWNONCE && (V5DEF[act.type] || (act.type === 'delivery' && targetId === p.id))) p._ownDone = true;
   if (process.env.KROUND && targetId && targetId !== p.id && !['feed', 'v5rat', 'v5card', 'v5food', 'end'].includes(act.type)) { g._roundHit = g._roundHit || {}; g._roundHit[targetId] = true; }
   if (hk) global.__applyHook.post(hk);
@@ -985,6 +1006,8 @@ function apply0(g, p, act, targetId, ratId) {
       if (process.env.MKFOOD && p.alive) p.hand.push({ id: E.rid(), card: 'food', ...foodCol() });
       return;
     }
+    // MKNOCARD (test, 22 Dec): draw 1 card, then take 1 Food or 1 rat, then play cards. Taking Food draws no card, except with a Hairless triple
+    if (act.type === 'v5card' && process.env.MKNOCARD) { takeIng(g, p, act.food); S.food = (S.food || 0) + 1; S.card++; if (E.tribCols(p, 'a').length) { const c = E.drawCard(g); if (c) resolveDraw(g, p, c, true); } return; }
     if (act.type === 'v5card' && process.env.TRIBA3 && E.tribCols(p, 'a').length) {
       // TRIBA3 (7 Dec, Koko): with a Hairless triple, "draw another card" = look at the top 3 market cards, keep 2, put 1 on the bottom
       if (process.env.MARKETFOOD) for (let k = 0; k < +(process.env.MARKETFOODN || 1); k++) { if (process.env.RECIPES) takeIng(g, p, act.food); else p.hand.push({ id: E.rid(), card: 'food', ...foodCol() }); S.food = (S.food || 0) + 1; }
@@ -1025,7 +1048,7 @@ function apply0(g, p, act, targetId, ratId) {
       cols: shownCols, at: (g.lastPlayedSeq = (g.lastPlayedSeq || 0) + 1),
     };
   }
-  const ATTACKS = ["mole","poach","play_ratato","hotratato","switch","chilli","territorial","fire","klepto","shakedown"];
+  const ATTACKS = ["mole","poach","play_ratato","hotratato","switch","chilli","territorial","fire","klepto","shakedown",...(process.env.V5 ? ["pill","muzzle","disease","fight","inherit","stink","eartag"] : [])];   // 22 Dec: these last ones never marked the kitchen, so one player could hit the same kitchen again in the same turn
   if (t && t.id !== p.id && ATTACKS.includes(act.type)) { if(!p._hitZones) p._hitZones={}; p._hitZones[t.id] = true; }
   const takeCard = (id) => {
     const i = p.hand.findIndex(c => c.id === id);
@@ -1050,6 +1073,7 @@ function apply0(g, p, act, targetId, ratId) {
       for (const r of p.rats) {
         if (r._muzzled) { r.prop = r._muzzled; r._muzzled = null; n++; }
         if (r._dis) { r.heat -= 1; r._dis = 0; n++; }
+        if (r._pillFrom != null) { r.w = r._pillFrom; r._pillFrom = null; r._pillUntil = null; n++; }   // Koko, 22 Dec: Deep Clean clears a Diet Pill too
         if (r._stink) { r._stink = 0; n++; } if (r._tag) { r._tag = 0; n++; } if (r._chilliBy) { r._chilliBy = null; n++; }
       }
       if (p.territorial) { p.territorial = 0; p._terrBy = null; n++; }
@@ -1077,8 +1101,8 @@ function apply0(g, p, act, targetId, ratId) {
       bin(takeCard(act.id));   // spend the Last Resort card
       p.rats = p.rats.filter(x => x.id !== r.id); g.bins.push({ id: r.id, rat: r });
       const lr = process.env.LRFLAT ? +process.env.LRFLAT : r.w;
-      p.stars = Math.min((p.maxStars || E.STARS), p.stars + lr); p._actedBuild = true;
-      E.logAdd(g, `${p.name} plays Last Resort and eats a ${r.name} for ${r.w} star(s).`); break;
+      const was = p.stars; p.stars = Math.min((p.maxStars || E.STARS), p.stars + lr); p._actedBuild = true;
+      { const n = p.stars - was; E.logAdd(g, `${p.name} plays Last Resort and eats a ${r.name}: ${n ? `+${n} star${n > 1 ? 's' : ''}` : 'no stars to win back'}.`); } break;
     }
     case 'mole': { bin(takeCard(act.id)); E.fireMole(g, p, t); p._actedAttack = true; break; }
     case 'sched1': case 'sched2': {
@@ -1137,7 +1161,7 @@ function apply0(g, p, act, targetId, ratId) {
       const c = takeCard(act.id); if (!c || !c.ratcard) { p._actedAttack = true; break; }
       E.ratEnters(g, t, c.ratcard);   // enters rival kitchen; 0 weight so no win
       p._actedAttack = true; p._playedRat = true;
-      E.logAdd(g, `${p.name} deploys a Ratato Rat into ${t.name}'s kitchen.`); break;
+      E.logAdd(g, process.env.V5 ? `${p.name} throws a Hot Ratato into ${t.name}'s kitchen.` : `${p.name} deploys a Ratato Rat into ${t.name}'s kitchen.`); break;
     }
     case 'switch': {
       bin(takeCard(act.id));
@@ -1232,7 +1256,7 @@ function apply0(g, p, act, targetId, ratId) {
     }
     case 'muzzle': case 'disease': {
       bin(takeCard(act.id));
-      const ok = r => !r._g && r.prop !== 'no_explode' && (act.type === 'muzzle' ? (r.prop && !r._muzzled) : (r._dis || 0) < 1);
+      const ok = r => !r._g && r.prop !== 'no_explode' && (act.type === 'muzzle' ? (r.prop && r.prop !== 'sabotage' && r.prop !== 'trap' && !r._muzzled) : (r._dis || 0) < 1);
       const r = (ratId && t.rats.find(x => x.id === ratId && ok(x))) || t.rats.find(ok);
       if (r && E.tryCat(g, t, r)) { E.logAdd(g, `${t.name}'s Cat shields the ${r.name}.`); p._actedAttack = true; break; }   // Cat blocks anything aimed at its rat
       if (r && act.type === 'muzzle') { r._muzzled = r.prop; r.prop = null; E.logAdd(g, `${p.name} muzzles ${t.name}'s ${r.name}.`); }
@@ -1352,8 +1376,8 @@ function apply0(g, p, act, targetId, ratId) {
     }
     case 'sniff': {
       bin(takeCard(act.id)); const h = ingHave(p); const r = bestRecipe(g, p) || [];
-      const three = [0, 1, 2].map(() => ({ id: E.rid(), card: 'food', ...foodCol() }));
-      const pick = three.find(c => r.includes(c.ing) && !h[c.ing]) || three.find(c => c.ing === -1) || three[0];
+      const three = [0, 1, 2].map(() => E.foodCol(g)).filter(Boolean).map(f => ({ id: E.rid(), card: 'food', ...f })); if (!three.length) { E.logAdd(g, `${p.name} sniffs at an empty Food pile.`); break; }
+      const pick = three.find(c => missing(r, h).includes(c.ing)) || three.find(c => c.ing === -1) || three[0];
       p.hand.push(pick); E.logAdd(g, `${p.name} sniffs 3 Food and takes ${E.INGREDIENTS[pick.ing]}.`); break;
     }
     case 'shakedown': {
@@ -1431,8 +1455,8 @@ function apply0(g, p, act, targetId, ratId) {
       break;
     }
     case 'paytrap': {
-      const c = p.hand.find(x => x.card === 'food'); if (!c || !(p.traps || []).length) break;
-      p.hand.splice(p.hand.indexOf(c), 1); const tr = p.traps.shift(); g.bins.push({ id: tr.id, rat: tr });
+      if (!(p.traps || []).length || !payFood(g, p, 1)) break;
+      const tr = p.traps.shift(); g.bins.push({ id: tr.id, rat: tr });
       if (!process.env.RATDISC) { while (g.alley.length) g.bins.push(g.alley.pop()); E.refillAlley(g); }
       E.logAdd(g, `${p.name} pays 1 Food to get rid of a Rat Trap.`);
       if (global.__v5) global.__v5.trapPaid = (global.__v5.trapPaid || 0) + 1;
@@ -1500,6 +1524,7 @@ function apply0(g, p, act, targetId, ratId) {
         p._alphaGuard = true;
       } else if (act.feed === 'grow') {
         fr.w = Math.min(process.env.GROW && fr._max != null ? fr._max : 3, fr.w + 1); if (process.env.HEATW) fr.heat = Math.max(1, fr.w) + (fr._dis || 0);
+        fr._ate = [...(fr._ate || []), ...(p._paidFood || [])];   // the Food stays tucked under the rat
         if (global.__v5) global.__v5.grow = (global.__v5.grow || 0) + 1;
         E.logAdd(g, `${p.name} feeds the ${fr.name} — it grows to weight ${fr.w}.`);
       } else if (act.feed === 'spice') {
@@ -1658,7 +1683,7 @@ function botTurnV5(g, p) {
     if (choice && choice.type === 'end') choice = null;
     if (!choice) {
       // urgent defence
-      if (!choice && has('deepclean')) { const nn = (process.env.TRAPCLEAN ? 2 * (p.traps || []).length : 0) + p.rats.reduce((s, r) => s + (r._muzzled ? 1 : 0) + (r._dis ? 1 : 0) + (r._stink ? 1 : 0) + (r._tag ? 2 : 0) + (r._chilliBy ? 2 : 0), 0) + (p.territorial ? 1 : 0); if (nn >= 2) choice = has('deepclean'); }
+      if (!choice && has('deepclean')) { const nn = (process.env.TRAPCLEAN ? 2 * (p.traps || []).length : 0) + p.rats.reduce((s, r) => s + (r._muzzled ? 1 : 0) + (r._dis ? 1 : 0) + (r._stink ? 1 : 0) + (r._tag ? 2 : 0) + (r._chilliBy ? 2 : 0) + (r._pillFrom != null ? 2 : 0), 0) + (p.territorial ? 1 : 0); if (nn >= 2) choice = has('deepclean'); }
       if (!choice && has('food_clean')) { const nr = p.rats.find(r => r._tag || r._chilliBy) || p.rats.find(r => r._stink || r._dis) || p.rats.find(r => r._muzzled); if (nr && (nr._tag || nr._chilliBy || nr._stink || foodTotal(p) >= 4)) { choice = has('food_clean'); choice._own = nr.id; } }
       if (!choice && has('tonic_heal') && p.stars <= (p.maxStars || E.STARS) - 2) choice = has('tonic_heal');
       if (threat >= p.stars || p.stars <= 2) choice = choice || has('tonic_heal') || has('food_heal') || (p.stars <= 2 && has('eat_lastresort')) || (threat >= p.stars && has('boardup'));
@@ -1671,7 +1696,7 @@ function botTurnV5(g, p) {
       const h = ingHave(p), r = bestRecipe(g, p) || [], miss = shortBy(r, h) - (h[-1] || 0);
       const big = (a) => opps.filter(o => a.targets.includes(o.id)).sort((x, y) => y.hand.length - x.hand.length)[0];
       const near = opps.filter(o => (o._badges || 0) >= +(process.env.CROWNS || 3) - 1).length;
-      if (has('askvendor') && miss >= 1 && miss <= 2) { const a = has('askvendor'), o = big(a); if (o) { choice = a; choice._tgt = o.id; choice.ing = r.find(x => !h[x]); } }
+      if (has('askvendor') && miss >= 1 && miss <= 2) { const a = has('askvendor'), o = big(a); if (o) { choice = a; choice._tgt = o.id; choice.ing = missing(r, h)[0]; } }
       else if (has('sniff') && miss >= 1) choice = has('sniff');
       else if (has('swapshop') && miss === 1 && foodTotal(p) >= 2) { const a = has('swapshop'), o = big(a); if (o) { choice = a; choice._tgt = o.id; } }
       else if (has('offmenu') && near) choice = has('offmenu');
@@ -1685,7 +1710,7 @@ function botTurnV5(g, p) {
         if (has('boardup') && (threat > 0 || armedRival) && !p._boardedThisRound) choice = has('boardup');
         else if (has('deepclean') && nerfed.length >= 1) choice = has('deepclean');
         else if (has('backdoor') && nerfed.length) { choice = has('backdoor'); choice._own = nerfed[0].id; }
-        else if (has('cat') && p.rats.some(r => !r.shielded)) choice = has('cat');
+        else if (has('cat') && p.rats.some(r => !r._catShield)) choice = has('cat');
       }
       // a whim: people don't always play the 'best' card
       if (!choice && Math.random() < PP.noise) {
@@ -1784,6 +1809,10 @@ function botTurnV5(g, p) {
         else choice = best;
       } else if (best && best.type !== 'end') choice = best;   // ad: second play of the other category
     }
+    // EAGER (test, 22 Dec): a player who empties their hand. After the ordinary turn, every card that can be aimed at a rival is played too
+    if ((!choice || choice.type === 'end') && (process.env.EAGER === 'all' || (process.env.EAGER && p.id === process.env.EAGER))) {
+      for (const t of ['pill', 'chilli', 'poach', 'sched2', 'sched1', 'disease', 'muzzle', 'territorial', 'hotratato', 'play_ratato', 'fight', 'inherit', 'klepto', 'delivery', 'cat', 'deepclean', 'boardup']) { const a = acts.find(x => x.type === t && !x.disabled && (!x.targets || x.targets.some(id => id !== p.id))); if (a) { choice = a; break; } }
+    }
     if (!choice || choice.type === 'end') break;
     const tr = resolveTR(g, p, choice, lead, PP);
     if (!tr) break;
@@ -1806,7 +1835,9 @@ function resolveTR(g, p, choice, lead, PP) {
       } else if (choice.type === 'hotratato') {
         // dump the biggest liability; a triple-chaser keeps rats of a breed it holds 2+ of
         const keep = r => (PP && PP.triples && r.col && colCount(p.rats, r.col) >= 2) ? 2 : 0;
-        const r = p.rats.slice().sort((a, b) => ((b.heat - keep(b)) - (a.heat - keep(a))) || (a.w - b.w))[0]; ratId = r && r.id;
+        const pool = p.rats.filter(r => !r._catShield);   // never the rat it has just put a Cat on
+        const junk = x => x.heat - 1.5 * x.w - keep(x) + (x._dis ? 1 : 0) + (E.opponents(g, p).some(o => o.armed && (o.armed.cols || []).includes(x.col)) ? 1 : 0);   // a hot, light rat is worth dumping; a Fat Rat is a gift of weight (22 Dec)
+        const r = pool.sort((a, b) => junk(b) - junk(a) || a.w - b.w)[0]; if (!r || r.w >= 2) return null; ratId = r.id;
       } else if (choice.type === 'poach' && target) {
         const t = g.players.find(x => x.id === target);
         const pool = t ? t.rats.filter(r => !r._g && r.prop !== 'no_steal' && r.prop !== 'no_move' && r.w <= 1) : [];

@@ -81,7 +81,7 @@ const T = {
   lastresort: ['Last Resort', 'A dish so good it wins customers back: <b>eat one of your rats</b> (it goes back into the rat deck) and <b>regain stars equal to its weight</b>, up to your starting stars. A weight-0 rat gives none.'],
   backdoor: ['Back Door', 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then <b>take the top rat</b>. Not while a Territorial is on you.'],
   cat: ['Cat', 'Place on one of your rats: it\'s <b>shielded</b> from the next card aimed at it.'],
-  deepclean: ['Deep Clean', 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Hot Chilli, Territorial.'],
+  deepclean: ['Deep Clean', 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Diet Pill, Hot Chilli, Territorial.'],
   delivery: ['Special Delivery', 'Put the top rat of the rat deck into <b>any</b> kitchen (not into a full kitchen). Counts as Attack or Defend, by where it goes.'],
   grease: ['Grease the Palm', 'On another player\'s turn: <b>cancel one inspection</b> aimed at you. Played for you automatically.'],
   wok: ['Wok Block', 'On another player\'s turn: <b>cancel any other attack</b> aimed at you. Played for you automatically.'],
@@ -153,7 +153,6 @@ $('btnBotHard').onclick = () => socket.emit('addBot', 'hard');
 $('btnStart').onclick = () => socket.emit('start');
 $('trTurn').onchange = e => socket.emit('setTrial', { key: 'turn', on: e.target.checked });
 $('trRows').onchange = e => socket.emit('setTrial', { key: 'rows', on: e.target.checked });
-$('trInsp').onchange = e => socket.emit('setTrial', { key: 'insp', on: e.target.checked });
 $('btnLobbyLeave').onclick = () => leaveTable();
 $('btnCopy').onclick = async () => {
   const link = location.origin + '/?table=' + (LOBBY && LOBBY.code);
@@ -165,8 +164,8 @@ socket.on('room', r => {
   LOBBY = Object.assign(LOBBY || {}, r);
   $('joinForms').hidden = true; $('roomBox').hidden = false;
   if (r.code) { $('roomCode').textContent = r.code; store.set('rk_room', r.code); }
-  if (LOBBY.trial) { $('trTurn').checked = !!LOBBY.trial.turn; $('trRows').checked = !!LOBBY.trial.rows; $('trInsp').checked = !!LOBBY.trial.insp; }
-  if (LOBBY.host) { const h = LOBBY.host === YOU; $('trTurn').disabled = !h; $('trRows').disabled = !h; $('trInsp').disabled = !h; }
+  if (LOBBY.trial) { $('trTurn').checked = !!LOBBY.trial.turn; $('trRows').checked = !!LOBBY.trial.rows; }
+  if (LOBBY.host) { const h = LOBBY.host === YOU; $('trTurn').disabled = !h; $('trRows').disabled = !h; }
   $('roomPlayers').innerHTML = r.players.map((p, i) => `<li><span class="sw" style="--c:${SEATCOL[i % 8]}"></span>${esc(p.name)}<span class="tag">${p.bot ? 'Bot' : p.id === YOU ? 'You' : p.connected === false ? 'Offline' : ''}</span></li>`).join('');
 });
 socket.on('err', m => { $('errBox').textContent = m; setTimeout(() => { $('errBox').textContent = ''; }, 4000); });
@@ -232,7 +231,7 @@ function showRoulette() {
 }
 function renderTop() {
   const m = S.market;
-  const trialTag = S.trial && (S.trial.turn || S.trial.rows || S.trial.insp) ? `<small class="trialtag">Trial: ${[S.trial.turn ? 'draw then play' : '', S.trial.rows ? 'Food in dishes' : '', S.trial.insp ? 'fewer inspections' : ''].filter(Boolean).join(' · ')}</small>` : '';
+  const trialTag = S.trial && (S.trial.turn || S.trial.rows) ? `<small class="trialtag">Trial: ${[S.trial.turn ? 'simple turn' : '', S.trial.rows ? 'Food in dishes' : ''].filter(Boolean).join(' · ')}</small>` : '';
   $('mdChip').innerHTML = S.recipes ? `<span class="t">${S.recipes.length} recipes · tap to see<small>Food: ${(S.foodRow || []).map(esc).join(', ') || '–'} · ${S.spoonsToWin || 3} spoons win</small>${trialTag}</span>`
     : m ? `<span class="mdart">${ART.days[m.event] || ''}</span><span class="t">${esc(m.name)}<small>Market Day · tap to read</small></span>` : '<span class="t">No Market Day yet</span>';
   $('roundTxt').textContent = 'Round ' + (S.round || 1);
@@ -536,7 +535,7 @@ function renderBar() {
     return;
   }
   if (fire) msg.push('<span class="warn">Your inspection is ready. Fire it this turn or it expires.</span>');
-  if (S.trial && S.trial.turn) msg.push(u.drew ? '<b>Now play:</b> tap any lit card, cook or feed if you can, then end your turn.' : '<b>Your turn: draw first.</b> Go to market (a card and 1 Food) or take a rat. Then play cards.');
+  if (S.trial && S.trial.turn) msg.push(u.drew ? '<b>Now play:</b> tap any lit card, cook or feed if you can, then end your turn.' : '<b>Your turn.</b> Take 1 Food or take a rat. Then play cards.');
   else if (u.drew) msg.push('Done for this turn. Fire or feed if you can, then end your turn.');
   else if (u.total) msg.push(`You've played ${u.total} card${u.total > 1 ? 's' : ''}. Play more, or end your turn.${S.kround ? ' Each rival kitchen can be attacked once a round.' : ''}`);
   else msg.push(S.rules && S.rules.noHeal ? (S.rules.market ? '<b>Your turn.</b> Tap a lit card to play it, or take a rat, or go to market (a card and 1 Food).' : '<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food.') : '<b>Your turn.</b> Tap a lit card to play it, or take a rat, draw a card, or take Food. Healing (1 Food = 1 star) counts as playing cards.');
@@ -550,8 +549,9 @@ function renderBar() {
   const mkts = acts.filter(a => a.type === 'v5card'), cooks = acts.filter(a => a.type === 'cook'), places = acts.filter(a => a.type === 'place');
   places.forEach((a, i) => { h += btn('bPlace' + i, a.row >= 0 ? `Dish ${a.row + 1}: add ${esc(a.label.split(' ')[1])}` : `New dish: ${esc(a.label.split('with ')[1] || '')}`, ''); });
   cooks.forEach((a, i) => { h += btn('bCook' + i, 'Cook ' + esc((S.recipes && S.recipes[a.recipe] || []).join(' + ')) + ' → 🥄', 'primary'); });
-  if (mkts.length > 1) mkts.forEach((a, i) => { h += btn('bCard' + i, a.food >= 0 ? 'Market: card + ' + esc((S.foodRow || [])[a.food] || 'Food') : 'Market: card + top Food'); });
+  if (mkts.length > 1) mkts.forEach((a, i) => { h += btn('bCard' + i, (S.rules && S.rules.noCard ? 'Take ' : 'Market: card + ') + (a.food >= 0 ? esc((S.foodRow || [])[a.food] || 'Food') : 'top Food')); });
   else if (by('v5card')) h += btn('bCard', S.rules && S.rules.market ? 'Go to market: card + Food' : 'Draw a card');
+  if (by('sweep')) h += btn('bSweep', 'Swap both Food for new ones', 'quiet');
   if (by('v5food')) h += btn('bFood', 'Take Food');
   if (by('food_heal')) h += btn('bHeal', S.rules && S.rules.noHeal ? 'Dumbo triple: 1 Food → 1 ★' : 'Heal: 1 Food → 1 ★');
   if (feeds.length) h += btn('bFeed', 'Feed a rat');
@@ -567,7 +567,7 @@ function renderBar() {
   const on = (id, f) => { if ($(id)) $(id).onclick = ev => busy ? deferTap('#' + id) : f(ev); };
   on('bFire', () => choose(fire));
   on('bRat', () => send(by('v5rat'))); on('bCard', () => send(by('v5card'))); on('bFood', () => send(by('v5food'))); on('bHeal', () => send(by('food_heal')));
-  on('bEnd', () => send(by('end')));
+  on('bEnd', () => send(by('end'))); on('bSweep', () => send(by('sweep')));
   mkts.forEach((a, i) => on('bCard' + i, () => send(a, null, null, { food: a.food }))); cooks.forEach((a, i) => on('bCook' + i, () => send(a, null, null, { recipe: a.recipe }))); places.forEach((a, i) => on('bPlace' + i, () => send(a, null, null, { food: a.food, row: a.row })));
   on('bBreed', () => send(by('breed')));
   on('bBait', () => startBait(by('bait')));
@@ -617,7 +617,7 @@ function whyNot(c) {
   if (k === 'grease' || k === 'wok') return 'A reaction: it plays for you automatically when a rival attacks you.';
   if (k === 'food') return S.recipes ? 'Food is for cooking a recipe (a Cook button shows when you hold what it asks for), feeding a rat or sending a Rat Trap away.' : 'Spend Food by feeding a rat: use Feed a rat on your turn.';
   if (!myTurn()) return 'You can play this on your turn.';
-  if (S.trial && S.trial.turn) { if (!u.drew) return 'Draw first: go to market or take a rat. Then you can play cards.'; }
+  if (S.trial && S.trial.turn) { if (!u.drew) return 'Take 1 Food or a rat first. Then you can play cards.'; }
   else if (u.drew) return 'You took a rat, Food or a card this turn, so no cards can be played.';
   if (/^wd_/.test(k)) return 'This fires when drawn.';
   const m = { poach: 'No rival has a weight-1 rat you can poach, or you already attacked those kitchens this turn.', cat: 'None of your rats can take a Cat.', lastresort: 'You need a rat to eat.',
@@ -757,17 +757,17 @@ function showRecipeRules() {
   const cook = S.rows ? 'Once a turn, put 1 Food into a dish. A dish that matches a recipe is cooked at once: take a Golden Spoon.' : 'Cook one recipe a turn: spend the Food it asks for, take a Golden Spoon. The recipe stays on the table.';
   showSheet(`<h2>How to win</h2>
     <p>First to <b>${n} Golden Spoons</b>. Two ways to earn one:</p>
-    <p><b>Rat King:</b> start your turn with ${w} or more rat weight.<br><b>Cook:</b> make one of the ${S.recipes.length} recipes on the table.</p>
+    <p><b>Rat King:</b> start your turn with ${w} or more rat weight.${S.rules && S.rules.crownPay ? ' Then your heaviest rat goes back into the rat deck.' : ''}<br><b>Cook:</b> make one of the ${S.recipes.length} recipes on the table.</p>
     <p>You also win if every other stall is shut down.</p>
     <h2>Your turn</h2>
     <p>1. Cards on your rats resolve (a Hot Chilli goes off). Then the Rat King check. Then Food from rats whose <b>Food</b> condition holds.</p>
-    ${turn ? '<p>2. <b>Draw first:</b> 1 market card and 1 Food, <b>or</b> the top rat.</p><p>3. <b>Then play</b> any cards you like.</p>' : '<p>2. Draw 1 market card. A Snap Inspection fires on you; a Market Day fires for everyone and you draw again.</p><p>3. Make one choice: <b>play cards</b>, <b>take a rat</b>, or <b>go to market</b> (1 market card and 1 Food).</p>'}
-    <p>When you play cards: attack each rival kitchen once a turn, and play one card on your own kitchen.</p>
+    ${turn ? '<p>2. <b>Draw</b> 1 market card. A Snap Inspection fires on you; a Market Day fires for everyone and you draw again.</p><p>3. <b>Take</b> 1 Food or the top rat of the rat deck.</p><p>4. <b>Play</b> any cards you like.</p>' : '<p>2. Draw 1 market card. A Snap Inspection fires on you; a Market Day fires for everyone and you draw again.</p><p>3. Make one choice: <b>play cards</b>, <b>take a rat</b>, or <b>go to market</b> (1 market card and 1 Food).</p>'}
+    <p>When you play cards: attack each rival kitchen once a turn, and play one card on your own kitchen.</p>${S.rules && S.rules.sweep ? '<p><b>Taking Food:</b> take one of the 2 face-up Food and turn up another. If you want neither, first swap both for 2 new ones.</p>' : ''}
     <p><b>Free any time on your turn:</b> ${S.rows ? 'add to a dish' : 'cook'}; fire an inspection you armed last turn; feed rats (each once); send a Rat Trap away (bait it with a rat, or pay 1 Food).</p>
     <h3>Food</h3><p>${cook} ${S.rows ? '' : 'Food comes in 5 categories: Carb, Protein, Veg, Dairy and Spice. '}${S.rows ? 'Your Food lies face up in front of you.' : 'Your Food is secret.'}</p>
     <h3>Inspections</h3><p>An inspection names a breed. You lose stars equal to the heat of your rats of that breed. No stars left: your stall is shut down.</p>
     <h3>Kitchen</h3><p>${k} places; 3 rats of one breed take 2. A full kitchen can't take in a rat. If Pied Piper leaves you over ${k}, send rats back to the rat deck.</p>
-    <h3>Triples</h3><p>While you hold 3 rats of one breed: <b>Rex</b> rats can't be stolen or nerfed; <b>Hairless</b>: going to market, look at the top 3 cards, keep 2; <b>Dumbo</b>: 1 Food heals 1 star.</p>
+    <h3>Triples</h3><p>While you hold 3 rats of one breed: <b>Rex</b> rats can't be stolen or nerfed; <b>Hairless</b>: ${S.rules && S.rules.noCard ? 'when you take Food, also draw 1 market card' : 'going to market, look at the top 3 cards, keep 2'}; <b>Dumbo</b>: 1 Food heals 1 star.</p>
     <h3>Winning stars back</h3><p><b>Last Resort:</b> eat a rat, regain stars equal to its weight (never above your starting stars).</p>
     <h3>Reactions</h3><p>Grease the Palm cancels an inspection aimed at you; Wok Block cancels any other attack. They play for you automatically.</p>`);
 }
@@ -938,7 +938,7 @@ function describe(e) {
   switch (e.k) {
     case 'play': {
       if (e.type === 'v5rat') return `${who(e.by)} ${vb(e.by,'takes')} a rat from the rat deck`;
-      if (e.type === 'v5card') return S.rules && S.rules.market ? `${who(e.by)} ${vb(e.by,'goes')} to market: a card and 1 Food` : `${who(e.by)} ${vb(e.by,'draws')} another card`;
+      if (e.type === 'v5card') return S.rules && S.rules.noCard ? `${who(e.by)} ${vb(e.by,'takes')} 1 Food` : S.rules && S.rules.market ? `${who(e.by)} ${vb(e.by,'goes')} to market: a card and 1 Food` : `${who(e.by)} ${vb(e.by,'draws')} another card`;
       if (e.type === 'pouch') return `${who(e.by)} ${vb(e.by,'tucks')} a rat into the Pouch Rat's pouch`;
       if (e.type === 'bait') return `${who(e.by)} ${vb(e.by,'baits')} the Rat Trap: a rat and the trap go back into the rat deck`;
       if (e.type === 'lookout') return `${who(e.by)} ${vb(e.by,'peeks')} at a deck with the Lookout Rat`;

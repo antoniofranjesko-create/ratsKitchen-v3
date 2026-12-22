@@ -57,7 +57,7 @@ add(5, { key: 'boardup', side: 'you', title: 'Board Up', icon: '🔨', text: 'Yo
 add(7, { key: 'lastresort', side: 'you', title: 'Last Resort', icon: '🍽️', text: 'A dish so good it wins customers back: <b>eat one of your rats</b> (it goes back into the rat deck) and <b>regain stars equal to its weight</b>, up to your starting stars. A weight-0 rat gives none.' });
 add(5, { key: 'backdoor', side: 'you', title: 'Back Door', icon: '🚪', text: 'Shuffle one of your rats (and anything tucked under it) back into the rat deck, then <b>take the top rat</b>. Not while a Territorial is on you.' });
 add(5, { key: 'cat', side: 'you', title: 'Cat', icon: '🐱', text: 'Place on one of your rats: it\'s <b>shielded</b> from the next card aimed at it.' });
-add(2, { key: 'deepclean', side: 'you', title: 'Deep Clean', icon: '🧽', text: 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Hot Chilli, Territorial.' });
+add(2, { key: 'deepclean', side: 'you', title: 'Deep Clean', icon: '🧽', text: 'Discard <b>every card rivals have put</b> on your rats and kitchen: Muzzle, Disease, Diet Pill, Hot Chilli, Territorial.' });
 add(8, { key: 'delivery', side: 'either', title: 'Special Delivery', icon: '🚚', text: 'Put the top rat of the rat deck into <b>any</b> kitchen (not into a full kitchen). Counts as Attack or Defend, by where it goes.' });
 add(5, { key: 'grease', side: 'react', title: 'Grease the Palm', icon: '💰', text: 'On another player\'s turn: <b>cancel one inspection</b> aimed at you.' });
 add(5, { key: 'wok', side: 'react', title: 'Wok Block', icon: '🍳', text: 'On another player\'s turn: <b>cancel any other attack</b> aimed at you.' });
@@ -209,7 +209,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <li>Each player takes a reference card. Nobody starts with Food.</li>
 <li>Deal each player <b>7 market cards</b>. Any Snap Inspection or Hot Ratato dealt is set aside and shuffled back in afterwards.</li>
 <li>After dealing, shuffle the 2 <b>Market Day</b> cards into the market deck. Put the Food pile in the middle and turn <b>2 Food</b> face up beside it.</li>
-<li>Shuffle the ${NREC} recipe cards and deal <b>${DEAL} face up</b>: these are the recipes for the whole game, and anyone can cook them. Put the rest back in the box.</li>
+<li>Shuffle the ${NREC} recipe cards and deal <b>${DEAL} face up</b>: these are the recipes for the whole game, and anyone can cook them. If one of the 5 Food categories is on none of them, shuffle and deal again. Put the rest back in the box.</li>
 <li>Give the starting player the first-player marker. Play passes left.</li></ol>
 <h2>The table</h2>
 <ul><li><b>Your kitchen</b> (your rats and anything on them) is public. <b>Your hand</b> is secret. There is <b>no hand limit</b>.</li>
@@ -221,7 +221,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <h2>Your turn</h2>
 <ol><li><b>Resolve</b> cards on your rats: a Hot Chilli on your rat goes off (the rat goes back into the rat deck).</li>
 <li><b>Crown:</b> if your rats weigh <b>${RK} or more</b> now, take a <b>Golden Spoon</b>. The first player to <b>3 Golden Spoons</b> wins.</li>
-<li><b>Each-turn Food:</b> Grub and Lookout Rats give their Food if their condition holds.</li>
+<li><b>Each-turn Food:</b> each rat whose <b>Each turn while …</b> condition holds gives 1 Food.</li>
 <li><b>Draw 1</b> market card. A Snap Inspection fires on you straight away. A <b>Market Day</b> card fires for everyone, then leaves the game, and you draw again.</li>
 <li><b>Make one choice:</b>
  <ul><li><b>Play cards:</b> as many as you like, but <b>you can attack each rival kitchen only once per turn</b>, and play only <b>one card on your own kitchen</b> (a Defend card, or Special Delivery to yourself). Firing an inspection, Poach, Muzzle and every other card aimed at a rival count as an attack; Poach counts only against the rival.</li>
@@ -236,7 +236,7 @@ const RULES = `<section class="page rules"><div class="rcols">
 <p><b>Kitchen size:</b> your kitchen has <b>${KCAP} places</b>; 3 rats of the same breed take only 2. A <b>full</b> kitchen can't take in a rat: you can't take one from the rat deck, and nobody can deliver or dump one into it (Special Delivery, Ratata Quente, Hot Ratato, Poach, Breeder). Pied Piper still passes rats, one in, one out; if a kitchen ends up over ${KCAP}, its owner sends rats of their choice back into the rat deck.</p>
 <p><b>Market Days</b> are cards in the market deck. Whoever draws one reads it out: it happens to everyone at once, then the card leaves the game and that player draws again. Each one happens at most once a game.</p>
 <p><b>Optional cards</b> (marked "optional" on the band) are for test games: Health Inspection ×3, Stink Bomb ×3 and the Market Days Stink Inspection and Inspector's Day Off (it lasts until the end of the round). To use them, shuffle them into the market deck. Market Days as a whole may be removed in a later version (going to market would then give 2 Food).</p>
-<p><b>Cards on rats</b> (Muzzle, Disease, Diet Pill, Cat, Hot Chilli) stay with the rat wherever it goes: poached, dumped, passed. When the rat goes back into the rat deck, they're discarded. Spice Rats can't take them. <b>Deep Clean</b> clears every Muzzle, Disease, Hot Chilli and Territorial from your kitchen.</p>
+<p><b>Cards on rats</b> (Muzzle, Disease, Diet Pill, Cat, Hot Chilli) stay with the rat wherever it goes: poached, dumped, passed. When the rat goes back into the rat deck, they're discarded. Spice Rats can't take them. <b>Deep Clean</b> clears every Muzzle, Disease, Diet Pill, Hot Chilli and Territorial from your kitchen.</p>
 </div></section><section class="page rules"><div class="rcols">
 <h2>Rats</h2>
 <p>Every rat has a <b>breed</b>, a <b>weight</b> (counts towards Rat King), a <b>heat</b> (damage when its breed is inspected) and <b>Teeth</b> (for Scrap Fights; every rat has a different number, so fights never tie). Some have an ability.<br>
@@ -269,7 +269,6 @@ const UNDER = `<section class="page rules"><div class="rcols">
 <li>* <b>3 rats of one breed take 2 kitchen places.</b> Being tested; may go.</li>
 <li>* <b>Rat discard pile:</b> rats leaving play go face-up onto a discard pile instead of being shuffled into the rat deck; shuffle the pile into a new rat deck only when the deck runs out.</li>
 <li>* <b>Crown token:</b> take it when you end your turn on ${RK}+ rat weight; you're crowned at your next turn's Rat King check only if you have it and still have ${RK}+.</li>
-<li>* <b>Number of inspections:</b> take 3 of the 6 two-breed Scheduled Inspections out of the deck (leave one of each breed pair) and deal 5 recipes.</li>
 <li>* <b>Scrap Fight:</b> whether the losing player also loses a star.</li>
 <li>* <b>Food conditions:</b> which rats carry one, and the conditions themselves.</li>
 <li>* <b>Rat Trap with Food:</b> instead of paying 1 Food to clear it, put the Food on the trap to catch the next rat of that breed a rival takes (sidelined).</li>
@@ -281,9 +280,9 @@ const UNDER = `<section class="page rules"><div class="rcols">
 // ---------- TEST KIT (21 Dec): every mode, method and card suggested so far, printed separately (out/test_kit.pdf) ----------
 const KP = [], KM = [];
 const kadd = (arr, n, c) => { for (let i = 0; i < n; i++) arr.push({ ...c }); };
-kadd(KP, 2, { key: 'offmenu', side: 'menu', title: 'Off the Menu', icon: '🚫', mode: 'any mode', text: 'Turn one recipe <b>sideways</b>: nobody can cook it until the start of your next turn. Then turn it back.' });
+kadd(KP, 2, { key: 'offmenu', side: 'menu', title: 'Off the Menu', icon: '🚫', mode: 'any mode', text: 'Turn one recipe <b>sideways</b>: nobody can cook it until the start of your next turn. Then turn it back. Only <b>one recipe at a time</b> can be sideways.' });
 kadd(KP, 2, { key: 'askvendor', side: 'rival', title: 'Ask a Rival Vendor', icon: '🗣️', mode: 'any mode', text: 'Name a Food category and a rival. If they hold that Food, they <b>give you one</b>. If not, they <b>show you their Food</b>.' });
-kadd(KP, 2, { key: 'swapshop', side: 'either', title: 'Swap Shop', icon: '🔄', mode: 'any mode', text: 'Give a rival 1 of your Food; they give you <b>1 Food of their choice</b> (Food on the table: you pick it from their pantry). No Food: they show you.' });
+kadd(KP, 2, { key: 'swapshop', side: 'either', title: 'Swap Shop', icon: '🔄', mode: 'any mode', text: 'Look at a rival\'s Food and <b>swap 1 of yours for 1 of theirs</b>. You choose both.' });
 kadd(KP, 2, { key: 'sniff', side: 'you', title: 'Sniff Test', icon: '👃', mode: 'any mode', text: 'Look at the top <b>3 Food</b> of the Food pile. Take 1; put the other 2 back on top in any order.' });
 kadd(KP, 3, { key: 'borrow', side: 'rival', title: 'Borrow a Cup', icon: '🥣', mode: 'Food on the table', text: 'Take <b>1 Food</b> you name from a rival\'s pantry. Food already in a dish is safe.' });
 kadd(KP, 3, { key: 'droppings', side: 'rival', title: 'Rat Droppings', icon: '💩', mode: 'Food on the table', text: 'Put on a rival\'s <b>unfinished dish</b>: it can\'t be finished while this is on it. On their turn they may bin 1 Food from their pantry to clean it off. Deep Clean removes it too.' });
@@ -309,17 +308,16 @@ for (let skip = 0; skip < 6; skip++) KM.push({ key: 'recipe5', side: 'recipe', t
 const MODES = `<section class="page rules"><div class="rcols">
 <h1>Test kit: modes and methods</h1>
 <p>Everything here is a variant to try against the standard rules. Play one change at a time where you can, so you know what made the difference. Fill in a scorecard after every game.</p>
-<h2>1. Standard (L4.6)</h2><p>The rules in the main booklet: draw 1, then one choice (play cards, take a rat, or go to market); ${DEAL} recipes of 3 Food categories face up; first to 3 Golden Spoons; Rat King ${RK}; ${KCAP} places; 5 stars.</p>
-<h2>2. Draw then play</h2><p>Your turn: <b>draw first</b> — 1 market card and 1 Food, <b>or</b> the top rat — then play any cards. No free draw. First to <b>4</b> spoons; Rat King <b>6</b>; 5 places; <b>8 recipes</b>; <b>6 stars</b> each; take <b>2 two-breed Scheduled Inspections</b> out of the deck.</p>
+<h2>1. Standard (L4.7)</h2><p>The rules in the main booklet: draw 1, then one choice (play cards, take a rat, or go to market); ${DEAL} recipes of 3 Food categories face up; first to 3 Golden Spoons; Rat King ${RK}; ${KCAP} places; 5 stars.</p>
+<h2>2. Simple turn</h2><p>Your turn: <b>draw 1</b> market card; <b>take 1 Food or the top rat</b>; then <b>play any cards</b>. Taking Food draws no extra card (with a Hairless triple, it draws 1). Take one of the 2 face-up Food and turn up another; if you want neither, first swap both for 2 new ones (the old two go under the pile). First to <b>4</b> spoons; Rat King ${RK}; <b>7 stars</b> each, 8 with 5 or 6 players (48 star tokens for 6). <b>A crown spoon costs your heaviest rat</b>: it goes back into the rat deck.</p>
 <h2>3. Food on the table</h2><p>Food lies <b>face up</b> in front of you (your pantry). Once a turn, put 1 Food into a dish: start a new row or add to one you started. Food in a dish can't move or be spent. A row that matches a recipe is cooked at once. Swap the Food pile for the 36 plain-ingredient Food in this kit. Deal <b>3 Recipes of 5</b> and turn <b>3 Food</b> face up beside the pile. Cards for this mode: Borrow a Cup, Rat Droppings, Spoiled!, Larder Raid Rat. Existing cards also reach Food: a <b>Cat</b> can guard a dish; <b>Kleptomaniac</b> can take 1 Food from a pantry instead; <b>Board Up</b> covers your pantry and dishes; <b>Deep Clean</b> removes Rat Droppings.</p>
-<h2>4. Shared menu</h2><p>When you cook, <b>take the recipe card</b>: it is that spoon. Turn up the next recipe from the box. Each recipe can be cooked once. Draw then play: 6 face up and 3 face-up Food.</p>
-<h2>5. No recipes</h2><p>Leave the recipe cards in the box. Spoons come only from the crown (first to 3, or 4 in Draw then play). Food is only for rats.</p>
+<h2>4. Shared menu</h2><p>When you cook, <b>take the recipe card</b>: it is that spoon. Turn up the next recipe from the box. Each recipe can be cooked once. With the Simple turn: 6 face up and 3 face-up Food.</p>
+<h2>5. No recipes</h2><p>Leave the recipe cards in the box. Spoons come only from the crown (first to 3, or 4 with the Simple turn). Food is only for rats.</p>
 <h2>6. Feed rats for weight</h2><p>Meant for the Full Pantry mode, but it can be tried here. Free on your turn: tuck <b>1 Food</b> under any of your rats that has none: <b>+1 weight</b>. Kitchen <b>3 places</b>. The Food goes with the rat if it moves, and back to the Food pile when the rat goes back into the rat deck. The Hog Rat keeps its own Feed.</p>
 <h2>7. Rats wake with Food</h2><p>A rat that comes into your kitchen is <b>asleep</b>: no ability, no Food condition. Tuck Food under it to wake it: <b>1 Food</b>, or <b>2</b> for Fat, Alpha, Breeder, Feral, Spice and Pouch Rats. Don't combine with mode 6.</p>
 <h2>8. Restaurant styles</h2><p>At setup each player picks a style card and puts it face up. Only you can cook your signature dish; you can cook the shared recipes too.</p>
-<h2>9. Fewer inspections</h2><p>Take <b>3</b> of the 6 two-breed Scheduled Inspections out of the deck, leaving one of each breed pair, and deal <b>5 recipes</b> in the standard game. Works with any mode.</p>
-<h2>10. Haggling</h2><p>Once on your turn, trade Food with one other stall: any deal you both accept. (Trading rats: don't, for now.)</p>
-<h2>11. Cooking draws a rat</h2><p>When you cook, the smell draws the <b>top rat of the rat deck</b> into your kitchen (not into a full kitchen).</p>
+<h2>9. Haggling</h2><p>Once on your turn, trade Food with one other stall: any deal you both accept. (Trading rats: don't, for now.)</p>
+<h2>10. Cooking draws a rat</h2><p>When you cook, the smell draws the <b>top rat of the rat deck</b> into your kitchen (not into a full kitchen).</p>
 <h2>New cards in this kit</h2><p>Off the Menu ×2, Ask a Rival Vendor ×2, Swap Shop ×2, Sniff Test ×2, Daily Special ×1 (a Market Day), Mystery Meat ×1 (shuffle into the Food pile) work in any mode. Borrow a Cup ×3, Rat Droppings ×3, Spoiled! ×2 (optional) and the Larder Raid Rat need Food on the table. Restaurant style ×6. Plain-ingredient Food ×36 and Recipes of 5 ×6.</p>
 </div></section>`;
 const SCORE = `<section class="page rules"><div class="scwrap">
@@ -329,7 +327,7 @@ const SCORE = `<section class="page rules"><div class="scwrap">
 ${('<tr>' + '<td></td>'.repeat(11) + '</tr>').repeat(14)}</table>
 <h2>How to decide between modes</h2>
 <ol><li>Play each candidate at least <b>3 times</b> with the same group, in a different order each night.</li>
-<li>Change <b>one thing at a time</b>: Standard vs Draw then play; then the number of inspections; then recipes vs no recipes.</li>
+<li>Change <b>one thing at a time</b>: Standard vs Simple turn; then recipes vs no recipes.</li>
 <li>After each game, everyone writes their ratings before talking it over.</li>
 <li>At the end of the night, everyone ranks the modes they played.</li>
 <li>A mode wins if it rates higher on <b>Fun</b> and <b>Play again</b> and is no worse on waiting time. Ties go to the simpler rules.</li>

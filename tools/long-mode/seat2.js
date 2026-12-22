@@ -1,0 +1,4 @@
+const RK='/home/claude/ratskitchen-v3',src=require('fs').readFileSync(RK+'/server.js','utf8');const LD=eval('('+src.match(/const LONG_DEFAULTS = (\{[\s\S]*?\});/)[1]+')');for(const[k,v]of Object.entries(LD))if(process.env[k]===undefined)process.env[k]=v;
+const E=require(RK+'/game/engine'),A=require(RK+'/game/actions');const N=+process.argv[2],P=+process.argv[3];const w=Array(P).fill(0),st={};let G=0;
+for(let n=0;n<N;n++){const g=E.newGame(Array.from({length:P},(_,i)=>({id:'p'+i,name:'B'+i,bot:true})));const s0=g.active;st[s0]=(st[s0]||0)+1;let k=0;while(!g.over&&k++<3000){A.startTurn(g);if(g.over)break;A.botTurn(g);if(g.over)break;A.endTurn(g);}if(!g.winner)continue;G++;const i=g.players.findIndex(p=>p.id===g.winner);w[(i-s0+P)%P]++;}
+console.log(P+'P win % by turn order:',w.map(x=>Math.round(100*x/G)).join(' '),'| fair',Math.round(100/P),'| first seats',JSON.stringify(st));
