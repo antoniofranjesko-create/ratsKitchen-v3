@@ -424,7 +424,7 @@ function newGame(playerDefs) {
   if (+process.env.MDDRAWN > 0) { for (const md of buildMarketDeck()) for (let k = 0; k < +process.env.MDDRAWN; k++) g.deck.push({ id: rid(), mdcard: { ...md, id: rid() } }); g.marketDeck = []; }
   shuffle(g.deck);
   refillAlley(g);
-  if (process.env.RECIPES) { g._recipes = dealRecipes(g); g._frow = []; for (let k = 0; k < (process.env.QUEUE ? beltN(g) : +(process.env.FOODROW ?? 2)); k++) { const f = foodCol(g); if (f) g._frow.push(f); } }
+  if (process.env.RECIPES) { g._recipes = process.env.MENU ? [] : dealRecipes(g); g._frow = []; for (let k = 0; k < (process.env.QUEUE ? beltN(g) : +(process.env.FOODROW ?? 2)); k++) { const f = foodCol(g); if (f) g._frow.push(f); } }
   if (process.env.RECIPES && process.env.STYLES) for (const q of g.players) q._sig = (g._recPool && g._recPool.length) ? g._recPool.pop() : g._recipes[0];   // STYLES (test, 21 Dec): each stall's signature dish, only its owner can cook it
   // STARTRATS (test lever): each player starts with N rats from the rat deck
   for (let k = 0; k < +(process.env.STARTRATS || 0); k++) for (const q of g.players) { const b = takeFromAlley(g, null); if (b) q.rats.push(b.rat); }
@@ -460,7 +460,8 @@ function logAdd(g, msg) { g.log.push(msg); if (g.log.length > 60) g.log.shift();
 // ── stat helpers ───────────────────────────────────────────────────────────
 // MIXWIN (test lever, off): the winning spoons must include at least 1 dish and 1 crown spoon
 const spoonWin = p => (p._badges || 0) >= +(process.env.CROWNS || 3) && (!process.env.MIXWIN || ((p._dishes || 0) >= 1 && (p._badges || 0) - (p._dishes || 0) >= 1));
-const weight = p => p.rats.reduce((s, r) => s + r.w + (r._pouch ? r._pouch.w : 0), 0);   // a rat in a pouch counts its weight
+const foodW = r => process.env.FOODW ? (r._menu || []).length : process.env.MENU && r.kind === 'hog' ? Math.max(0, (r._menu || []).length - 1) : 0;   // MENU: a Hog weighs 1 more for each Food after its first, while it holds it   // FOODW (test, 23 Dec): a rat weighs 1 more for each Food it holds
+const weight = p => p.rats.reduce((s, r) => s + r.w + foodW(r) + (r._pouch ? r._pouch.w + foodW(r._pouch) : 0), 0);   // a rat in a pouch counts its weight
 const winWeight = (p) => weight(p);   // Alpha has no special win role; weight is weight
 const heat   = p => p.rats.reduce((s, r) => s + r.heat, 0);
 // TRIB (test lever, 4 Dec): a bonus per breed while you hold 3+ of it, e.g. 'red:a,blue:c,green:d'
@@ -501,7 +502,7 @@ function ratEnters(g, p, rat) {
     }
   }
   if (p.territorial > 0) { ratToBinsBottom(g, rat); return false; }
-  if (fresh && rat.kind === 'giant') {   // the Giant Rat only stays if fed 1 Food on arrival
+  if (fresh && rat.kind === 'giant' && !process.env.RATCOST) {   // the Giant Rat only stays if fed 1 Food on arrival
     const fi = p.hand.findIndex(c => c.card === 'food');
     if (fi >= 0) { if (!(hooks.payFood && hooks.payFood(g, p, 1))) p.hand.splice(fi, 1); logAdd(g, `${p.name} feeds the Giant Rat 1 Food to keep it.`); if (global.__v5) global.__v5.giantIn = (global.__v5.giantIn || 0) + 1; }
     else if ((p.food || 0) > 0) { p.food--; if (global.__v5) global.__v5.giantIn = (global.__v5.giantIn || 0) + 1; }
@@ -554,6 +555,8 @@ function refillAlley(g) {
     const got = g.bins.splice(idx, 1)[0];
     if (got.rat && got.rat._pouch) { g.bins.push({ id: got.rat._pouch.id, rat: got.rat._pouch }); got.rat._pouch = null; }   // a pouched rat went back into the deck with its Pouch Rat
     if (got.rat && got.rat._pillFrom != null) { got.rat.w = got.rat._pillFrom; got.rat._pillFrom = null; got.rat._pillUntil = null; }   // PILL: the pill is discarded when a rat leaves play
+    if (got.rat && got.rat._menu && (process.env.FOODFX || '').includes('M') && got.rat._menu.includes(1)) got.rat.w -= 1;
+    if (got.rat) got.rat._menu = null;   // MENU: a rat that leaves play drops its Food back into the pile
     if (got.rat && got.rat.kind === 'hog') { got.rat.w = 1; got.rat._ate = null; }
     if (process.env.GROW && got.rat && got.rat.kind !== 'trap' && got.rat.kind !== 'hotrat') { if (got.rat._max == null) got.rat._max = got.rat.kind === 'hog' ? 3 : got.rat.w; got.rat.w = Math.min(1, got.rat._max); }   // GROW (test, 19 Dec): every rat comes out of the deck at weight 1 (0 stays 0); Food grows it to its printed weight
     if (got.rat && got.rat._fat) { got.rat.w -= got.rat._fat; if (process.env.FATHEAT) got.rat.heat -= got.rat._fat; got.rat._fat = 0; }   // FATTEN: the tucked Food goes back to the pile
@@ -576,9 +579,10 @@ const FOODCOLS = ['red', 'blue', 'green'];
 // FOODPILEN (22 Dec): the Food pile is real cards, FOODPILEN of each kind, as in the print. What is left = all of them minus the Food in play
 // (hands, closed stalls, the face-up row, dishes, and Food tucked under a Hog). Spent Food is back in the pile. null = the pile is empty.
 function foodLeft(g) {
-  const n = ING_N(), left = Array(n).fill(+process.env.FOODPILEN), use = i => { if (i >= 0 && i < n) left[i]--; };
+  const n = ING_N(), left = process.env.FOODMIX ? process.env.FOODMIX.split(',').map(Number) : Array(n).fill(+process.env.FOODPILEN),   // FOODMIX: copies of each kind, when some are rarer
+  use = i => { if (i >= 0 && i < n) left[i]--; };
   const cards = cs => { for (const c of cs || []) if (c.card === 'food' && c.ing !== undefined) use(c.ing); };
-  for (const p of g.players || []) { cards(p.hand); for (const row of p._rows || []) row.forEach(use); for (const r of p.rats || []) (r._ate || []).forEach(use); }
+  for (const p of g.players || []) { cards(p.hand); for (const row of p._rows || []) row.forEach(use); for (const r of p.rats || []) { (r._ate || []).forEach(use); (r._menu || []).forEach(use); if (r._pouch) (r._pouch._menu || []).forEach(use); } }
   cards(g.closed); for (const f of g._frow || []) { use(f.ing); cards(f.on); }
   return left.map(x => Math.max(0, x));
 }
@@ -592,9 +596,9 @@ function foodCol(g) {
   return { ...(process.env.FOODTYPES ? { col: FOODCOLS[Math.floor(Math.random() * 3)] } : {}), ...(process.env.RECIPES ? { ing: (process.env.MYSTERY && Math.random() < 1 / 37) ? -1 : Math.floor(Math.random() * ING_N()) } : {}) }; }   // MYSTERY (test, 21 Dec): 1 Mystery Meat (ing -1, wild) in a 37-card pile
 // RECIPES (test, 18 Dec): Food cards are ingredients (ING_N types, default 6); 3 recipes of 3 different ingredients are dealt at the start and stay all game
 const ING_N = () => +(process.env.INGN || 6);
-const ING_NAMES = ['Cheese', 'Bread', 'Chilli', 'Garlic', 'Noodles', 'Fish', 'Rice', 'Egg', 'Onion', 'Pepper'], CAT_NAMES = ['Carb', 'Protein', 'Veg', 'Dairy', 'Spice'];
+const ING_NAMES = ['Cheese', 'Bread', 'Chilli', 'Garlic', 'Noodles', 'Fish', 'Rice', 'Egg', 'Onion', 'Pepper'], CAT_NAMES = ['Carb', 'Protein', 'Veg', 'Dairy', 'Spice'], COURSES = ['Starter', 'Main', 'Dessert', 'Side'];   // MENU (test, 23 Dec): Food cards are courses, and the rats hold the menu
 // Names are looked up on every read, so a trial table with other rules (CATS off) never changes another table's names
-const INGREDIENTS = {}; for (let i = 0; i < ING_NAMES.length; i++) Object.defineProperty(INGREDIENTS, i, { enumerable: true, get: () => (process.env.CATS ? CAT_NAMES : ING_NAMES)[i] }); INGREDIENTS['-1'] = 'Mystery Meat';
+const INGREDIENTS = {}; for (let i = 0; i < ING_NAMES.length; i++) Object.defineProperty(INGREDIENTS, i, { enumerable: true, get: () => (process.env.MENU ? COURSES : process.env.CATS ? CAT_NAMES : ING_NAMES)[i] }); INGREDIENTS['-1'] = 'Mystery Meat';
 const RECSIZE = () => +(process.env.RECSIZE || 3);   // RECSIZE (test, 19 Dec): ingredients per recipe, all different
 function dealRecipes(g) { const all = []; const n = ING_N(), k = RECSIZE(); const pick = (from, cur) => { if (cur.length === k) { all.push(cur); return; } for (let a = from; a < n; a++) pick(a + 1, [...cur, a]); }; pick(0, []); if (process.env.RECPAIRS && k === 4) for (let a = 0; a < ING_N(); a++) for (let b = 0; b < ING_N(); b++) for (let c = b + 1; c < ING_N(); c++) if (a !== b && a !== c) all.push([a, a, b, c]);   // recipes of 4: a pair + two others
   if (process.env.RECPAIRS && k === 5) for (let a = 0; a < ING_N(); a++) for (let b = 0; b < ING_N(); b++) for (let c = b + 1; c < ING_N(); c++) for (let d = c + 1; d < ING_N(); d++) if (![b, c, d].includes(a)) all.push([a, a, b, c, d]);
@@ -657,6 +661,7 @@ function tryWok(g, t) {
 function tryCat(g, t, rat) {
   // Cat is now a buff pre-placed on a rat. If that rat carries a shield, consume it.
   if (rat && rat._catShield) { rat._catShield = false; return true; }
+  if (rat && (process.env.FOODFX || '').includes('D') && (rat._menu || []).includes(2)) { rat._menu.splice(rat._menu.indexOf(2), 1); logAdd(g, `The ${rat.name} drops its Dessert and gets away.`); return 'dessert'; }
   return false;
 }
 
@@ -719,7 +724,7 @@ function checkWin(g, p) {
   if (p.alive && g._crown === p.id && winWeight(p, g.turn) >= RKNEED && (!process.env.CROWNDECL || p._crownReady)) {
     // CROWNS (test, 16 Dec): each crowned turn earns a badge; the game ends at CROWNS badges (total, not in a row)
     if (+process.env.CROWNS > 1) { p._badges = (p._badges || 0) + 1; logAdd(g, `${p.name} holds the crown: Golden Spoon ${p._badges} of ${process.env.CROWNS}.`); if (!spoonWin(p)) {
-      if (process.env.CROWNPAY && p.rats.length) { const r = p.rats.slice().sort((a, b) => b.w - a.w || b.heat - a.heat)[0]; ratToBins(g, p, r); logAdd(g, `The ${r.name} has eaten its fill and wanders back into the rat deck.`); }   // CROWNPAY (test, 22 Dec): a crown spoon costs your heaviest rat, as a dish costs its Food
+      if (process.env.CROWNPAY && p.rats.length) { const r = p.rats.slice().sort((a, b) => b.w + foodW(b) - a.w - foodW(a) || b.heat - a.heat)[0]; ratToBins(g, p, r); logAdd(g, `The ${r.name} has eaten its fill and wanders back into the rat deck.`); }   // CROWNPAY (test, 22 Dec): a crown spoon costs your heaviest rat, as a dish costs its Food
       return false; } }
     g.over = true; g.winner = p.id;
     logAdd(g, +process.env.CROWNS > 1 ? `${p.name} wins with ${p._badges} Golden Spoons!` : `${p.name} becomes RAT KING with weight ${weight(p)}!`);
@@ -749,7 +754,7 @@ module.exports = { hooks, spoonWin, foodCol, foodLeft, FOODCOLS,
   COLOURS, get THRESHOLD() { return THR(); }, STARS, HAND, RATS, CARDS,
   newGame, drawCard, weight, winWeight, heat, heatOf, hasCol, opponents, tribCols, TRIB,
   refillAlley, takeFromAlley, ALLEY_SIZE,
-  beltN, ratEnters, ratToBins, fireMole, fireScheduled, tryCat, damage,
+  foodW, beltN, ratEnters, ratToBins, fireMole, fireScheduled, tryCat, damage,
   eliminate, checkWin, logAdd, shuffle, rid, makeRat, deckConfig,
   buildMarketDeck, MARKET_EVENTS, INGREDIENTS, foodCol,
 };
