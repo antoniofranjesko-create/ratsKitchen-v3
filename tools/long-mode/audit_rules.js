@@ -160,9 +160,9 @@ let games=0,stalls=0,errs=0,maxFood=0,starBad=0,md={},trib={},over27=0;
   { const s2=g.players[3]; g.active=3; s2.hand=[]; s2.rats=[]; g.deck=[]; g.discard=[]; A.startTurn(g); s2.hand=[]; ok('Food queue: with no cards you can only take the first', A.legalActions(g,s2).filter(a=>a.type==='v5card').length===1); }
   for(const k in T){ if(old[k]===undefined) delete process.env[k]; else process.env[k]=old[k]; } TOOK=true; }
 // THE PANTRY AND THE FOOD BELT (trial, 23 Dec): one recipe at a time; Food waits a round face up in the pantry; Food on the recipe is safe; 4 Food on a belt, swap 1 then take the end one
-{ TOOK=false; const T={ONEDISH:'claim',PANTRY:'1',KPAN:'1',COMMIT:'start',RATEAT:'1',FOODSTART:'1',QUEUE:'4',QALL:'',ROWSWEEP:'',BELT:'2'}, old={}; for(const k in T){old[k]=process.env[k];process.env[k]=T[k];}
+{ TOOK=false; const T={ONEDISH:'claim',PANTRY:'1',KPAN:'1',COMMIT:'start',RATEAT:'1',QUEUE:'4',QALL:'',ROWSWEEP:'',BELT:'2'}, old={}; for(const k in T){old[k]=process.env[k];process.env[k]=T[k];}
   const F=(id,ing)=>({id,card:'food',ing}), LA=(g,p,t)=>A.legalActions(g,p).filter(a=>a.type===t);
-  const g=mk0(4),p=g.players[0],q=g.players[1]; ok('pantry: everyone starts with 1 Food and no recipe, 5 recipes and 4 Food on the belt', g.players.every(x=>x.hand.filter(c=>c.card==='food').length===1&&!x._claim)&&g._recipes.length===5&&g._frow.length===4);
+  const g=mk0(4),p=g.players[0],q=g.players[1]; ok('pantry: everyone starts with no Food and no recipe, 5 recipes and 4 Food on the belt', g.players.every(x=>x.hand.filter(c=>c.card==='food').length===0&&!x._claim)&&g._recipes.length===5&&g._frow.length===4);
   g.active=0; g.deck=Array.from({length:30},()=>({id:E.rid(),card:'cat'})); g._recipes=[[0,0,1],[2,3,4],[1,2,3],[0,1,2],[0,3,4]]; g._frow=[0,1,2,3].map(i=>({ing:i})); p.hand=[F('a',0),F('b',4),F('c',1)]; p.rats=[]; q.rats=[]; q.hand=[F('x',2),F('y',3)]; A.startTurn(g);
   A.apply(g,p,LA(g,p,'pickrec')[0]); ok('pantry: taking a recipe turns up a new one, and you have only one', g._recipes.length===5&&p._claim.join()==='0,0,1'&&!LA(g,p,'pickrec').length);
   A.apply(g,p,LA(g,p,'commit')[0]); ok('pantry: only Food the recipe needs goes on it', p.hand.filter(c=>c.dish).map(c=>c.id).sort().join()==='a,c'&&p.hand.some(c=>c.id==='b'&&!c.dish));

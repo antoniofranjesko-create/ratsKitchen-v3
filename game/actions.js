@@ -1764,6 +1764,9 @@ function botTurnV5(g, p) {
     if (fm) { apply(g, p, fm, null, fm.ratId); continue; }
     // bots spend only spare Food (not part of their best recipe) on waking or fattening rats (20 Dec)
     const spare = (() => { if (!process.env.RECIPES) return foodTotal(p); const keep = stillNeeds(g, p).slice(); let n = foodTotal(p); for (const c of p.hand) if (c.card === 'food' && !c.dish && keep.includes(c.ing)) { keep.splice(keep.indexOf(c.ing), 1); n--; } return n; })();
+    // Food the recipe still needs isn't fed to a rat, except to a Hog that would make this player Rat King next turn (23 Dec: Runners and Breeders used to eat it)
+    if (process.env.RECIPES && spare < 1) acts = acts.filter(a => a.type !== 'feed' || a.feed === 'scav' || a.feed === 'spice' || (a.feed === 'grow' && E.weight(p) === E.THRESHOLD - 1));
+    if (process.env.RECIPES && spare < BREEDCOST()) acts = acts.filter(a => a.type !== 'breed' || E.weight(p) === E.THRESHOLD - 1);
     const wks = acts.filter(a => a.type === 'wake' && a.cost <= spare);
     if (wks.length) { const M = FORAGEMAP(); wks.sort((x, y) => { const rx = p.rats.find(r => r.id === x.ratId), ry = p.rats.find(r => r.id === y.ratId); const fx = rx && M[rx.kind] && M[rx.kind].rep ? 0 : 1, fy = ry && M[ry.kind] && M[ry.kind].rep ? 0 : 1; return fx - fy || x.cost - y.cost; }); apply(g, p, wks[0]); continue; }
     const fts = acts.filter(a => a.type === 'fatten');

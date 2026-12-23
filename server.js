@@ -45,10 +45,10 @@ app.use(express.static(path.join(process.cwd(), 'public')));
 // TRIAL TABLES (19 Dec): a host can switch on trial rules for their own table. Rules live in process.env, so the
 // table's rules are swapped in around every engine call for that table (Node runs one handler at a time).
 const TRIALS = {
-// THE PANTRY (23 Dec): one recipe at a time. Food you take waits face up in your pantry; at the start of your turn it can go onto your recipe, where it is safe. A Kleptomaniac or a rat a rival sends can take or eat Food from the pantry. Everyone starts with 1 Food
-  pantry: { ONEDISH: 'claim', PANTRY: '1', KPAN: '1', COMMIT: 'start', RATEAT: '1', FOODSTART: '1' },
+// THE PANTRY (23 Dec): one recipe at a time. Food you take waits face up in your pantry; at the start of your turn it can go onto your recipe, where it is safe. A Kleptomaniac or a rat a rival sends can take or eat Food from the pantry
+  pantry: { ONEDISH: 'claim', PANTRY: '1', KPAN: '1', COMMIT: 'start', RATEAT: '1' },
   // + THE FOOD BELT: 4 Food in a line. When you take Food, first you may swap 1 Food from your pantry for any on the belt; then take the one at the end. The line closes up and a new Food joins the back. Replaces the two face-up Food and their swap
-  belt: { ONEDISH: 'claim', PANTRY: '1', KPAN: '1', COMMIT: 'start', RATEAT: '1', FOODSTART: '1', QUEUE: '4', QALL: '', ROWSWEEP: '', BELT: '2' },
+  belt: { ONEDISH: 'claim', PANTRY: '1', KPAN: '1', COMMIT: 'start', RATEAT: '1', QUEUE: '4', QALL: '', ROWSWEEP: '', BELT: '2' },
   queue: { QUEUE: '4', QALL: '1', ROWSWEEP: '', RECIPEN: '4', RECANY: '1' },   // THE FOOD QUEUE (22 Dec, sidelined 23 Dec: the belt with a plain Food swap replaced it; no lobby box any more)
   rows: { ROWS: '1', RECSIZE: '5', FOODROW: '3', RECIPEN: '3', INGN: '6', CATS: '', RECPAIRS: '', FOODPILEN: '6' },   // keeps the 6 named ingredients (5 categories allow only one recipe of 5)   // Food face up on the table, built into dishes 1 a turn; 3 recipes of 5, 3 face-up Food (19 Dec: 45-51%)
 };

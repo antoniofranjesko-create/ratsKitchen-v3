@@ -696,6 +696,7 @@ function eliminate(g, t) {
   for (const r of t.rats) g.bins.push({ id: r.id, rat: r });   // rats to rat-bin
   for (const r of (t.traps || [])) g.bins.push({ id: r.id, rat: r }); t.traps = [];
   t.rats = [];
+  for (const c of t.hand) if (c.dish) c.dish = false; if (t._claim) { if (g._recPool) g._recPool.push(t._claim); t._claim = null; }   // ONEDISH: a closed stall's recipe goes back to the bottom of the box
   if (process.env.SHEET) { g.closed = g.closed || []; for (const c of t.hand) g.closed.push(c); }   // the closed stall's cards stay on the table, face-up
   else for (const c of t.hand) g.discard.push(c);   // spent/held cards to discard
   t.hand = [];
