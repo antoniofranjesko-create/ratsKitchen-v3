@@ -424,7 +424,7 @@ function newGame(playerDefs) {
   if (+process.env.MDDRAWN > 0) { for (const md of buildMarketDeck()) for (let k = 0; k < +process.env.MDDRAWN; k++) g.deck.push({ id: rid(), mdcard: { ...md, id: rid() } }); g.marketDeck = []; }
   shuffle(g.deck);
   refillAlley(g);
-  if (process.env.RECIPES) { g._recipes = dealRecipes(g); g._frow = []; for (let k = 0; k < +(process.env.QUEUE || (process.env.FOODROW ?? 2)); k++) { const f = foodCol(g); if (f) g._frow.push(f); } }
+  if (process.env.RECIPES) { g._recipes = dealRecipes(g); g._frow = []; for (let k = 0; k < (process.env.QUEUE ? beltN(g) : +(process.env.FOODROW ?? 2)); k++) { const f = foodCol(g); if (f) g._frow.push(f); } }
   if (process.env.RECIPES && process.env.STYLES) for (const q of g.players) q._sig = (g._recPool && g._recPool.length) ? g._recPool.pop() : g._recipes[0];   // STYLES (test, 21 Dec): each stall's signature dish, only its owner can cook it
   // STARTRATS (test lever): each player starts with N rats from the rat deck
   for (let k = 0; k < +(process.env.STARTRATS || 0); k++) for (const q of g.players) { const b = takeFromAlley(g, null); if (b) q.rats.push(b.rat); }
@@ -582,6 +582,7 @@ function foodLeft(g) {
   cards(g.closed); for (const f of g._frow || []) { use(f.ing); cards(f.on); }
   return left.map(x => Math.max(0, x));
 }
+const beltN = g => process.env.QUEUE === 'P' ? g.players.length : +process.env.QUEUE;   // QUEUE=P: as many Food on the belt as there are players, so the last one is at the end of the belt on your next turn
 function foodCol(g) {
   if (process.env.FOODPILEN && process.env.RECIPES && g) {
     const left = foodLeft(g), n = left.reduce((a, b) => a + b, 0); if (!n) return null;
@@ -641,7 +642,8 @@ function fireScheduled(g, owner, t, cols) {
 // Toll Rat: a RIVAL who inspects you gives you a card (not a Snap you draw yourself)
 function tollPay(g, owner, t) {
   if (owner && owner !== t && t.alive && t.rats.some(r => r.prop === 'tax') && owner.hand.length) {
-    const c = owner.hand.shift();
+    const ti = process.env.PANTRY ? owner.hand.findIndex(c => c.card !== 'food') : process.env.ONEDISH ? owner.hand.findIndex(c => !c.dish) : 0; if (ti < 0) return;   // Food in a pantry isn't a hand card
+    const c = owner.hand.splice(ti, 1)[0];
     t.hand.push(c);
     logAdd(g, `Toll Rat: ${owner.name} pays ${t.name} a card.`);
   }
@@ -679,7 +681,7 @@ function eliminate(g, t) {
       if (global.__v5) global.__v5.inh = (global.__v5.inh || 0) + 1;
       for (let k = 0; k < 2 && t.hand.length; k++) {
         const i = Math.floor(Math.random() * t.hand.length);
-        q.hand.push(t.hand.splice(i, 1)[0]);
+        const ic = t.hand.splice(i, 1)[0]; if (ic.dish) ic.dish = false; q.hand.push(ic);
       }
       logAdd(g, `${q.name}'s Inheritance pays off — they take from ${t.name}'s fallen stall.`);
     }
@@ -746,7 +748,7 @@ module.exports = { hooks, spoonWin, foodCol, foodLeft, FOODCOLS,
   COLOURS, get THRESHOLD() { return THR(); }, STARS, HAND, RATS, CARDS,
   newGame, drawCard, weight, winWeight, heat, heatOf, hasCol, opponents, tribCols, TRIB,
   refillAlley, takeFromAlley, ALLEY_SIZE,
-  ratEnters, ratToBins, fireMole, fireScheduled, tryCat, damage,
+  beltN, ratEnters, ratToBins, fireMole, fireScheduled, tryCat, damage,
   eliminate, checkWin, logAdd, shuffle, rid, makeRat, deckConfig,
   buildMarketDeck, MARKET_EVENTS, INGREDIENTS, foodCol,
 };
