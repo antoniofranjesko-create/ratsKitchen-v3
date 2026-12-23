@@ -137,7 +137,7 @@ function deckConfig(P) {
     alpha: 0, sewer: 2,   // v4.1: Toll, Feral, Spice, Boiler, Grub, Alpha cut
   };
   const ratatoRats = 4;   // drawn straight into your own kitchen
-  const hotratRats = 4;   // held in hand, thrown into a rival's
+  const hotratRats = +(process.env.HOTRN ?? 4);   // held in hand, thrown into a rival's
   // Deck rat count scales DOWN with players: dealing opening hands removes
   // ~HAND*P action cards from the deck (rats divert to bins), so a bigger table
   // leaves a smaller, rat-denser deck. Seeding fewer rats holds the in-play
@@ -556,6 +556,7 @@ function refillAlley(g) {
     if (got.rat && got.rat._pouch) { g.bins.push({ id: got.rat._pouch.id, rat: got.rat._pouch }); got.rat._pouch = null; }   // a pouched rat went back into the deck with its Pouch Rat
     if (got.rat && got.rat._pillFrom != null) { got.rat.w = got.rat._pillFrom; got.rat._pillFrom = null; got.rat._pillUntil = null; }   // PILL: the pill is discarded when a rat leaves play
     if (got.rat && got.rat._menu && (process.env.FOODFX || '').includes('M') && got.rat._menu.includes(1)) got.rat.w -= 1;
+    if (got.rat && got.rat._tuck) { g.discard.push(...got.rat._tuck); got.rat._tuck = null; }
     if (got.rat) got.rat._menu = null;   // MENU: a rat that leaves play drops its Food back into the pile
     if (got.rat && got.rat.kind === 'hog') { got.rat.w = 1; got.rat._ate = null; }
     if (process.env.GROW && got.rat && got.rat.kind !== 'trap' && got.rat.kind !== 'hotrat') { if (got.rat._max == null) got.rat._max = got.rat.kind === 'hog' ? 3 : got.rat.w; got.rat.w = Math.min(1, got.rat._max); }   // GROW (test, 19 Dec): every rat comes out of the deck at weight 1 (0 stays 0); Food grows it to its printed weight
@@ -654,7 +655,7 @@ function tollPay(g, owner, t) {
 }
 function tryWok(g, t) {
   // 22 Nov swap (BLOCKSWAP): Grease the Palm is the inspection block; Wok Block blocks every other attack
-  const i = t.hand.findIndex(c => c.card === (process.env.BLOCKSWAP ? 'grease' : 'wok'));
+  let i = t.hand.findIndex(c => c.card === (process.env.BLOCKSWAP ? 'grease' : 'wok')); if (i < 0 && process.env.WOKALL) i = t.hand.findIndex(c => c.card === 'wok');   // WOKALL (test, 23 Dec): Wok Block cancels any one card aimed at you, an inspection too, so Grease the Palm can go
   if (i >= 0) { g.discard.push(t.hand.splice(i, 1)[0]); return true; }
   return false;
 }
@@ -745,12 +746,18 @@ function checkWin(g, p) {
   return false;
 }
 
+const KINDCOURSE = { boardup: 0, cat: 0, backdoor: 0, lastresort: 0, deepclean: 0, grease: 0, wok: 0, delivery: 1, hotratato: 1, poach: 1, fight: 1, inherit: 1 };
 const hooks = {};
 module.exports = { hooks, spoonWin, foodCol, foodLeft, FOODCOLS,
   // CARDFOOD (test, 21 Dec): every market card is also 1 Food of the category printed on it. 'cook' = only for cooking recipes; 'all' = also for paying Food
-  isCardFood: c => !!(process.env.CARDFOOD && process.env.RECIPES && c && c.card && c.card !== 'food' && c.card !== 'feast' && !c.mdcard && c.card !== 'wd_snap' && c.card !== 'wd_mole'),
-  catOf: c => { if (c.fcat == null) c.fcat = Math.floor(Math.random() * ING_N()); return c.fcat; },
-  foodVal: c => c.card === 'food' ? 1 : c.card === 'feast' ? 2 : (process.env.CARDFOOD === 'all' && module.exports.isCardFood(c)) ? 1 : 0,
+  isCardFood: c => !!((process.env.CARDFOOD || process.env.TUCK) && process.env.RECIPES && c && c.card && c.card !== 'food' && c.card !== 'feast' && !c.mdcard && c.card !== 'wd_snap' && c.card !== 'wd_mole'),
+  // TUCK (test, 23 Dec): one deck. No Food cards: any market card can be tucked under a rat as the course printed on it. COURSEBY=kind: your own kitchen's cards are Starters, cards that move rats are Mains, nasties and inspections are Desserts
+  catOf: c => { if (c.fcat == null) c.fcat = process.env.COURSEBY === 'kind' ? (KINDCOURSE[c.card] ?? (c.ratcard ? 1 : 2)) : Math.floor(Math.random() * ING_N()); return c.fcat; },
+  foodIng: c => c.card === 'food' ? c.ing : process.env.TUCK && module.exports.isCardFood(c) ? module.exports.catOf(c) : undefined,
+  tidyTuck: g => { if (!process.env.TUCK) return;   // cards whose Food was served or eaten, or whose rat has left, go to the discard pile
+    for (const b of [...g.bins, ...g.alley]) if (b.rat && b.rat._tuck) { g.discard.push(...b.rat._tuck); b.rat._tuck = null; b.rat._menu = null; }
+    for (const p of g.players) for (const r0 of p.rats) for (const r of [r0, r0._pouch]) if (r && r._tuck) { const left = (r._menu || []).slice(); r._tuck = r._tuck.filter(c => { const i = left.indexOf(module.exports.catOf(c)); if (i >= 0) { left.splice(i, 1); return true; } g.discard.push(c); return false; }); } },
+  foodVal: c => c.card === 'food' ? 1 : c.card === 'feast' ? 2 : ((process.env.CARDFOOD === 'all' || process.env.TUCK) && module.exports.isCardFood(c)) ? 1 : 0,
   COLOURS, get THRESHOLD() { return THR(); }, STARS, HAND, RATS, CARDS,
   newGame, drawCard, weight, winWeight, heat, heatOf, hasCol, opponents, tribCols, TRIB,
   refillAlley, takeFromAlley, ALLEY_SIZE,
