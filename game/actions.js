@@ -99,6 +99,7 @@ function startTurn(g) {
     if (!p.bot && sp0 + 1 < +(process.env.CROWNS || 0)) { p._claim2 = true; EV.mark(g, { k: 'turnstart', p: p.id }); return; }   // a person chooses: the rest of the turn start waits for it
     const top = p.rats.slice().sort((a, b) => b.w + E.foodW(b) - a.w - E.foodW(a))[0], h = heldBy(p); if (process.env.FOODW ? E.weight(p) - allCourses().length >= E.THRESHOLD : (top._menu || []).some(c => h[c] === 1)) serveMenu(g, p); else { g._crown = p.id; E.checkWin(g, p); g._crown = null; } if (g.over) return;
   } else {
+  if (process.env.TUCK && !p.bot && !fullMenu(p) && E.weight(p) >= E.THRESHOLD && sp0 + 1 < +(process.env.CROWNS || 0) && E.crownTie(p).length > 1) { p._claim2 = 'leave'; EV.mark(g, { k: 'turnstart', p: p.id }); return; }   // two rats tie as the heaviest: a person picks which one leaves
   serveMenu(g, p); if (g.over) return;
   if (process.env.CHILLIFIRST) { g._crown = p.id; E.checkWin(g, p); g._crown = null; if (g.over) return; } }
   startRest(g, p, sp0, dn0);
@@ -714,7 +715,7 @@ function legalActions(g, p) {
     if (process.env.V5 && !v5ok(p, 'att') && !v5ok(p, 'def') && !v5ok(p, 'nb')) break;
     const t = c.card;
     // ---- Ratato Rat held in hand → play into a rival kitchen (attack) ----
-    if (c.ratcard && c.ratcard.kind === 'hotrat' && true && !(process.env.OWNONCE ? false : p._playedRat)) {
+    if (c.ratcard && c.ratcard.kind === 'hotrat' && true && !(process.env.OWNONCE || process.env.TUCK ? false : p._playedRat)) {
       const tg = freeZones(opps).filter(o => !isFull(o));
       if (tg.length) push({ id: c.id, type: 'play_ratato', needsTarget: true, targets: tg.map(o => o.id), label: 'Throw Hot Ratato into a rival' });
       continue;
@@ -820,11 +821,11 @@ function legalActions(g, p) {
     // counts as touching that kitchen.
     if (t === 'delivery' && g.alley.length) {
       const tg = freeZones(opps).filter(o => o.territorial === 0 && !isFull(o)).map(o => o.id);
-      if (canGainRat(p) && (!process.env.RATCOST || foodTotal(p) >= 1) && !(process.env.OWNONCE ? false : p._playedRat)) tg.unshift(p.id);
+      if (canGainRat(p) && (!process.env.RATCOST || foodTotal(p) >= 1) && !(process.env.OWNONCE || process.env.TUCK ? false : p._playedRat)) tg.unshift(p.id);
       if (tg.length) push({ id: c.id, type: t, needsAlleyRat: true, needsTarget: true, targets: tg, label: 'Special Delivery (top rat of the rat deck → any kitchen)' });
     }
     // ---- dodgy inspector: lose a star, take any alley rat ----
-    if (t === 'desperate' && p.stars >= 2 && g.alley.length && canGainRat(p) && !(process.env.OWNONCE ? false : p._playedRat))
+    if (t === 'desperate' && p.stars >= 2 && g.alley.length && canGainRat(p) && !(process.env.OWNONCE || process.env.TUCK ? false : p._playedRat))
       push({ id: c.id, type: t, needsAlleyRat: true, label: 'Dodgy Inspector (-1 star → alley rat)' });
     // ---- pelican delivery: delayed Special Delivery on YOUR OWN kitchen ----
     if (t === 'pelican' && g.alley.length && !p._pelicanBy)
@@ -887,7 +888,7 @@ function legalActions(g, p) {
   }
   // Breeder Rat: FREE once per turn — take any rat from the Alley
   if (!p._bredThisTurn && canGainRat(p) && (!process.env.RATCOST || foodTotal(p) >= BREEDCOST() + 1) && p.rats.some(r => r.prop === 'breed')
-      && g.alley.length && canGainRat(p) && !(process.env.OWNONCE ? false : p._playedRat) && (!process.env.SHEET || foodTotal(p) >= BREEDCOST()))
+      && g.alley.length && canGainRat(p) && !(process.env.OWNONCE || process.env.TUCK ? false : p._playedRat) && (!process.env.SHEET || foodTotal(p) >= BREEDCOST()))
     push({ type: 'breed', needsAlleyRat: !process.env.V5, label: process.env.SHEET ? `Breeder: pay ${BREEDCOST()} Food, take the top rat` : 'Breeder: take an alley rat (free)' });
 
   // ── RAT TRAP (5 Dec): bait it with one of your rats, both go back into the rat deck ──
@@ -920,10 +921,11 @@ function legalActions(g, p) {
   // Runner, Sow, Larder and Spice have a FED ability costing 1 Food, once per
   // turn per rat. Immunity rats (Feral/Boiler/Sewer/Alpha, Spice's chilli
   // immunity) stay free passives — that is what the rat IS.
+  if (p._claim2 === 'leave') return E.crownTie(p).map(r => ({ type: 'claim', pick: 'crown', ratId: r.id, label: `Rat King: the ${r.name} leaves` }));
   if (p._claim2) return [{ type: 'claim', pick: 'menu', label: 'Serve the menu for a Golden Spoon' }, { type: 'claim', pick: 'crown', label: 'Take the Rat King spoon' }];
   if (p._giveUp && p._giveUp.length) { const ids = p._giveUp[0].filter(id => p.rats.some(r => r.id === id)); if (ids.length > 1) return ids.map(id => ({ type: 'giveup', ratId: id, label: `Let the inspector take the ${p.rats.find(r => r.id === id).name}` })); p._giveUp.shift(); const r = p.rats.find(x => x.id === ids[0]); if (r) E.inspTake(g, p, p, null, null, r.id); return legalActions(g, p); }
   if (process.env.MENU && p._guest) return [...[...new Set(fHand(p).map(E.foodIng))].map(i => ({ type: 'seat', ing: i, label: `Feed the ${p._guest.name} a ${E.INGREDIENTS[i]}: it moves in` })), { type: 'turnaway', label: `Send the ${p._guest.name} back into the rat deck` }];
-  if (process.env.MENU && (p._menuFeeds || 0) < +(process.env.FEEDN || 1)) for (const r of p.rats) if (roomFor(r) && !(process.env.MENUTURN === 'feed' && p._v5 && p._v5.gotRat)) for (const i of new Set(fHand(p).map(E.foodIng))) push({ type: 'menufeed', ratId: r.id, ing: i, label: `Feed the ${r.name} a ${E.INGREDIENTS[i]}` });
+  if (process.env.MENU && (!process.env.TUCK || !p._v5 || p._v5.drew) && (p._menuFeeds || 0) < +(process.env.FEEDN || 1)) for (const r of p.rats) if (roomFor(r) && !(process.env.MENUTURN === 'feed' && p._v5 && p._v5.gotRat)) for (const i of new Set(fHand(p).map(E.foodIng))) push({ type: 'menufeed', ratId: r.id, ing: i, label: `Feed the ${r.name} a ${E.INGREDIENTS[i]}` });
   if (foodTotal(p) >= 1) {
     p._fed = p._fed || {};
     for (const r of p.rats) {
@@ -1170,7 +1172,7 @@ function apply(g, p, act, targetId, ratId) {
   const res = apply0(g, p, act, targetId, ratId);
   if (act.type === 'cook') { tryCook(g, p, act.recipe); return; }
   if (act.type === 'menufeed') { const r = p.rats.find(x => x.id === act.ratId), c = (act.cardId && fHand(p).find(x => x.id === act.cardId)) || byIng(p, act.ing); if (r && c && roomFor(r) && (p._menuFeeds || 0) < +(process.env.FEEDN || 1)) { p._menuFeeds = (p._menuFeeds || 0) + 1; const nm = E.INGREDIENTS[E.foodIng(c)]; feedRat(g, p, r, c); kind3Check(g); EV.mark(g, { k: 'play', by: p.id, type: 'menufeed', ratId: r.id, course: nm }); } return; }
-  if (act.type === 'claim') { if (!p._claim2) return; p._claim2 = false; const s0 = p._badges || 0, d0 = p._dishes || 0; if (act.pick === 'menu') serveMenu(g, p); else { g._crown = p.id; E.checkWin(g, p); g._crown = null; } if (!g.over) startRest(g, p, s0, d0); return; }
+  if (act.type === 'claim') { if (!p._claim2) return; if (act.pick === 'crown' && p._claim2 !== 'leave' && E.crownTie(p).length > 1) { p._claim2 = 'leave'; EV.mark(g, { k: 'sync' }); return; } g._leave = act.ratId || null; p._claim2 = false; const s0 = p._badges || 0, d0 = p._dishes || 0; if (act.pick === 'menu') serveMenu(g, p); else { g._crown = p.id; E.checkWin(g, p); g._crown = null; } if (!g.over) startRest(g, p, s0, d0); return; }
   if (act.type === 'giveup') { const q = p._giveUp && p._giveUp[0]; if (!q || !q.includes(act.ratId)) return; p._giveUp.shift(); E.inspTake(g, p, p, null, null, act.ratId); EV.mark(g, { k: 'sync' }); return; }
   if (act.type === 'seat' || act.type === 'turnaway') { const r = p._guest; if (!r) return; p._guest = null; if (act.type === 'turnaway' || !admit(g, p, { rat: r }, [act.ing])) { if (act.type === 'turnaway') { g.bins.push({ id: r.id, rat: r }); E.logAdd(g, `${p.name} sends the ${r.name} back.`); } } return; }
   if (act.type === 'beltswap') { const S0 = p._v5, row = g._frow, at = act.food, give = (act.pay || []).map(id => inPantry(p).find(c => c.id === id))[0] || inPantry(p)[0]; if (!S0 || S0.swapped || S0.drew || !row[at] || !give) return; const got = row[at]; S0.swapped = true; p.hand.splice(p.hand.indexOf(give), 1); row[at] = { ing: give.ing }; p.hand.push({ id: E.rid(), card: 'food', ing: got.ing }); E.logAdd(g, `${p.name} swaps ${E.INGREDIENTS[give.ing]} for ${E.INGREDIENTS[got.ing]} on the belt.`); return; }
@@ -1887,7 +1889,10 @@ function botTurnV5(g, p) {
     const bf = acts.find(a => a.type === 'baitfood');
     if (bf && foodTotal(p) >= 2 && !isFull(p)) { apply(g, p, bf); continue; }
     const bait = acts.find(a => a.type === 'bait');
-    if (bait) {
+    if (bait && process.env.TUCK) {   // slim game (24 Dec): send a hungry Ratato or a rat with a Hot Chilli on it back with the trap; otherwise throw away a card, never a rat worth keeping
+      const free = p.rats.find(r => r._chilliBy) || p.rats.find(r => r.w === 0 && !(r._menu || []).length);
+      if (free) { apply(g, p, bait, null, free.id); continue; } if (pt && p.hand.length > 1) { apply(g, p, pt); continue; }
+    } else if (bait) {
       const junk = p.rats.slice().sort((x, y) => (x.w - y.w) || (!!y._tag - !!x._tag) || (!!y._chilliBy - !!x._chilliBy) || (y.heat - x.heat))[0];
       if (junk && (isFull(p) || kitchenSlots(p) >= (+process.env.KCAP || 6) - 1 || junk.w === 0 || junk._tag || junk._chilliBy || junk._stink)) { apply(g, p, bait, null, junk.id); continue; }
     }

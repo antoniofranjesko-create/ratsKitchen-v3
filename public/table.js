@@ -632,16 +632,21 @@ function renderBar() {
 }
 
 // ---------- the slim game's bar ----------
+const ratBtns = (as, id, p, btn) => as.map((a, i) => { const r = p.rats.find(x => x.id === a.ratId) || {}; return btn(id + i, `${esc((r.name || '').replace(/ Rat$/, ''))}${r.col && BREED[r.col] ? ', ' + BREED[r.col] : ''}${r.menu && r.menu.length ? ' (' + r.menu.join(', ') + ')' : ' (hungry)'}`); }).join('');
 function slimBar(bar, acts, by, u, fire) {
   const p = me(), btn = (id, label, cls = '') => `<button class="btn ${cls}" id="${id}">${label}</button>`;
   const on = (id, f) => { if ($(id)) $(id).onclick = ev => busy ? deferTap('#' + id) : f(ev); };
   const cl = acts.filter(a => a.type === 'claim'), gu = acts.filter(a => a.type === 'giveup');
+  if (cl.length && cl[0].ratId) {
+    bar.innerHTML = `<div class="msg"><b>You're Rat King: take a Golden Spoon.</b> Two rats tie as your heaviest. Which one leaves, with its Food?</div><div class="btns">${ratBtns(cl, 'cl', p, btn)}</div>`;
+    cl.forEach((a, i) => on('cl' + i, () => send(a, null, a.ratId, { pick: 'crown' }))); return;
+  }
   if (cl.length) {
     bar.innerHTML = `<div class="msg"><b>You have both. Take one Golden Spoon:</b> serve the menu (those 3 Food go, your rats stay), or be Rat King (your heaviest rat leaves with its Food).</div><div class="btns">${btn('cMenu', 'Serve the menu 🥄', 'primary')}${btn('cCrown', 'Rat King 🥄', 'primary')}</div>`;
     on('cMenu', () => send(cl.find(a => a.pick === 'menu'), null, null, { pick: 'menu' })); on('cCrown', () => send(cl.find(a => a.pick === 'crown'), null, null, { pick: 'crown' })); return;
   }
   if (gu.length) {
-    bar.innerHTML = `<div class="msg"><b>The inspector takes one of these rats.</b> Which one do you give up?</div><div class="btns">${gu.map((a, i) => { const r = p.rats.find(x => x.id === a.ratId) || {}; return btn('gu' + i, `${esc((r.name || '').replace(/ Rat$/, ''))}${r.menu && r.menu.length ? ' (' + r.menu.join(', ') + ')' : ' (hungry)'}`); }).join('')}</div>`;
+    bar.innerHTML = `<div class="msg"><b>The inspector takes one of these rats.</b> Which one do you give up?</div><div class="btns">${ratBtns(gu, 'gu', p, btn)}</div>`;
     gu.forEach((a, i) => on('gu' + i, () => send(a, null, a.ratId))); return;
   }
   const hungry = p.rats.some(r => r.menu && r.menu.length < r.cap), msg = [];

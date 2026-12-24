@@ -9,11 +9,11 @@ const SNAP = { name: 'Fires when drawn', color: '#7d4a1e' };
 const CARDS = {
   cat: { t: 'Cat', c: 0, x: 'Put it on one of your rats. The next time a rival\'s card or the inspector would hit that rat, <b>lose the Cat instead</b>.' },
   boardup: { t: 'Board Up', c: 0, x: 'Rivals <b>can\'t attack or inspect</b> your kitchen until your next turn.' },
-  wok: { t: 'Wok Block', c: 0, x: 'On another player\'s turn: <b>cancel one card or inspection</b> aimed at you.' },
-  lastresort: { t: 'Last Resort', c: 0, x: '<b>Eat one of your rats:</b> it goes back into the rat deck. Win back stars equal to the weight printed on it, up to the stars you started with.' },
+  wok: { t: 'Wok Block', c: 0, x: 'Play it at any time to <b>cancel one card or inspection</b> aimed at you, a Snap too.' },
+  lastresort: { t: 'Last Resort', c: 0, x: '<b>Eat one of your rats:</b> it goes back into the rat deck. Win back stars equal to its <b>printed weight</b>, up to the stars you started with.' },
   delivery: { t: 'Special Delivery', c: 1, x: 'Put the top rat of the rat deck into <b>any kitchen</b> with room. In a rival\'s kitchen it <b>eats 1 Food</b> off one of their rats: you pick which.' },
   hotratato: { t: 'Ratata Quente', c: 1, x: 'Throw one of <b>your rats</b> into a rival\'s kitchen with room. It <b>eats 1 Food</b> off one of their rats: you pick which.' },
-  poach: { t: 'Poach', c: 1, x: 'Steal a rat of <b>weight 1 or 0</b> from a rival, with any Food under it. You need room.' },
+  poach: { t: 'Poach', c: 1, x: 'Steal a rat with a <b>printed weight of 1 or 0</b> from a rival, with any Food under it. You need room.' },
   chilli: { t: 'Hot Chilli', c: 2, x: 'Put it on a rival\'s rat. At the start of <b>their</b> next turn, before they score, that rat goes back into the rat deck.' },
   territorial: { t: 'Territorial', c: 2, x: 'Put it on a rival\'s kitchen. <b>No rat can come in</b> until the end of their next turn.' },
   klepto: { t: 'Kleptomaniac', c: 2, x: 'Take a random card from a rival\'s hand.' },
@@ -21,15 +21,15 @@ const CARDS = {
   wd_snap: { t: 'Snap Inspection', c: null, x: 'Fires <b>on you</b> as you draw it. If you have rats of this breed: lose <b>1 star</b>, and pick 1 of them to go back into the rat deck.' },
 };
 const RATS = {
-  fat: 'Weighs 2.',
-  giant: 'Weighs 4.',
+  fat: 'No ability. It just weighs 2.',
+  giant: 'No ability. Once it\'s fed, it\'s enough for Rat King by itself.',
   hog: 'Holds up to <b>3 Food</b>. Weighs 1 more for each Food after the first.',
   runner: '<b>When you feed it:</b> draw 1 card.',
   grub: '<b>Start of your turn:</b> if your fed rats weigh less than 4, draw 1 card.',
   plain: '<b>Start of your turn:</b> if you have all 3 breeds, draw 1 card.',
   lookout: '<b>Once a turn:</b> look at the top card of the market deck or the rat deck.',
   breeder: '<b>Once a turn:</b> bring in the top rat of the rat deck as well.',
-  pouch: 'One weight-1 rat (not a Hog) can ride in its pouch. That rat takes no place, its heat doesn\'t count and its ability is off. It still holds its Food.',
+  pouch: 'One weight-1 rat (not a Hog) can ride in its pouch. There it takes no place and has no heat and no ability. <b>Its weight and Food still count.</b>',
   ratato: 'Weighs nothing. <b>When it comes into a kitchen,</b> its owner draws 1 card.',
   trap: 'Not a rat. It takes one of your places. On your turn, get rid of it: send one of your rats back with it, or discard 1 card.',
 };

@@ -463,6 +463,7 @@ const spoonWin = p => (p._badges || 0) >= +(process.env.CROWNS || 3) && (!proces
 const foodW = r => process.env.FOODW ? (r._menu || []).length : process.env.MENU && r.kind === 'hog' ? Math.max(0, (r._menu || []).length - 1) : 0;   // MENU: a Hog weighs 1 more for each Food after its first, while it holds it   // FOODW (test, 23 Dec): a rat weighs 1 more for each Food it holds
 const fedW = r => process.env.FEDCOUNT && !(r._menu || []).length ? 0 : r.w + foodW(r);   // FEDCOUNT (test, 24 Dec): a hungry rat (no Food under it) doesn't count for Rat King
 const weight = p => p.rats.reduce((s, r) => s + fedW(r) + (r._pouch ? fedW(r._pouch) : 0), 0);   // a rat in a pouch counts its weight
+const crownTie = p => { const w = r => process.env.FEDCOUNT ? fedW(r) : r.w + foodW(r), m = Math.max(...p.rats.map(w)); return p.rats.filter(r => w(r) === m); };   // the rats a crown spoon can cost: the heaviest, only fed ones in the slim game
 const winWeight = (p) => weight(p);   // Alpha has no special win role; weight is weight
 const heat   = p => p.rats.reduce((s, r) => s + r.heat, 0);
 // TRIB (test lever, 4 Dec): a bonus per breed while you hold 3+ of it, e.g. 'red:a,blue:c,green:d'
@@ -503,7 +504,7 @@ function ratEnters(g, p, rat) {
     }
   }
   if (p.territorial > 0) { ratToBinsBottom(g, rat); return false; }
-  if (fresh && rat.kind === 'giant' && !process.env.RATCOST) {   // the Giant Rat only stays if fed 1 Food on arrival
+  if (fresh && rat.kind === 'giant' && !process.env.RATCOST && !process.env.TUCK) {   // Recipe mode: the Giant Rat only stays if fed 1 Food on arrival (in the slim game it comes in hungry like any rat)
     const fi = p.hand.findIndex(c => c.card === 'food');
     if (fi >= 0) { if (!(hooks.payFood && hooks.payFood(g, p, 1))) p.hand.splice(fi, 1); logAdd(g, `${p.name} feeds the Giant Rat 1 Food to keep it.`); if (global.__v5) global.__v5.giantIn = (global.__v5.giantIn || 0) + 1; }
     else if ((p.food || 0) > 0) { p.food--; if (global.__v5) global.__v5.giantIn = (global.__v5.giantIn || 0) + 1; }
@@ -741,7 +742,7 @@ function checkWin(g, p) {
   if (p.alive && g._crown === p.id && winWeight(p, g.turn) >= RKNEED && (!process.env.CROWNDECL || p._crownReady)) {
     // CROWNS (test, 16 Dec): each crowned turn earns a badge; the game ends at CROWNS badges (total, not in a row)
     if (+process.env.CROWNS > 1) { p._badges = (p._badges || 0) + 1; logAdd(g, `${p.name} holds the crown: Golden Spoon ${p._badges} of ${process.env.CROWNS}.`); if (!spoonWin(p)) {
-      if (process.env.CROWNPAY && p.rats.length) { const r = p.rats.slice().sort((a, b) => b.w + foodW(b) - a.w - foodW(a) || b.heat - a.heat)[0]; ratToBins(g, p, r); logAdd(g, `The ${r.name} has eaten its fill and wanders back into the rat deck.`); }   // CROWNPAY (test, 22 Dec): a crown spoon costs your heaviest rat, as a dish costs its Food
+      if (process.env.CROWNPAY && p.rats.length) { const tie = crownTie(p), r = tie.find(x => x.id === g._leave) || (process.env.FEDCOUNT && hooks.pickLoss ? hooks.pickLoss(g, p, tie, p) : tie.slice().sort((a, b) => b.heat - a.heat)[0]); g._leave = null; ratToBins(g, p, r); logAdd(g, `The ${r.name} has eaten its fill and wanders back into the rat deck.`); }   // CROWNPAY (test, 22 Dec): a crown spoon costs your heaviest rat, as a dish costs its Food
       return false; } }
     g.over = true; g.winner = p.id;
     logAdd(g, +process.env.CROWNS > 1 ? `${p.name} wins with ${p._badges} Golden Spoons!` : `${p.name} becomes RAT KING with weight ${weight(p)}!`);
@@ -764,7 +765,7 @@ function checkWin(g, p) {
 
 const KINDCOURSE = { boardup: 0, cat: 0, backdoor: 0, lastresort: 0, deepclean: 0, grease: 0, wok: 0, delivery: 1, hotratato: 1, poach: 1, fight: 1, inherit: 1 };
 const hooks = {};
-module.exports = { hooks, spoonWin, foodCol, foodLeft, FOODCOLS,
+module.exports = { crownTie, hooks, spoonWin, foodCol, foodLeft, FOODCOLS,
   // CARDFOOD (test, 21 Dec): every market card is also 1 Food of the category printed on it. 'cook' = only for cooking recipes; 'all' = also for paying Food
   isCardFood: c => !!((process.env.CARDFOOD || process.env.TUCK) && process.env.RECIPES && c && c.card && c.card !== 'food' && c.card !== 'feast' && !c.mdcard && c.card !== 'wd_snap' && c.card !== 'wd_mole'),
   // TUCK (test, 23 Dec): one deck. No Food cards: any market card can be tucked under a rat as the course printed on it. COURSEBY=kind: your own kitchen's cards are Starters, cards that move rats are Mains, nasties and inspections are Desserts

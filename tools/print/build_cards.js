@@ -6,8 +6,9 @@ const CW = +(process.env.CARDW || 44), CH = +(process.env.CARDH || 67), XA = Mat
 // Usage: node tools/print/build_cards.js   -> tools/print/out/cards.html + cards.pdf
 const fs = require('fs'), path = require('path');
 const { art } = require('./art');
-// load the long-mode defaults (as the server does) so printed Food conditions match the game
-{ const src = fs.readFileSync(path.join(__dirname, '..', '..', 'server.js'), 'utf8'); const m = src.match(/const LONG_DEFAULTS = (\{[\s\S]*?\});/); if (m) for (const [k, v] of Object.entries(eval('(' + m[1] + ')'))) if (process.env[k] === undefined) process.env[k] = v; }
+// The older Recipe mode (L4.8). The slim game's print set (L5.0, the standard) is build_slim.js.
+// load the Recipe mode's settings (as the server does) so printed Food conditions match the game
+{ const src = fs.readFileSync(path.join(__dirname, '..', '..', 'server.js'), 'utf8'); const m = src.match(/const L48_DEFAULTS = (\{[\s\S]*?\});/); if (m) for (const [k, v] of Object.entries(eval('(' + m[1] + ')'))) if (process.env[k] === undefined) process.env[k] = v; }
 const RK_A = require('../../game/actions');
 const ART = path.join(__dirname, 'art'), OUT = path.join(__dirname, 'out');
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(ART, { recursive: true });
