@@ -111,7 +111,19 @@ const lamps = (n, max) => Array.from({ length: max }, (_, i) => `<i class="${i <
 const awning = c => `<div class="awning" style="--c:${c}"></div>`;
 
 const FOODPIC = { Carb: '🍞', Protein: '🐟', Veg: '🥕', Dairy: '🧀', Spice: '🌶️', Cheese: '🧀', Bread: '🍞', Chilli: '🌶️', Garlic: '🧄', Noodles: '🍜', Fish: '🐟', 'Mystery Meat': '❓' };
+// L5.0, the slim game: every card shows its course on the band, and that band stays in sight when the card lies under a rat
+const slim = () => S && S.menu;
+const courseIcon = i => `<i class="cico">${(S.menu.look[i] || {}).icon || ''}</i>`;
+const cname = i => S.menu.courses[i];
+function slimCard(c, cls) {
+  const k = { fire: 'sched1' }[c.card || c.key] || c.card || c.key, d = S.menu.text[k] || { t: title(k), c: null, x: esc(c.desc || '') };
+  const nests = (c.cols || []).length ? `<div class="nests">${c.cols.map(x => `<i>${bsym(x)}${BREED[x] || x}</i>`).join('')}</div>` : '';
+  return `<div class="card ${d.c == null ? 's-snap' : 's-c' + d.c} ${cls}" data-cid="${esc(c.id || '')}">
+    <div class="bd">${d.c == null ? 'Fires when drawn' : courseIcon(d.c) + cname(d.c)}</div><div class="tt">${esc(d.t)}</div>${nests}
+    <div class="ar">${ART.cards[k] || ''}</div><div class="tx">${d.x}</div></div>`;
+}
 function cardHTML(c, cls = '') {
+  if (slim() && S.menu.text[{ fire: 'sched1' }[c.card || c.key] || c.card || c.key]) return slimCard(c, cls);
   const k = c.card || c.key;
   const s = sideOf(k);
   const fd = k === 'food' && /^Food: /.test(c.name || '') ? c.name.slice(6) : null;   // recipe Food: the card's title is its category, and it has no breed
@@ -121,7 +133,9 @@ function cardHTML(c, cls = '') {
     <div class="ar">${fd && FOODPIC[fd] ? `<span class="foodemo">${FOODPIC[fd]}</span>` : ART.cards[k] || ''}</div><div class="tx">${((k === 'klepto' && S && S.rules && S.rules.pantry && 'Take 1 Food from a rival\'s pantry, or a random card from their hand.') || (T[k === 'food' && S && S.rules && S.rules.noHeal ? 'food9' : k] && T[k === 'food' && S && S.rules && S.rules.noHeal ? 'food9' : k][1]) || esc(c.desc || '')) + (S && S.rules && S.rules.ratEat && ['hotratato', 'hotrat', 'ratato_rat', 'delivery'].includes(k) ? (k === 'delivery' ? ' A rat sent to a rival eats 1 Food from their pantry.' : ' The rat eats 1 Food from their pantry.') : '')}</div></div>`;
 }
 // ROWS trial: the Food in front of a stall and its dishes in progress
+function menuHTML(p) { if (!p.alive || !p.courses) return ''; return `<div class="courses" title="Courses on their rats">${p.courses.map((n, i) => `<span class="cs c${i}${n ? ' on' : ''}" title="${cname(i)}${n ? '' : ': missing'}">${courseIcon(i)}</span>`).join('')}${p.courses.every(n => n) && p.id === YOU ? '<b>Full menu</b>' : ''}</div>`; }
 function dishesHTML(p) {
+  if (slim()) return menuHTML(p);
   if (S.rules && S.rules.oneDish) {   // one recipe at a time: the recipe with the Food on it (safe), then the pantry (rivals can reach it)
     const on = {}; ((p.dish || {}).on || []).forEach(x => { on[x] = (on[x] || 0) + 1; });
     const rec = p.dish ? p.dish.recipe.map(x => on[x] > 0 ? (on[x]--, `<b>${esc(x)} ✓</b>`) : esc(x)).join(' + ') : 'none yet';
@@ -137,7 +151,15 @@ function marks(r) {
   if (r.shielded) m.push('🐱'); if (r.chilli) m.push('🌶️'); if (r.muzzled) m.push('🤐'); if (r.pilled != null) m.push('💊'); if (r.diseased) m.push('🦠'); if (r.stink) m.push('💨'); if (r.tagged) m.push('🏷️'); if (r.hungry) m.push('🍽️');
   return m;
 }
+const plates = (r, big) => { const l = r.menu.map(x => S.menu.courses.indexOf(x)); return `<div class="plates">${l.map(i => `<span class="cs on c${i}">${courseIcon(i)}${big ? cname(i) : ''}</span>`).join('')}${l.length ? '' : `<span class="cs none">${big ? 'Hungry' : '–'}</span>`}</div>`; };
+function slimRat(r, cls) {
+  const mk = marks(r), fed = r.menu.length > 0, w = r.w + (r.kind === 'hog' ? Math.max(0, r.menu.length - 1) : 0);
+  return `<div class="rat slim ${cls}${fed ? '' : ' starving'}" data-rid="${esc(r.id || '')}"${HOVER ? '' : ` title="${esc(r.name)} · ${breedName(r.col)}${fed ? '' : ' · hungry'}"`}>
+    <div class="ra">${ratArt(r)}</div><span class="w">${w}</span><span class="h">${r.heat}</span>
+    ${mk.length ? `<div class="mk">${mk.join('')}</div>` : ''}${r.pouch ? `<span class="joey" title="In the pouch: ${esc(r.pouch.name)}">+${r.pouch.menu && r.pouch.menu.length ? r.pouch.w : 0}</span>` : ''}${plates(r, /big/.test(cls))}<div class="rb">${bsym(r.col)}${esc((r.name || '').replace(/ Rat$/, ''))}</div></div>`;
+}
 function ratHTML(r, cls = '') {
+  if (slim() && r.menu) return slimRat(r, cls);
   const mk = marks(r);
   return `<div class="rat ${cls}${r.hungry ? ' hungry' : ''}" data-rid="${esc(r.id || '')}"${HOVER ? '' : ` title="${esc(r.name)} · ${breedName(r.col)}"`}>
     <div class="ra">${ratArt(r)}</div><span class="w">${r.w}</span><span class="h">${r.heat}</span>
@@ -156,8 +178,7 @@ $('roundTxt').onclick = () => { if (S) showLog(); }; $('roundTxt').title = 'Tabl
 $('btnBot').onclick = () => socket.emit('addBot');
 $('btnBotHard').onclick = () => socket.emit('addBot', 'hard');
 $('btnStart').onclick = () => socket.emit('start');
-$('trPantry').onchange = e => socket.emit('setTrial', { key: 'pantry', on: e.target.checked }); $('trBelt').onchange = e => socket.emit('setTrial', { key: 'belt', on: e.target.checked });
-$('trRows').onchange = e => socket.emit('setTrial', { key: 'rows', on: e.target.checked });
+$('trRecipe').onchange = e => socket.emit('setTrial', { key: 'recipe', on: e.target.checked });
 $('btnLobbyLeave').onclick = () => leaveTable();
 $('btnCopy').onclick = async () => {
   const link = location.origin + '/?table=' + (LOBBY && LOBBY.code);
@@ -169,8 +190,8 @@ socket.on('room', r => {
   LOBBY = Object.assign(LOBBY || {}, r);
   $('joinForms').hidden = true; $('roomBox').hidden = false;
   if (r.code) { $('roomCode').textContent = r.code; store.set('rk_room', r.code); }
-  if (LOBBY.trial) { $('trPantry').checked = !!LOBBY.trial.pantry; $('trBelt').checked = !!LOBBY.trial.belt; $('trRows').checked = !!LOBBY.trial.rows; }
-  if (LOBBY.host) { const h = LOBBY.host === YOU; $('trPantry').disabled = !h; $('trBelt').disabled = !h; $('trRows').disabled = !h; }
+  if (LOBBY.trial) $('trRecipe').checked = !!LOBBY.trial.recipe;
+  if (LOBBY.host) $('trRecipe').disabled = LOBBY.host !== YOU;
   $('roomPlayers').innerHTML = r.players.map((p, i) => `<li><span class="sw" style="--c:${SEATCOL[i % 8]}"></span>${esc(p.name)}<span class="tag">${p.bot ? 'Bot' : p.id === YOU ? 'You' : p.connected === false ? 'Offline' : ''}</span></li>`).join('');
 });
 socket.on('err', m => { $('errBox').textContent = m; setTimeout(() => { $('errBox').textContent = ''; }, 4000); });
@@ -236,8 +257,10 @@ function showRoulette() {
 }
 function renderTop() {
   const m = S.market;
-  const trialTag = S.trial && (S.trial.rows || S.trial.pantry || S.trial.belt) ? `<small class="trialtag">Trial: ${[S.trial.belt ? 'Pantry and Food belt' : S.trial.pantry ? 'Pantry' : '', S.trial.rows ? 'Food in dishes' : ''].filter(Boolean).join(' · ')}</small>` : '';
-  $('mdChip').innerHTML = S.recipes ? `<span class="t">${S.recipes.length} recipes · tap to see<small>Food: ${foodLine()} · ${S.spoonsToWin || 3} spoons win</small>${trialTag}</span>`
+  const trialTag = S.trial && S.trial.recipe ? '<small class="trialtag">Older Recipe mode (L4.8)</small>' : '';
+  $('game').classList.toggle('slimgame', !!slim());
+  if (slim()) $('mdChip').innerHTML = `<span class="t">How to play<small>${S.spoonsToWin} spoons win · tap for the rules</small></span>`;
+  else $('mdChip').innerHTML = S.recipes ? `<span class="t">${S.recipes.length} recipes · tap to see<small>Food: ${foodLine()} · ${S.spoonsToWin || 3} spoons win</small>${trialTag}</span>`
     : m ? `<span class="mdart">${ART.days[m.event] || ''}</span><span class="t">${esc(m.name)}<small>Market Day · tap to read</small></span>` : '<span class="t">No Market Day yet</span>';
   $('roundTxt').textContent = 'Round ' + (S.round || 1);
   $('speedBtn').innerHTML = `${S.speed || 0.5}×<small>bots</small>`;
@@ -257,17 +280,18 @@ function seatHTML(p) {
   const flags = [];
   if ((p.kitchenCards || []).some(k => k.key === 'hit')) flags.push('<span class="flag hit" title="Attacked this round">Attacked</span>');
   if (p.alive && p.weight >= S.threshold) flags.push('<span class="flag king" title="Rat King next turn">King next</span>');
-  if (p.armed) flags.push(`<span class="flag arm">${p.armed.ready ? 'Inspector ready' : 'Arming'}</span>`);
+  if (slim() && p.alive && p.courses && p.courses.every(n => n)) flags.push('<span class="flag king" title="Serves a full menu next turn">Menu next</span>');
+  if (p.armed) flags.push(slim() ? `<span class="flag arm">Inspector${(p.armed.cols || []).length ? ': ' + p.armed.cols.map(c => BREED[c]).join('/') : ''}</span>` : `<span class="flag arm">${p.armed.ready ? 'Inspector ready' : 'Arming'}</span>`);
   for (const k of p.kitchenCards || []) if (k.key !== 'hit') flags.push(`<span class="flag">${esc(k.name)}</span>`);
   if (!p.bot && p.connected === false) flags.push('<span class="flag">Offline</span>');
   const wide = $('table').clientWidth >= 900;
   const tr = p.traps || 0;
   const chips = wide ? p.rats.map(r => ratHTML(r, 'mini')).join('') + trapsHTML(p, 'mini')
-    : p.rats.map(r => `<span class="chip ${r.chilli || r.stink || r.tagged ? 'nerf hot' : (r.muzzled || r.diseased) ? 'nerf' : ''}" data-rid="${esc(r.id)}" title="${breedName(r.col)}">${bsym(r.col)}<b>${r.w}</b></span>`).join('') + `<span class="chip trapchip" title="Rat Trap">${TRAPSVG}</span>`.repeat(tr);
+    : p.rats.map(r => slim() ? `<span class="chip sl ${r.chilli ? 'nerf hot' : ''}${r.menu.length ? '' : ' starving'}" data-rid="${esc(r.id)}" title="${breedName(r.col)}">${bsym(r.col)}<b>${r.w + (r.kind === 'hog' ? Math.max(0, r.menu.length - 1) : 0)}</b><i class="dots">${r.menu.map(x => `<em class="c${S.menu.courses.indexOf(x)}"></em>`).join('')}</i></span>` : `<span class="chip ${r.chilli || r.stink || r.tagged ? 'nerf hot' : (r.muzzled || r.diseased) ? 'nerf' : ''}" data-rid="${esc(r.id)}" title="${breedName(r.col)}">${bsym(r.col)}<b>${r.w}</b></span>`).join('') + `<span class="chip trapchip" title="Rat Trap">${TRAPSVG}</span>`.repeat(tr);
   return `<button class="${cls.join(' ')}" data-pid="${p.id}" aria-label="${esc(p.name)}'s kitchen">${awning(colOf(p.id))}
     <div class="nm">${esc(p.name)}${p.bot ? '<i>bot</i>' : ''}<span class="hc" data-hand="${p.id}">${p.handCount}</span></div>
-    <div class="lamps">${lamps(p.stars, p.maxStars || S.maxStars)}${S.spoonsToWin ? ` <span class="spoons" title="Golden Spoons">🥄${p.spoons || 0}/${S.spoonsToWin}</span>` : ''}</div>
-    <div class="wt">${p.weight}/${S.threshold}<span class="wbar"><i style="width:${Math.min(100, p.weight / S.threshold * 100)}%"></i></span></div>
+    <div class="lamps">${lamps(p.stars, p.maxStars || S.maxStars)}${S.spoonsToWin && !slim() ? ` <span class="spoons" title="Golden Spoons">🥄${p.spoons || 0}/${S.spoonsToWin}</span>` : ''}</div>
+    ${slim() ? `<div class="wt slimwt" title="Golden Spoons, and fed rat weight"><span>🥄${p.spoons || 0}/${S.spoonsToWin}</span><span>⚖${p.weight}/${S.threshold}</span></div>` : ''}<div class="wt oldwt">${p.weight}/${S.threshold}<span class="wbar"><i style="width:${Math.min(100, p.weight / S.threshold * 100)}%"></i></span></div>
     <div class="chips">${chips}</div>${dishesHTML(p)}${flags.length ? `<div class="flags">${flags.join('')}</div>` : ''}</button>`;
 }
 function renderSeats() {
@@ -302,7 +326,8 @@ function renderMine() {
   if (!p.alive) { box.innerHTML = awning(colOf(YOU)) + '<p class="small">Your stall is shut down. You are watching.</p>'; return; }
   const flags = [];
   if (p.weight >= S.threshold) flags.push('<span class="flag king">Hold on: Rat King at the start of your turn</span>');
-  if (p.armed) flags.push(`<span class="flag arm">Your inspector ${p.armed.ready ? 'is ready: fire it this turn' : 'is arming'}${(p.armed.cols || []).length ? ' · ' + p.armed.cols.map(c => BREED[c]).join(' or ') : ''}</span>`);
+  if (slim() && p.courses && p.courses.every(n => n)) flags.push('<span class="flag king">Hold on: you serve this menu at the start of your turn</span>');
+  if (p.armed) flags.push(`<span class="flag arm">Your inspector ${p.armed.ready ? 'is ready: send him this turn' : slim() ? 'comes next turn' : 'is arming'}${(p.armed.cols || []).length ? ' · ' + p.armed.cols.map(c => BREED[c]).join(' or ') : ''}</span>`);
   { const n = {}; for (const r of p.rats) if (r.col) n[r.col] = (n[r.col] || 0) + 1;
     const TB = { a: 'Draw a card: look at 3, keep 2', b: '1 Food heals 1 star', c: 'can\'t be stolen or nerfed', d: 'inspections count your 2 hottest' };
     for (const [c, l] of Object.entries((S.rules && S.rules.trib) || {})) if ((n[c] || 0) >= 3) flags.push(`<span class="flag tri">${bsym(c)}${BREED[c]} triple: ${l === 'c' ? BREED[c] + ' rats ' : ''}${TB[l] || l}</span>`); }
@@ -312,9 +337,9 @@ function renderMine() {
   box.innerHTML = `${awning(colOf(YOU))}
     <div class="row"><span class="who">${esc(p.name)}</span><span class="lamps">${lamps(p.stars, p.maxStars || S.maxStars)}</span>${S.spoonsToWin ? `<span class="spoons">🥄${p.spoons || 0}/${S.spoonsToWin}</span>` : ''}
       <span class="wtbig">${p.weight}<small>/${S.threshold}</small></span></div>
-    <div class="row"><span class="places">${used != null ? `Kitchen ${used}/${S.kcap} places · heat ${p.heat}` : 'Heat ' + p.heat}</span></div>
-    <div class="myrats">${p.rats.length ? p.rats.map(r => ratHTML(r, pick ? (pick.includes(r.id) ? 'pick' : 'dim') : '')).join('') : (p.traps ? '' : '<span class="empty">No rats yet. Take one from the rat deck.</span>')}${trapsHTML(p, pick ? 'dim' : '')}</div>
-    ${dishesHTML(p)}${flags.length ? `<div class="flags">${flags.join('')}</div>` : ''}`;
+    <div class="row"><span class="places">${used != null ? `Kitchen ${used}/${S.kcap} places · heat ${p.heat}` : 'Heat ' + p.heat}</span>${slim() ? menuHTML(p) : ''}</div>
+    <div class="myrats">${p.rats.length ? p.rats.map(r => ratHTML(r, pick ? (pick.includes(r.id) ? 'pick' : 'dim') : '')).join('') : (p.traps ? '' : '<span class="empty">No rats yet. Bring one in from the rat deck.</span>')}${trapsHTML(p, pick ? 'dim' : '')}</div>
+    ${slim() ? '' : dishesHTML(p)}${flags.length ? `<div class="flags">${flags.join('')}</div>` : ''}`;
   box.onclick = e => {
     if (busy) { const r0 = e.target.closest('.rat'); return deferTap(r0 && r0.dataset.rid ? `#mine [data-rid="${r0.dataset.rid}"]` : '#mine'); }
     if (e.target.closest('.rat.trap') && !(MODE && MODE.kind === 'target')) { const b = (S.yourActions || []).find(x => x.type === 'bait'); return b ? startBait(b) : showTrapInfo(); }
@@ -337,13 +362,15 @@ function placesUsed(rats, traps = 0) {
   return n;
 }
 function cardActs(c) { return (S.yourActions || []).filter(a => a.id === c.id && !a.disabled); }
+const feedActs = c => slim() && c.course != null ? (S.yourActions || []).filter(a => a.type === 'menufeed' && a.ing === c.course) : [];
+const trapAct = () => slim() && (S.yourActions || []).find(a => a.type === 'paytrap');
 function renderHand() {
   unpeek();
   const p = me(), box = $('hand');
   const hand = (p && p.hand) || [];
   if (!hand.length) { box.innerHTML = '<div class="empty">No cards in hand</div>'; return; }
   const mt = myTurn() && !MODE;
-  box.innerHTML = hand.map(c => cardHTML(c, mt ? (cardActs(c).length ? 'can' : 'no') : '')).join('');
+  box.innerHTML = hand.map(c => cardHTML(c, mt ? (cardActs(c).length || feedActs(c).length ? 'can' : 'no') : '')).join('');
   // Tap a card: remember the card under the press, because the hover lift can move cards between press and release
   // (then the browser sends the click to the hand itself and a per-card handler never fires).
   box.onpointerdown = e => { const c = e.target.closest('.card[data-cid]'); HAND_DOWN = c ? c.dataset.cid : null; };
@@ -494,10 +521,10 @@ if (HOVER) {
 const TRAPSVG = '<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><rect x="2" y="13" width="20" height="7" rx="1.5" fill="#8a6a43" stroke="#2b2622" stroke-width="1.2"/><path d="M5 13 V9 a7 4 0 0 1 14 0 V13" fill="none" stroke="#2b2622" stroke-width="1.8"/><circle cx="12" cy="16.5" r="1.6" fill="#f3d36b" stroke="#2b2622" stroke-width=".8"/></svg>';
 function trapHTML(cls, bait) { return `<div class="rat trap ${cls || ''}${bait ? ' baited' : ''}" title="Rat Trap${bait ? ' baited with ' + (BREED[bait] || '') + ' Food' : ''}"><div class="rn">Rat Trap</div><div class="ti">${TRAPSVG}</div><div class="rs">${bait ? `${bait !== 'any' ? bsym(bait) : ''}${BREED[bait] || ''} Food bait` : 'takes a place'}</div></div>`; }
 const trapsHTML = (p, cls) => { const b = p.trapBaits || []; let h = ''; for (let i = 0; i < (p.traps || 0); i++) h += trapHTML(cls, b[i]); return h; };
-function showTrapInfo() { showSheet(`<h2>Rat Trap</h2><p>Not a rat: no weight, heat or breed. It takes one of your kitchen places.</p><p><b>On your turn</b> (free), bait it with one of your rats: the rat and the trap both go back into the rat deck.</p>${S.rules && S.rules.trapPay ? '<p><b>Or pay 1 Food</b> (free, on your turn): the trap goes back into the rat deck.</p>' : ''}${S.rules && S.rules.trapFood ? '<p><b>Or bait it with 1 Food</b> (free). The next rat of that Food\'s breed that a rival takes from the rat deck comes to your trap instead: you keep the rat, the trap goes, and that rival gets the Food. If two traps match, the one baited first gets it.</p>' : ''}`); }
+function showTrapInfo() { if (slim()) return showSheet('<h2>Rat Trap</h2><p>Not a rat. It takes one of your places. On your turn, get rid of it: send one of your rats back with it, or discard 1 card.</p>'); showSheet(`<h2>Rat Trap</h2><p>Not a rat: no weight, heat or breed. It takes one of your kitchen places.</p><p><b>On your turn</b> (free), bait it with one of your rats: the rat and the trap both go back into the rat deck.</p>${S.rules && S.rules.trapPay ? '<p><b>Or pay 1 Food</b> (free, on your turn): the trap goes back into the rat deck.</p>' : ''}${S.rules && S.rules.trapFood ? '<p><b>Or bait it with 1 Food</b> (free). The next rat of that Food\'s breed that a rival takes from the rat deck comes to your trap instead: you keep the rat, the trap goes, and that rival gets the Food. If two traps match, the one baited first gets it.</p>' : ''}`); }
 function startBait(a) {
   const p = me(); if (!a || !p) return;
-  MODE = { kind: 'myrat', act: a, eligible: p.rats.map(r => r.id), msg: 'Bait the trap with which rat? Tap it: the rat and the trap go back into the rat deck.' }; render();
+  MODE = { kind: 'myrat', act: a, eligible: p.rats.map(r => r.id), msg: slim() ? 'Send which rat back with the trap? Tap it.' : 'Bait the trap with which rat? Tap it: the rat and the trap go back into the rat deck.' }; render();
 }
 let LOOKED = false, PEEKSEEN = null;
 function showPeek() {
@@ -524,7 +551,7 @@ function renderBar() {
   }
   if (!myTurn()) {
     const a = P(S.active);
-    bar.innerHTML = `<div class="msg">${a ? `<b>${esc(a.name)}</b> is playing.` : ''} Grease the Palm and Wok Block play for you automatically.</div>
+    bar.innerHTML = `<div class="msg">${a ? `<b>${esc(a.name)}</b> is playing.` : ''} ${slim() ? 'Wok Block plays for you automatically.' : 'Grease the Palm and Wok Block play for you automatically.'}</div>
       ${S.awaitingStep ? '<div class="btns"><button class="btn primary" id="bStep">Next player</button></div>' : ''}`;
     if ($('bStep')) $('bStep').onclick = () => socket.emit('stepBot');
     return;
@@ -539,6 +566,7 @@ function renderBar() {
     bar.querySelectorAll('[data-k]').forEach(b => b.onclick = () => send(k2.find(a => a.id === b.dataset.k)));
     return;
   }
+  if (slim()) return slimBar(bar, acts, by, u, fire);
   if (fire) msg.push('<span class="warn">Your inspection is ready. Fire it this turn or it expires.</span>');
   if (S.rules && S.rules.simple) msg.push(u.drew ? '<b>Now play:</b> tap any lit card, cook or feed if you can, then end your turn.' : S.rules.oneDish && acts.some(a => a.type === 'pickrec') ? '<b>Your turn.</b> Pick your next recipe.' : S.rules.oneDish && by('commit') ? '<b>Your turn.</b> First put Food on your recipe: once you take Food or a rat, it waits until next turn.' : '<b>Your turn.</b> Take 1 Food or take a rat. Then play cards.');
   else if (u.drew) msg.push('Done for this turn. Fire or feed if you can, then end your turn.');
@@ -603,6 +631,57 @@ function renderBar() {
   });
 }
 
+// ---------- the slim game's bar ----------
+function slimBar(bar, acts, by, u, fire) {
+  const p = me(), btn = (id, label, cls = '') => `<button class="btn ${cls}" id="${id}">${label}</button>`;
+  const on = (id, f) => { if ($(id)) $(id).onclick = ev => busy ? deferTap('#' + id) : f(ev); };
+  const cl = acts.filter(a => a.type === 'claim'), gu = acts.filter(a => a.type === 'giveup');
+  if (cl.length) {
+    bar.innerHTML = `<div class="msg"><b>You have both. Take one Golden Spoon:</b> serve the menu (those 3 Food go, your rats stay), or be Rat King (your heaviest rat leaves with its Food).</div><div class="btns">${btn('cMenu', 'Serve the menu 🥄', 'primary')}${btn('cCrown', 'Rat King 🥄', 'primary')}</div>`;
+    on('cMenu', () => send(cl.find(a => a.pick === 'menu'), null, null, { pick: 'menu' })); on('cCrown', () => send(cl.find(a => a.pick === 'crown'), null, null, { pick: 'crown' })); return;
+  }
+  if (gu.length) {
+    bar.innerHTML = `<div class="msg"><b>The inspector takes one of these rats.</b> Which one do you give up?</div><div class="btns">${gu.map((a, i) => { const r = p.rats.find(x => x.id === a.ratId) || {}; return btn('gu' + i, `${esc((r.name || '').replace(/ Rat$/, ''))}${r.menu && r.menu.length ? ' (' + r.menu.join(', ') + ')' : ' (hungry)'}`); }).join('')}</div>`;
+    gu.forEach((a, i) => on('gu' + i, () => send(a, null, a.ratId))); return;
+  }
+  const hungry = p.rats.some(r => r.menu && r.menu.length < r.cap), msg = [];
+  if (fire) msg.push('<span class="warn">Your inspector is ready. Send him this turn or lose him.</span>');
+  if (!u.drew) msg.push('<b>Your turn.</b> Take 1 more card or bring in 1 rat.');
+  else msg.push(`<b>Now play:</b> tap a lit card to play it${hungry && p.feedsLeft ? ` or feed it to a rat (${p.feedsLeft} left)` : ''}. Then end your turn.`);
+  let h = '';
+  if (fire) h += btn('bFire', 'Send the inspector', 'primary');
+  if (by('v5rat')) h += btn('bRat', 'Bring in a rat', u.drew ? '' : 'primary');
+  if (by('v5card')) h += btn('bCard', 'Draw a card', u.drew ? '' : 'primary');
+  if (by('breed')) h += btn('bBreed', 'Breeder: bring in a rat too');
+  if (by('bait')) h += btn('bBait', 'Rat Trap: send a rat back with it');
+  if (by('paytrap')) h += btn('bPayTrap', 'Rat Trap: discard 1 card');
+  if (by('pouch')) h += btn('bPouch', 'Pouch a rat');
+  if (acts.some(a => a.type === 'lookout')) h += btn('bLook', 'Lookout: peek');
+  if (by('end') && (u.drew || !(by('v5rat') || by('v5card')))) h += btn('bEnd', 'End turn');   // first take a card or a rat
+  bar.innerHTML = `<div class="msg">${msg.join(' ')}</div><div class="btns">${h}</div>`;
+  on('bFire', () => choose(fire)); on('bRat', () => send(by('v5rat'))); on('bCard', () => send(by('v5card'))); on('bBreed', () => send(by('breed'))); on('bEnd', () => send(by('end')));
+  on('bBait', () => startBait(by('bait')));
+  on('bPayTrap', () => { const a = by('paytrap'); showSheet(`<h2>Get rid of the Rat Trap</h2><p>Which card do you throw away?</p><div class="menu two">${(p.hand || []).filter(c => c.course != null).map(c => `<button class="btn" data-c="${esc(c.id)}">${esc(S.menu.text[c.card].t)}</button>`).join('')}</div>`, sh => sh.querySelectorAll('[data-c]').forEach(b => b.onclick = () => send(a, null, null, { cardId: b.dataset.c }))); });
+  on('bPouch', () => { const a = by('pouch'); MODE = { kind: 'myrat', act: a, eligible: p.rats.filter(r => r.id !== a.mamaId && r.w === 1 && r.kind !== 'pouch' && r.kind !== 'hog').map(r => r.id), msg: 'Which weight-1 rat goes in the pouch? It stops taking a place, and its heat stops counting.' }; render(); });
+  on('bLook', () => showSheet(`<h2>Lookout Rat</h2><p>Look at the top card of one deck. Only you see it.</p><div class="menu"><button class="btn" data-d="market">Top market card</button><button class="btn" data-d="rat">Top of the rat deck</button></div>`, sh => sh.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { LOOKED = true; send({ type: 'lookout' }, null, null, { deck: b.dataset.d }); })));
+}
+// feed a card to one of your rats
+function startFeed(c) {
+  const fs = feedActs(c); if (!fs.length) return;
+  if (fs.length === 1) return send(fs[0], null, fs[0].ratId, { ing: c.course, cardId: c.id });
+  MODE = { kind: 'myrat', act: { type: 'menufeed' }, feeds: fs, extra: { ing: c.course, cardId: c.id }, eligible: fs.map(f => f.ratId), msg: `Feed the ${cname(c.course)} to which rat? Tap it.` }; render();
+}
+// the rat a rival's rat eats from, and the rat the inspector takes
+function pickBite(a, pid, rid) {
+  const k = P(pid), xs = k.rats.filter(r => (r.menu || []).length); if (xs.length < 2) return send(a, pid, rid, xs.length ? { foodId: xs[0].id } : {});
+  showSheet(`<h2>${esc(k.name)}'s kitchen</h2><p class="pickhint">Your rat arrives hungry. Which rat's Food does it eat?</p><div class="ratgrid">${xs.map(r => ratHTML(r, 'big pick')).join('')}</div>`, sh => sh.querySelectorAll('.rat.pick').forEach(e => e.onclick = () => send(a, pid, rid, { foodId: e.dataset.rid })));
+}
+function pickTaken(a, pid) {
+  const k = P(pid), cols = ((me().armed || {}).cols) || [], xs = k.rats.filter(r => cols.includes(r.col)), n = xs.reduce((s, r) => s + r.heat, 0);
+  if (xs.length < 2) return send(a, pid, null, xs.length ? { takeId: xs[0].id } : {});
+  showSheet(`<h2>Inspect ${esc(k.name)}</h2><p class="pickhint">They lose ${n} star${n === 1 ? '' : 's'}. Which rat does the inspector take away?</p><div class="ratgrid">${xs.map(r => ratHTML(r, 'big pick')).join('')}</div>`, sh => sh.querySelectorAll('.rat.pick').forEach(e => e.onclick = () => send(a, pid, null, { takeId: e.dataset.rid })));
+}
+
 // ---------- the Food queue ----------
 const foodLine = () => (S.foodRow || []).map((f, i) => esc(f) + (((S.foodOn || [])[i] || []).length ? ` +${S.foodOn[i].length}` : '')).join(S.foodQueue ? ' › ' : ', ') || '–';
 const queueNote = i => { const n = ((S.foodOn || [])[i] || []).length; return `${n ? ` +${n} card${n > 1 ? 's' : ''}` : ''}${i ? ` · leave ${i}` : ''}`; };
@@ -643,21 +722,31 @@ function send(a, target, ratId, extra) {
   MODE = null; closeOverlay(); if (!busy) render();
   socket.emit('act', Object.assign({ type: a.type, id: a.id, target: target || null, ratId: ratId || null }, extra || {}));
 }
-const VERB = { mole: 'Inspect a rival', sched1: 'Arm the inspection', sched2: 'Arm the inspection', poach: 'Poach a rat', fight: 'Start a Scrap Fight', klepto: 'Steal from a rival',
+const SLIMVERB = { sched1: 'Call the inspector for next turn', hotratato: 'Throw one of your rats at a rival', chilli: 'Put it on a rival\'s rat', territorial: 'Put it on a rival\'s kitchen', poach: 'Steal a rat', cat: 'Put it on one of your rats', boardup: 'Board up your kitchen', eat_lastresort: 'Eat a rat for stars', klepto: 'Take a card from a rival', delivery: 'Deliver a rat' };
+const VERB = { fire: 'Send the inspector', mole: 'Inspect a rival', sched1: 'Arm the inspection', sched2: 'Arm the inspection', poach: 'Poach a rat', fight: 'Start a Scrap Fight', klepto: 'Steal from a rival',
   hotratato: 'Dump one of your rats on a rival', play_ratato: 'Throw it into a rival kitchen', muzzle: 'Muzzle a rival rat', pill: 'Give a rival rat a Diet Pill', disease: 'Infect a rival rat', stink: 'Stink-bomb a rival rat', eartag: 'Ear-tag a rival rat',
   chilli: 'Plant it on a rival rat', territorial: 'Place it on a rival kitchen', inherit: 'Place it on a rival', boardup: 'Board up your kitchen', eat_lastresort: 'Trade a rat for stars (1 per weight)',
   cat: 'Shield one of your rats', backdoor: 'Swap one of your rats', deepclean: 'Clean your kitchen', delivery: 'Deliver a rat to a kitchen' };
 function openCard(c) {
-  const acts = myTurn() ? cardActs(c) : [];
+  const acts = myTurn() ? cardActs(c) : [], feeds = myTurn() ? feedActs(c) : [];
   let foot = '';
-  if (acts.length) foot = acts.map((a, i) => `<button class="btn primary" data-i="${i}">${esc(VERB[a.type] || a.label)}</button>`).join('');
+  if (feeds.length) foot = (acts.length ? acts.map((a, i) => `<button class="btn primary" data-i="${i}">${esc(SLIMVERB[a.type] || VERB[a.type] || a.label)}</button>`).join('') : '') + `<button class="btn feed c${c.course}" data-feed="1">${courseIcon(c.course)}Feed it to a rat</button>` + (acts.length ? '' : `<p class="why">${esc(whyNot(c))}</p>`);
+  else if (acts.length) foot = acts.map((a, i) => `<button class="btn primary" data-i="${i}">${esc((slim() && SLIMVERB[a.type]) || VERB[a.type] || a.label)}</button>`).join('');
   else foot = `<p class="why">${esc(whyNot(c))}</p>`;
   showOverlay(`<div class="zoom">${cardHTML(c, 'lg')}<div class="acts">${foot}<button class="btn" data-x="1">Close</button></div></div>`, ov => {
     ov.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { closeOverlay(); choose(acts[+b.dataset.i]); });
+    ov.querySelectorAll('[data-feed]').forEach(b => b.onclick = () => { closeOverlay(); startFeed(c); });
   });
 }
 function whyNot(c) {
   const k = c.card, u = (S.youActed && S.youActed.v5) || {};
+  if (slim()) {
+    if (k === 'wok') return 'It plays for you automatically when a rival aims a card or an inspection at you.';
+    if (!myTurn()) return 'You can play or feed this on your turn.';
+    if (!u.drew) return 'First take 1 more card or bring in 1 rat. Then you can play cards.';
+    const w = { poach: 'No rival has a weight-1 or weight-0 rat you can steal, or you have no room.', cat: 'You have no rat without a Cat.', lastresort: 'You need a rat to eat.', sched1: 'You already have an inspector waiting.', delivery: 'No kitchen can take a rat right now.', hotratato: 'You need a rat to throw, and a rival with room you haven\'t hit this turn.' };
+    return w[k] || 'No rival to play it on: you can hit each rival once a turn, and Board Up keeps cards out.';
+  }
   if (k === 'grease' || k === 'wok') return 'A reaction: it plays for you automatically when a rival attacks you.';
   if (k === 'food') return S.recipes ? 'Food is for cooking a recipe (a Cook button shows when you hold what it asks for), feeding a rat or sending a Rat Trap away.' : 'Spend Food by feeding a rat: use Feed a rat on your turn.';
   if (!myTurn()) return 'You can play this on your turn.';
@@ -670,17 +759,17 @@ function whyNot(c) {
   return m[k] || 'No legal target right now: each rival kitchen can be attacked once a round, and Board Up blocks attacks.';
 }
 const THEIR = { pill: 1, poach: 1, chilli: 1, muzzle: 1, disease: 1, stink: 1, eartag: 1 };
-const MYRAT_AFTER = { fight: 'Send which rat to fight? Longer Teeth wins.', hotratato: 'Dump which of your rats?' };
+const MYRAT_AFTER = { fight: 'Send which rat to fight? Longer Teeth wins.', hotratato: 'Throw which of your rats? Any Food under it goes with it.' };
 function choose(a) {
   if (!a) return;
   if (a.type === 'cat' || a.type === 'eat_lastresort' || a.type === 'backdoor') {
     const mine = (me() || {}).rats || [];
     const el = mine.filter(r => a.type !== 'cat' || (!r.shielded && r.kind !== 'alpha')).map(r => r.id);
-    MODE = { kind: 'myrat', act: a, eligible: el, msg: a.type === 'cat' ? 'Shield which rat? Tap it.' : a.type === 'backdoor' ? 'Swap which rat? Tap it; the top rat of the rat deck comes in.' : 'Which rat? You regain 1 star per point of its weight.' };
+    MODE = { kind: 'myrat', act: a, eligible: el, msg: a.type === 'cat' ? (slim() ? 'Put the Cat on which rat? Tap it.' : 'Shield which rat? Tap it.') : a.type === 'backdoor' ? 'Swap which rat? Tap it; the top rat of the rat deck comes in.' : 'Which rat? You regain 1 star per point of its weight.' };
     return render();
   }
   if (a.needsTarget) {
-    const msg = { fire: 'Fire at which kitchen? Tap a lit stall.', delivery: a.targets.includes(YOU) ? 'Deliver to which kitchen? Tap a lit stall, or your own kitchen.' : 'Deliver to which rival kitchen? Tap a lit stall. ' + ownBlocked() }[a.type] || `${title(cardKeyOf(a))}: tap a lit rival stall.`;
+    const msg = { fire: slim() ? 'Send the inspector to which rival? Tap a lit stall.' : 'Fire at which kitchen? Tap a lit stall.', delivery: a.targets.includes(YOU) ? 'Deliver to which kitchen? Tap a lit stall, or your own kitchen.' : 'Deliver to which rival kitchen? Tap a lit stall. ' + ownBlocked() }[a.type] || `${title(cardKeyOf(a))}: tap a lit rival stall.`;
     MODE = { kind: 'target', act: a, msg }; return render();
   }
   send(a);
@@ -699,11 +788,15 @@ function pickTarget(pid) {
     const mine = (me() || {}).rats || [];
     MODE = { kind: 'myrat', act: a, target: pid, eligible: mine.map(r => r.id), msg: MYRAT_AFTER[a.type] }; return render();
   }
+  if (a.type === 'fire' && slim()) return pickTaken(a, pid);
+  if (slim() && a.type === 'delivery' && pid !== YOU) return pickBite(a, pid, null);
   if (a.type === 'fire' && a.pickOneCol) return pickColour(a, pid);
   pickFood(a, pid, null);
 }
 function finishMyRat(rid) {
   const m = MODE; MODE = null;
+  if (m.act.type === 'menufeed') return send(m.feeds.find(x => x.ratId === rid), null, rid, m.extra);
+  if (slim() && m.act.type === 'hotratato') return pickBite(m.act, m.target, rid);
   if (m.act.type === 'feed' || m.act.type === 'feedmega') { const f = m.feeds.find(x => x.ratId === rid); return send(f, null, rid); }
   if (m.target) return pickFood(m.act, m.target, rid);
   send(m.act, null, rid);
@@ -765,6 +858,10 @@ function showKitchen(pid) {
   });
 }
 function ratText(r) {
+  if (slim() && r.menu) {
+    const on = [r.shielded && 'A Cat protects it', r.chilli && 'Hot Chilli: it goes back into the rat deck at the start of its owner\'s next turn'].filter(Boolean);
+    return `<h3>${esc(r.name)}</h3><p>Weight ${r.w} · heat ${r.heat} · ${breedName(r.col)} ${bsym(r.col)}</p><p>${esc(r.desc)}</p><p class="foodline"><b>${r.menu.length ? 'Fed: ' + r.menu.map(esc).join(', ') : 'Hungry: it doesn\'t count for Rat King until it is fed'}</b></p>${r.pouch ? `<p><b>In its pouch:</b> ${esc(r.pouch.name)}${r.pouch.menu.length ? ', fed ' + r.pouch.menu.map(esc).join(', ') : ', hungry'}.</p>` : ''}${on.map(x => `<p class="small">${esc(x)}</p>`).join('')}`;
+  }
   const m = { pilled: 'Diet Pill: weight 1 while the pill stays', shielded: 'Shielded by a Cat', chilli: 'Hot Chilli: goes off at the start of its owner\'s turn', muzzled: 'Muzzled: ability off', diseased: 'Diseased: +1 heat', stink: 'Stink Bomb: costs a star on Stink Inspection', tagged: 'Ear Tag: goes on Pest Control' };
   const on = Object.keys(m).filter(k => r[k]).map(k => m[k]);
   return `<h3>${esc(r.name)}</h3><p>Weight ${r.w} · heat ${r.heat}${r.teeth ? ` · teeth ${r.teeth}` : ''} · ${breedName(r.col)} ${bsym(r.col)}</p><p>${esc(r.desc || 'No ability.')}</p>${r.food ? `<p class="foodline"><b>${esc(r.food)}</b></p>` : ''}${r.pouch ? `<p><b>In its pouch:</b> ${esc(r.pouch.name)} (weight ${r.pouch.w} counts; its heat doesn't).</p>` : ''}${on.map(x => `<p class="small">${esc(x)}</p>`).join('')}`;
@@ -776,7 +873,7 @@ function recipesHTML() {
   return `<h2>Recipes</h2><p class="small">${S.rules && S.rules.oneDish ? 'Pick your next recipe from these. You cook one recipe at a time.' : 'Cook any of these for a Golden Spoon.'} Food you hold is bold.</p><ul class="recipes">${S.recipes.map(r => { const left = { ...have }; return `<li>${r.map(x => left[x] ? (left[x]--, `<b>${esc(x)}</b>`) : esc(x)).join(' + ')}</li>`; }).join('')}</ul>${S.foodQueue ? `<h3>${S.rules.belt ? 'Food belt (the first is the end of the belt)' : 'Food queue'}</h3><ol class="recipes">${(S.foodRow || []).map((f, i) => `<li>${have[f] ? `<b>${esc(f)}</b>` : esc(f)}${((S.foodOn || [])[i] || []).length ? ` <span class="small">with ${S.foodOn[i].map(esc).join(', ')} on it</span>` : ''}</li>`).join('')}</ol>` : `<p class="small">Face-up Food: ${foodLine()}</p>`}`;
 }
 $('mdChip').onclick = () => {
-  const m = S && S.market;
+  const m = S && S.market; if (slim()) return showRules();
   if (S && S.recipes && !m) { showSheet(recipesHTML()); return; }
   if (!m) return;
   showSheet(`${S && S.recipes ? recipesHTML() : ''}<h2>Market Day</h2><div class="zoom" style="margin-top:10px"><div class="card s-day lg"><div class="bd">Market Day · round ${S.round}</div><div class="tt">${esc(m.name)}</div><div class="ar">${ART.days[m.event] || ''}</div><div class="tx">${DAY[m.event] || esc(m.desc)}</div></div></div>`);
@@ -788,7 +885,7 @@ $('menuBtn').onclick = () => {
     <button class="btn" id="mRules">How a turn works</button><button class="btn" id="mLog">Table log</button>
     <button class="btn" id="mSpeed">Bot speed: ${S.speed || 0.5}× (tap to change)</button>
     <button class="btn" id="mStep">${S.stepMode ? 'Bots: wait for Next player' : 'Bots: play on their own'}</button>
-    <a class="btn" href="/classic.html">Classic view</a><button class="btn" id="mLeave">Leave table</button></div>`, sh => {
+    <button class="btn" id="mLeave">Leave table</button></div>`, sh => {
     sh.querySelector('#mRules').onclick = showRules;
     sh.querySelector('#mLog').onclick = showLog;
     sh.querySelector('#mSpeed').onclick = () => { $('speedBtn').click(); closeOverlay(); };
@@ -817,7 +914,23 @@ function showRecipeRules() {
     <h3>Winning stars back</h3><p><b>Last Resort:</b> eat a rat, regain stars equal to its weight (never above your starting stars).</p>
     <h3>Reactions</h3><p>Grease the Palm cancels an inspection aimed at you; Wok Block cancels any other attack. They play for you automatically.</p>`);
 }
+function slimRules() {
+  const c = i => `<b class="ctx c${i}">${courseIcon(i)}${cname(i)}</b>`, w = S.threshold, look = S.menu.look;
+  showSheet(`<h2>How to win</h2><p>First to <b>${S.spoonsToWin} Golden Spoons</b>. At the start of your turn, take one if you can:</p>
+    <p><b>Serve a full menu:</b> your rats hold a ${c(0)}, a ${c(1)} and a ${c(2)}. Those 3 Food go to the discard pile. The rats stay, hungry.</p>
+    <p><b>Be Rat King:</b> your fed rats weigh ${w} or more. Your heaviest fed rat goes back into the rat deck with its Food.</p>
+    <p>Both ready? Take one. The last stall open also wins.</p>
+    <h2>Your turn</h2>
+    <p>1. <b>Score</b> a spoon if you can. (A Hot Chilli goes off first.)</p>
+    <p>2. <b>Draw</b> 1 card, plus 1 for each rat that says so.</p>
+    <p>3. <b>Take</b> 1 more card <b>or</b> bring in the top rat.</p>
+    <p>4. <b>Play and feed</b>, in any order. Play any cards you like, but hit each rival only once a turn. Feed up to ${S.menu.feeds} cards to your rats.</p>
+    <h3>Feeding</h3><p>Every card can be played <b>or</b> fed. To feed, tuck it under a rat so its course shows: ${look.map((l, i) => `${c(i)} (${l.kind.toLowerCase()})`).join(', ')}. A rat holds 1 Food, the Hog 3. A hungry rat doesn't count for Rat King.</p>
+    <h3>Inspections</h3><p>An inspection names a breed. You lose stars equal to the heat of your rats of that breed, fed or hungry, and one of them goes back into the rat deck. No stars left: your stall shuts.</p>
+    <h3>Kitchen</h3><p>${S.kcap} places. Each rat or Rat Trap takes one. No room, no new rat.</p>`);
+}
 function showRules() {
+  if (slim()) return slimRules();
   if (S.recipes) return showRecipeRules();
   showSheet(`<h2>Your turn</h2>
     <p>1. Cards on your rats resolve (a Hot Chilli goes off). Then the Rat King check: 8+ rat weight, you win.${S.rules && S.rules.foodFloor ? ' No Food in hand? Take 1 from the Food pile.' : ''}</p><p>2. Draw 1 market card. A Snap Inspection fires on you.</p>
@@ -849,7 +962,7 @@ let WON_SOUNDED = false;
 function showWinner() {
   const w = P(S.winner);
   if (!WON_SOUNDED) { WON_SOUNDED = true; SFX.play(w && w.id === YOU ? 'fanfare' : 'knock'); }
-  const how = w ? (w.weight >= S.threshold ? `Rat King with ${w.weight} weight` : 'Last stall standing') : 'Nobody is left standing';
+  const how = w && S.spoonsToWin && w.spoons >= S.spoonsToWin ? `${w.spoons} Golden Spoons: ${w.dishes} from menus, ${w.spoons - w.dishes} as Rat King` : w ? (w.weight >= S.threshold ? `Rat King with ${w.weight} weight` : 'Last stall standing') : 'Nobody is left standing';
   const king = w && w.weight >= S.threshold; if (w) setTimeout(() => confetti(king ? 90 : 60), 250);
   showOverlay(`<div class="sheet winner">${w ? awning(colOf(w.id)) : ''}${king ? '<div class="crown" aria-hidden="true">👑</div>' : ''}<p>The alley has a new king</p><h2>${esc(w ? (w.id === YOU ? 'You win' : w.name) : 'No winner')}</h2><p>${how}</p>
     <div class="menu"><button class="btn primary" id="wAgain">Play again</button><button class="btn" id="wExit">Leave table</button></div></div>`, ov => {
@@ -984,7 +1097,10 @@ function describe(e) {
   switch (e.k) {
     case 'play': {
       if (e.type === 'v5rat') return `${who(e.by)} ${vb(e.by,'takes')} a rat from the rat deck`;
-      if (e.type === 'v5card') return S.rules && S.rules.noCard ? `${who(e.by)} ${vb(e.by,'takes')} 1 Food` : S.rules && S.rules.market ? `${who(e.by)} ${vb(e.by,'goes')} to market: a card and 1 Food` : `${who(e.by)} ${vb(e.by,'draws')} another card`;
+      if (e.type === 'v5card') return slim() ? `${who(e.by)} ${vb(e.by,'draws')} another card` : S.rules && S.rules.noCard ? `${who(e.by)} ${vb(e.by,'takes')} 1 Food` : S.rules && S.rules.market ? `${who(e.by)} ${vb(e.by,'goes')} to market: a card and 1 Food` : `${who(e.by)} ${vb(e.by,'draws')} another card`;
+      if (e.type === 'menufeed') { const r = ratName(e.ratId); return `${who(e.by)} ${vb(e.by, 'feeds')} the ${esc((r && r.name) || 'rat')} a <b>${esc(e.course)}</b>`; }
+      if (e.type === 'paytrap') return `${who(e.by)} ${vb(e.by, 'gets')} rid of a Rat Trap`;
+      if (e.type === 'breed') return `${whose(e.by)} Breeder Rat brings in another rat`;
       if (e.type === 'pouch') return `${who(e.by)} ${vb(e.by,'tucks')} a rat into the Pouch Rat's pouch`;
       if (e.type === 'bait') return `${who(e.by)} ${vb(e.by,'baits')} the Rat Trap: a rat and the trap go back into the rat deck`;
       if (e.type === 'lookout') return `${who(e.by)} ${vb(e.by,'peeks')} at a deck with the Lookout Rat`;
@@ -998,6 +1114,7 @@ function describe(e) {
       const on = tr && e.target && tr.owner === e.target ? ` on ${whose_(e.target)} ${esc(tr.name)}` : t;
       return `${who(e.by)} ${vb(e.by,'plays')} <b>${esc(title(k || e.type))}</b>${on}${greased ? ': Grease the Palm cancels it' : ''}`;
     }
+    case 'spoon': return e.how === 'menu' ? `${who(e.p)} ${e.p === YOU ? 'serve' : 'serves'} a full menu: <b>Golden Spoon ${e.n}</b>` : `${who(e.p)} ${e.p === YOU ? 'are' : 'is'} Rat King: <b>Golden Spoon ${e.n}</b>`;
     case 'wok': return `${whose(e.target)} Wok Block stops ${whose_(e.by)} <b>${esc(title(e.key || e.type))}</b>`;
     case 'market': { const m = e.moves.find(x => x.t === 'market'); return m ? `Market Day: <b>${esc(m.name)}</b>` : null; }
     case 'draw': { const sn = e.moves.find(m => m.t === 'card' && m.from === 'deck' && m.to === 'discard'); return sn ? `${who(e.p)} ${e.p === YOU ? 'draw' : 'draws'} a <b>Snap Inspection</b>: it fires on ${e.p === YOU ? 'you' : 'them'}` : null; }
@@ -1015,6 +1132,7 @@ async function animateEvent(e, backlog) {
   if (e.k === 'play' && e.type === 'bait') SFX.play('snap');
   const jobs = [];
   // a turn starting: light the seat
+  if (e.k === 'spoon') SFX.play('fanfare');
   if (e.k === 'turnstart' && e.p) document.querySelectorAll('.seat.active,.mine.active').forEach(x => x.classList.remove('active'));
   if (e.k === 'turnstart' && e.p) {
     const s = e.p === YOU ? $('mine') : document.querySelector(`#seats [data-pid="${e.p}"]`); if (s) s.classList.add('active');
@@ -1083,7 +1201,7 @@ async function animateEvent(e, backlog) {
     const el = f.ratId && document.querySelector(`#mine .rat[data-rid="${f.ratId}"], #seats [data-rid="${f.ratId}"]`);
     const seat = f.p === YOU ? $('mine') : document.querySelector(`#seats [data-pid="${f.p}"]`);
     const r = (el || seat) && (el || seat).getBoundingClientRect(); if (!r) continue;
-    floatAt(r, `+${f.n} 🍜`, 'food'); if (el) { el.classList.remove('fed-pop'); void el.offsetWidth; el.classList.add('fed-pop'); }
+    floatAt(r, slim() ? `+${f.n} card` : `+${f.n} 🍜`, 'food'); if (el) { el.classList.remove('fed-pop'); void el.offsetWidth; el.classList.add('fed-pop'); }
     SFX.play('clink'); await sleep(D(220));
   }
   // the result line: what moved, in words

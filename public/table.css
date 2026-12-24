@@ -545,3 +545,35 @@ html,body{font-size:15px}
 .recipes b{color:var(--lamp)}
 
 .foodemo{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:min(9vw,40px);line-height:1}.card.lg .foodemo{font-size:72px}
+
+/* L5.0, the slim game: courses. Green bowl, red cloche, purple cone; the shape and the word say it too, never colour alone */
+.s-c0{--sc:#2e7d52}.s-c1{--sc:#b0342a}.s-c2{--sc:#6d4397}
+.c0{--cc:#2e7d52}.c1{--cc:#b0342a}.c2{--cc:#6d4397}
+.cico{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.28em;margin-right:.3em}.cico svg{display:block;width:100%;height:100%}
+.card .bd .cico{width:11px;height:11px;vertical-align:-3px;margin-right:3px}.card.lg .bd .cico{width:18px;height:18px;vertical-align:-5px;margin-right:6px}
+.slimgame .card .bd{text-transform:none;letter-spacing:0;font-size:9px;font-weight:700}.slimgame .card.lg .bd{font-size:14px}
+.courses{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:12px}.courses b{color:var(--gold,#f3c95b);font-weight:700}
+.cs{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px dashed #9a8a72;color:#9a8a72}
+.cs .cico{margin:0;width:13px;height:13px;vertical-align:0}
+.cs.on{background:var(--cc);border:1.5px solid #fff;color:#fff}
+.mine .cs{width:26px;height:26px}.mine .cs .cico{width:17px;height:17px}
+#seats.tight .cs{width:17px;height:17px}#seats.tight .cs .cico{width:11px;height:11px}#seats.tight .courses{gap:3px;font-size:10px;flex-wrap:wrap}
+.rat .plates{position:absolute;right:2px;bottom:19px;display:flex;flex-direction:column;gap:1px}
+.rat .plates .cs{width:18px;height:18px}.rat .plates .cs .cico{width:12px;height:12px}
+.rat .plates .none{font:700 11px/1 var(--body);background:#efe6d2}
+.rat.big .plates{left:4px;right:4px;bottom:27px;align-items:stretch}.rat.big .plates .cs{width:auto;height:20px;border-radius:10px;display:flex;justify-content:center;gap:4px;font:700 11.5px/18px var(--body)}
+.rat.big .plates .none{color:#5d4d36}
+.rat.starving .ra{filter:grayscale(.8);opacity:.62}.rat.starving .w{background:#cfc4ac;color:#6b5d47;border-style:dashed}
+.chip.sl{height:auto;min-height:30px}.chip.sl .dots{display:flex;gap:1px;min-height:6px}.chip.sl .dots em{width:6px;height:6px;border-radius:50%;background:var(--cc);border:1px solid var(--ink)}
+.chip.starving{background:#b9ad95;border-style:dashed}.chip.starving b{opacity:.55}
+#seats.tight .chip.sl{width:15px;min-height:26px;height:auto}
+.btn.feed{background:var(--cc);color:#fff;border-color:#fff;display:flex;align-items:center;justify-content:center}
+.ctx{color:#fff;background:var(--cc);border-radius:9px;padding:0 7px 1px 5px;white-space:nowrap}
+.slimgame #pileFood,.slimgame #pileDay{display:none}
+.slimgame .oldwt{display:none}.slimwt{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
+.seat.target{z-index:40!important}
+.slimgame #seats .chips{flex-wrap:nowrap;gap:2px}.slimgame #seats .courses{margin-top:3px}
+.slimgame #seats .chip.sl{flex:0 1 17px;min-width:0;min-height:26px}
+.slimgame #seats.tight .chip.sl{flex-basis:15px;min-height:24px}.slimgame #seats.tight .slimwt{font-size:12px}
+.slimgame #seats .flags{margin-top:2px}
+.slimgame .mine .row .courses{margin:0 0 0 auto}.slimgame .mine .row{align-items:center}.slimgame .mine .cs{width:23px;height:23px}.slimgame .mine .cs .cico{width:15px;height:15px}

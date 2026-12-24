@@ -2325,8 +2325,7 @@ function botTarget(g, p, act) {
 }
 
 // L5.0: one ability per rat, the words on the card and on the page
-const SLIMRAT = { fat: 'Weighs 2.', giant: 'Weighs 4.', hog: 'Holds up to 3 Food. Weighs 1 more for each Food after the first.', runner: 'When you feed it, draw 1 card.', grub: 'Start of your turn: if your fed rats weigh less than 4, draw 1 card.', plain: 'Start of your turn: if you have all 3 breeds, draw 1 card.',
-  lookout: 'Once a turn: look at the top card of the market deck or the rat deck.', breeder: 'Once a turn: bring in the top rat of the rat deck as well.', pouch: 'One weight-1 rat can ride in its pouch: it takes no place and its heat doesn\'t count. It can still hold Food.', ratato: 'Weighs nothing. When it comes in, draw 1 card.', trap: 'Not a rat. It takes a place. On your turn, get rid of it: send one of your rats back with it, or discard 1 card.' };
-const ratDesc = k => (process.env.TUCK && SLIMRAT[k]) || (E.RATS[k] && E.RATS[k].desc) || '';
+const SLIMTEXT = require('./cardtext');
+const ratDesc = k => (process.env.TUCK && SLIMTEXT.RATS[k] && SLIMTEXT.plain(SLIMTEXT.RATS[k])) || (E.RATS[k] && E.RATS[k].desc) || '';
 const coursesOf = p => { const h = heldBy(p); return allCourses().map(c => h[c] || 0); };
-module.exports = { holdCap, ratDesc, coursesOf, SLIMRAT, cookable, forageText, forageShort, startTurn, legalActions, apply, endTurn, botTurn, resolveDraw };
+module.exports = { holdCap, ratDesc, coursesOf, cookable, forageText, forageShort, startTurn, legalActions, apply, endTurn, botTurn, resolveDraw };
