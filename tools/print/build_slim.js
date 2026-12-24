@@ -109,7 +109,8 @@ const RULES = `<section class="page rules"><header><h1>Rat's Kitchen</h1><p>3 to
 <ul><li>Your kitchen has <b>${PLACES} places</b>. Each rat takes one. A full kitchen can't take in a rat in any way.</li>
 <li>A rat that goes <b>back into the rat deck</b> is shuffled in. Sliding it face down into the middle is enough. Anything on it or under it is discarded.</li>
 <li><b>Rat Trap:</b> not a rat, so it has no weight, heat or breed. It goes into the kitchen the rat was meant for and takes a place. On your turn, get rid of it: send one of your rats back with it, or discard 1 card. The trap goes back into the rat deck.</li>
-<li>You can use <b>one Breeder and one Lookout a turn</b>, however many you have.</li></ul>
+<li>You can use <b>one Breeder and one Lookout a turn</b>, however many you have.</li>
+<li>Whatever happens to a <b>Pouch Rat</b> happens to the rat in its pouch: they move, or go back, together.</li></ul>
 <h2>The inspector</h2>
 <p><b>Scheduled Inspection.</b> Play it face up in front of you: one at a time. On your next turn, send the inspector to any rival. That's your hit on them. If you don't send him that turn, discard the card.</p>
 <ul><li>They lose <b>stars equal to the heat</b> of all their rats of that breed, fed or hungry.</li><li>Then <b>you pick one of those rats</b>. It goes back into the rat deck.</li><li>No rats of that breed? Nothing happens.</li></ul>
