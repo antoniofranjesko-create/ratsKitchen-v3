@@ -1,6 +1,6 @@
 // Rules audit (L3.0, 7 Dec): deck counts, starting deal, every Food condition, triple bonuses, Last Resort, and a 1,200-game soak
 // (no crashes, no stalls, stars in range, Food in play within the 27-card Food pile). Usage: node tools/long-mode/audit_rules.js
-const src=require('fs').readFileSync(__dirname+'/../../server.js','utf8');const LD=eval('('+src.match(/const LONG_DEFAULTS = (\{[\s\S]*?\});/)[1]+')');for(const[k,v]of Object.entries(LD))if(process.env[k]===undefined)process.env[k]=v;
+const src=require('fs').readFileSync(__dirname+'/../../server.js','utf8');const LD=eval('('+src.match(/const L48_DEFAULTS = (\{[\s\S]*?\});/)[1]+')');for(const[k,v]of Object.entries(LD))if(process.env[k]===undefined)process.env[k]=v;
 const E=require('../../game/engine'),A=require('../../game/actions');
 // Since L4.8 a player must take a Food or a rat before playing cards. Card tests start after that step (TOOK), turn tests don't.
 let TOOK=true; { const st=A.startTurn; A.startTurn=g=>{ const r=st(g); const p=g.players[g.active]; if(TOOK&&p&&p._v5) p._v5.drew=true; return r; }; }

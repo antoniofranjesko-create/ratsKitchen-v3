@@ -9,6 +9,7 @@ function snap(g) {
   const rat = {};
   for (const p of g.players) {
     for (const c of p.hand) { loc[c.id] = 'h:' + p.id; key[c.id] = c.ratcard ? 'hotrat' : c.card; }
+    for (const r0 of p.rats) for (const r of [r0, r0._pouch]) if (r) for (const c of r._tuck || []) { loc[c.id] = 'k:' + p.id; key[c.id] = c.card; }   // a card fed to a rat lies face up under it
     for (const r of p.rats) { loc[r.id] = 'k:' + p.id; rat[r.id] = { kind: r.kind, name: r.name, w: r.w, heat: r.heat, col: r.col || null }; }
   }
   for (const c of g.deck) { loc[c.id] = 'deck'; key[c.id] = c.rat ? 'hotrat' : c.card; }
@@ -71,7 +72,7 @@ function forViewer(ev, viewerId, since) {
     if (since != null && e.seq <= since) continue;
     const moves = e.moves.map(m => {
       if (m.t !== 'card') return m;
-      const seen = m.to === 'discard' || m.from === 'discard' || m.to === 'h:' + viewerId || m.from === 'h:' + viewerId || m.key === 'food';
+      const seen = m.to.startsWith('k:') || m.from.startsWith('k:') || m.to === 'discard' || m.from === 'discard' || m.to === 'h:' + viewerId || m.from === 'h:' + viewerId || m.key === 'food';
       return seen ? m : Object.assign({}, m, { key: null });
     });
     out.push(Object.assign({}, e, { moves }));

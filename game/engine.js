@@ -461,7 +461,8 @@ function logAdd(g, msg) { g.log.push(msg); if (g.log.length > 60) g.log.shift();
 // MIXWIN (test lever, off): the winning spoons must include at least 1 dish and 1 crown spoon
 const spoonWin = p => (p._badges || 0) >= +(process.env.CROWNS || 3) && (!process.env.MIXWIN || ((p._dishes || 0) >= 1 && (p._badges || 0) - (p._dishes || 0) >= 1));
 const foodW = r => process.env.FOODW ? (r._menu || []).length : process.env.MENU && r.kind === 'hog' ? Math.max(0, (r._menu || []).length - 1) : 0;   // MENU: a Hog weighs 1 more for each Food after its first, while it holds it   // FOODW (test, 23 Dec): a rat weighs 1 more for each Food it holds
-const weight = p => p.rats.reduce((s, r) => s + r.w + foodW(r) + (r._pouch ? r._pouch.w + foodW(r._pouch) : 0), 0);   // a rat in a pouch counts its weight
+const fedW = r => process.env.FEDCOUNT && !(r._menu || []).length ? 0 : r.w + foodW(r);   // FEDCOUNT (test, 24 Dec): a hungry rat (no Food under it) doesn't count for Rat King
+const weight = p => p.rats.reduce((s, r) => s + fedW(r) + (r._pouch ? fedW(r._pouch) : 0), 0);   // a rat in a pouch counts its weight
 const winWeight = (p) => weight(p);   // Alpha has no special win role; weight is weight
 const heat   = p => p.rats.reduce((s, r) => s + r.heat, 0);
 // TRIB (test lever, 4 Dec): a bonus per breed while you hold 3+ of it, e.g. 'red:a,blue:c,green:d'
@@ -627,16 +628,31 @@ function ratToBins(g, p, rat) {
 
 // ── inspections ──────────────────────────────────────────────────────────────
 function fireMole(g, owner, t, label) {
-  if (tryWok(g, t)) { logAdd(g, process.env.BLOCKSWAP ? `${t.name} greases the inspector's palm: the inspection is cancelled.` : `${t.name} wok-blocks the inspection.`); return; }
+  if (tryWok(g, t)) { logAdd(g, process.env.BLOCKSWAP && !process.env.WOKALL ? `${t.name} greases the inspector's palm: the inspection is cancelled.` : `${t.name} wok-blocks the inspection.`); return; }
   logAdd(g, label ? `${label} inspects ${t.name}: -1 star.` : `Naked Mole Rat inspects ${t.name}: -1 star.`);
-  damage(g, t, 1);
+  damage(g, t, 1); if (label && process.env.INSPSNAP) inspTake(g, owner, t, null, label);
   tollPay(g, owner, t);
 }
+// INSPTAKE (test, 24 Dec): an inspection that finds something also takes 1 rat away, back into the rat deck with its Food to the discard pile.
+// owner = the inspected stall picks any of its rats; ownbreed = it picks one of the breed inspected; rival = whoever sent the inspector picks one of that breed
+function inspTake(g, owner, t, cols, label, chosen) {
+  const m = process.env.INSPTAKE; if (!m || !t.alive || g.over) return;
+  if (chosen) { const r = t.rats.find(x => x.id === chosen); if (r) takeAway(g, t, r); return; }
+  const br = cols || COLOURS.filter(c => (label || '').includes(c)), pool = t.rats.filter(r => r.kind !== 'trap' && (m === 'owner' || (r.col && br.includes(r.col)))); if (!pool.length) return;
+  const by = m === 'rival' && owner && owner !== t ? owner : t, want = g._inspPick; g._inspPick = null;
+  if (by === t && !t.bot && g.players[g.active] === t && pool.length > 1) { (t._giveUp = t._giveUp || []).push(pool.map(r => r.id)); return; }   // a person who drew a Snap picks the rat they lose
+  const open = pool.filter(r => !r._catShield), from = open.length ? open : pool;
+  takeAway(g, t, pool.find(x => x.id === want) || (hooks.pickLoss ? hooks.pickLoss(g, t, from, by) : from[0]));
+}
+function takeAway(g, t, r) {
+  if (tryCat(g, t, r)) { logAdd(g, `A Cat hides ${t.name}'s ${r.name} from the inspector.`); return; }
+  ratToBins(g, t, r); logAdd(g, `The inspector takes ${t.name}'s ${r.name} away.`); if (global.__v5) global.__v5.taken1 = (global.__v5.taken1 || 0) + 1;
+}
 function fireScheduled(g, owner, t, cols) {
-  if (tryWok(g, t)) { logAdd(g, process.env.BLOCKSWAP ? `${t.name} greases the inspector's palm: the inspection is cancelled.` : `${t.name} wok-blocks the inspection.`); return; }
+  if (tryWok(g, t)) { logAdd(g, process.env.BLOCKSWAP && !process.env.WOKALL ? `${t.name} greases the inspector's palm: the inspection is cancelled.` : `${t.name} wok-blocks the inspection.`); return; }
   const d = heatOf(t, cols);
   logAdd(g, d > 0 ? `Scheduled inspection hits ${t.name} for ${d} (${cols.join('/')}).` : `Scheduled inspection finds no ${cols.join('/')} heat at ${t.name}.`);
-  damage(g, t, d);
+  damage(g, t, d); if (d > 0) inspTake(g, owner, t, cols);
   // CATCH (test, 15 Dec): an inspection that finds CATCH+ heat also catches the heaviest rat of that breed: it goes back into the rat deck
   if (process.env.CATCH && d >= +process.env.CATCH && t.alive) {
     const pool = t.rats.filter(r => cols.includes(r.col) && r.col);
@@ -703,7 +719,7 @@ function eliminate(g, t) {
   for (const r of (t.traps || [])) g.bins.push({ id: r.id, rat: r }); t.traps = [];
   t.rats = [];
   for (const c of t.hand) if (c.dish) c.dish = false; if (t._claim) { if (g._recPool) g._recPool.push(t._claim); t._claim = null; }   // ONEDISH: a closed stall's recipe goes back to the bottom of the box
-  if (process.env.SHEET) { g.closed = g.closed || []; for (const c of t.hand) g.closed.push(c); }   // the closed stall's cards stay on the table, face-up
+  if (process.env.SHEET && !process.env.TUCK) { g.closed = g.closed || []; for (const c of t.hand) g.closed.push(c); }   // the closed stall's cards stay on the table, face-up
   else for (const c of t.hand) g.discard.push(c);   // spent/held cards to discard
   t.hand = [];
   t.armed = null;
@@ -755,13 +771,14 @@ module.exports = { hooks, spoonWin, foodCol, foodLeft, FOODCOLS,
   catOf: c => { if (c.fcat == null) c.fcat = process.env.COURSEBY === 'kind' ? (KINDCOURSE[c.card] ?? (c.ratcard ? 1 : 2)) : Math.floor(Math.random() * ING_N()); return c.fcat; },
   foodIng: c => c.card === 'food' ? c.ing : process.env.TUCK && module.exports.isCardFood(c) ? module.exports.catOf(c) : undefined,
   tidyTuck: g => { if (!process.env.TUCK) return;   // cards whose Food was served or eaten, or whose rat has left, go to the discard pile
+    for (const b of [...g.bins, ...g.alley]) if (b.rat && b.rat._pouch) { const j = b.rat._pouch; b.rat._pouch = null; g.bins.push({ id: j.id, rat: j }); }   // the rat in its pouch goes back too, and drops its Food
     for (const b of [...g.bins, ...g.alley]) if (b.rat && b.rat._tuck) { g.discard.push(...b.rat._tuck); b.rat._tuck = null; b.rat._menu = null; }
     for (const p of g.players) for (const r0 of p.rats) for (const r of [r0, r0._pouch]) if (r && r._tuck) { const left = (r._menu || []).slice(); r._tuck = r._tuck.filter(c => { const i = left.indexOf(module.exports.catOf(c)); if (i >= 0) { left.splice(i, 1); return true; } g.discard.push(c); return false; }); } },
   foodVal: c => c.card === 'food' ? 1 : c.card === 'feast' ? 2 : ((process.env.CARDFOOD === 'all' || process.env.TUCK) && module.exports.isCardFood(c)) ? 1 : 0,
   COLOURS, get THRESHOLD() { return THR(); }, STARS, HAND, RATS, CARDS,
   newGame, drawCard, weight, winWeight, heat, heatOf, hasCol, opponents, tribCols, TRIB,
   refillAlley, takeFromAlley, ALLEY_SIZE,
-  foodW, beltN, ratEnters, ratToBins, fireMole, fireScheduled, tryCat, damage,
+  inspTake, foodW, fedW, beltN, ratEnters, ratToBins, fireMole, fireScheduled, tryCat, damage,
   eliminate, checkWin, logAdd, shuffle, rid, makeRat, deckConfig,
   buildMarketDeck, MARKET_EVENTS, INGREDIENTS, foodCol,
 };
